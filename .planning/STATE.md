@@ -1,22 +1,24 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: "04.3"
+current_phase: "04.4"
 current_plan: 25
-status: completed
-stopped_at: "Phase 04.3 complete: 25 plans, 6/6 criteria, manual acceptance passed 2026-11-03"
-last_updated: "2026-11-03T08:47:10.204Z"
+status: Phase 04.4 inserted
+stopped_at: Phase 04.4 已插入（地图编辑器细节收尾），等待 discuss-phase
+last_updated: "2026-11-03T10:28:00.684Z"
 last_activity: 2026-11-03
 last_activity_desc: Phase 04.3 marked complete
-state_head: 104c04c9b9da8fd14b86ec62964bdcf6972ef5e9
+state_head: 42453ccd87e16e66d9bf649c79ddc3f5613f40f6
 progress:
-  total_phases: 11
+  total_phases: 12
   completed_phases: 0
   total_plans: 214
   completed_plans: 207
 milestone_name: editor-core 空壳 + editor-impl 重做
 current_phase_name: 资源写入缓冲与表格自动保存
 ---
+
+Total Phases: 9
 
 # Project State
 
@@ -32,7 +34,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 Phase: 04.3 — COMPLETE
 Current Plan: 25
 Total Plans in Phase: 25
-Status: Phase 04.3 complete
+Status: Phase 04.4 inserted
 Next phase: Phase 04.2 — 执行 `04.2-21…24` 后用 `04.2-24` 重写的 UAT 口径复验 U-01…U-07；全部通过才由 verify-work 收口
 Last activity: 2026-11-03 — Phase 04.3 marked complete
 
@@ -563,6 +565,7 @@ None yet.
 - Phase 02.1 inserted after Phase 2: 资源层重构与表格文件管理 (URGENT)
 - Phase 4.1 inserted after Phase 4: 地图渲染与布局重做 (URGENT)
 - Phase 04.2 inserted after Phase 4: 面板内容解耦与文件资源管理器（设计重构） (URGENT)
+- Phase 04.4 inserted after Phase 04.3: 地图编辑器细节收尾 (URGENT)
 
 ## Deferred Items
 
@@ -575,6 +578,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-10-29T10:06:35.299Z
-Stopped at: Phase 04.3 complete: 25 plans, 6/6 criteria, manual acceptance passed 2026-11-03
-Resume file: .planning/phases/04.3-resource-write-buffer/04.3-CONTEXT.md
-Next action: 等用户按 `04.2-UAT.md` 六项逐条回复「通过 / 未通过 + 现象」；收到后回填「验收结果」一节，全部通过才把阶段收口（ROADMAP 目前**未**置 Complete）
+Stopped at: Phase 04.4 已插入（地图编辑器细节收尾），等待 discuss-phase
+Resume file: .planning/phases/04.4-map-editor-polish/
+Next action: 运行 `/gsd-discuss-phase 04.4`，确定「地图编辑器细节收尾」的具体范围（已知线索：`04.1-UAT.md` 末尾的未验收项、`04.1-31-SUMMARY.md` 的「未验收」表、`04.1-map-render-layout/deferred-items.md`）

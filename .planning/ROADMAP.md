@@ -779,6 +779,17 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
+
+**Goal**: 把地图编辑器遗留的细节问题收口并完成阶段收尾。**具体范围在 discuss-phase 中确定**；已知线索见 `04.1-UAT.md` 末尾的未验收项、`04.1-31-SUMMARY.md` 的「未验收」表与 `04.1-map-render-layout/deferred-items.md`。
+**Requirements**: TBD（讨论后确认）
+**Depends on**: Phase 04.1（地图渲染与布局）、Phase 04.3（资源写缓冲）
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 04.4 to break down)
+
 ## Progress
 
 **Execution Order:**
