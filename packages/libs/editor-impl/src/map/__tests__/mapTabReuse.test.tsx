@@ -325,7 +325,8 @@ describe('地图面板自报当前地图路径', () => {
     });
 
     const tabId = mapTabs(system)[0].id;
-    const registered = system.shellSystem['tabPaths'].get(tabId);
+    const tabPaths: Map<string, ReadonlySet<string>> = Reflect.get(system.shellSystem, 'tabPaths');
+    const registered = tabPaths.get(tabId);
 
     expect(registered?.size ?? 0).toBe(0);
 
@@ -334,5 +335,35 @@ describe('地图面板自报当前地图路径', () => {
     expect(opened).toBe(true);
     expect(created).toHaveLength(2);
     expect(created[1]['document']?.id).toBe(MAP_ONE);
+  });
+
+  // 老宿主没有注入反向解析：面板不上报路径、也不报错，换图照常工作，登记保持打开时的旧值
+  it('宿主未注入反向解析时换图照常工作且不上报路径', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const capabilities = createCapabilities();
+
+    delete capabilities.resolveMapFilePath;
+
+    const { type } = registerMapType(system, capabilities, created);
+
+    const firstTab = system.shellSystem.listTabs()[0].id;
+
+    await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
+    await waitForMapOne(created[0]);
+
+    await act(async () => {
+      await created[0].openMap(MAP_TWO);
+    });
+
+    await waitFor((): void => {
+      expect(created[0]['document']?.id).toBe(MAP_TWO);
+    });
+
+    const tabId = mapTabs(system)[0].id;
+    const tabPaths: Map<string, ReadonlySet<string>> = Reflect.get(system.shellSystem, 'tabPaths');
+    const registered = tabPaths.get(tabId);
+
+    expect([...registered!]).toEqual([MAP_ONE_PATH]);
   });
 });
