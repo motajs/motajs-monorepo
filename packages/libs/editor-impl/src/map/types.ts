@@ -474,6 +474,19 @@ export interface IMapEditorCapabilities {
    * @returns 地图标识；该路径不是本宿主的地图文件时为 null
    */
   resolveMapPath?(path: string): string | null;
+
+  /**
+   * 把地图标识解析成本宿主的地图文件路径；由宿主注入，是 `resolveMapPath` 的反向
+   *
+   * 返回项目内相对路径：相对项目根、以 `/` 分隔、无前导斜线；找不到对应文件时返回 null。
+   * 调用约定：先判 `capabilities.resolveMapFilePath === undefined`，命中「未注入」分支就按「无法解析」
+   * 处理（面板不上报路径、行为与没有这个能力时一致）；在该早退之后直接调用
+   * `capabilities.resolveMapFilePath(mapId)`，此时类型已窄化掉 undefined。不要先把函数赋给局部变量或常量，
+   * 也不要写成 `capabilities.resolveMapFilePath?.(mapId)` 再用断言抹平 undefined。
+   * @param mapId 地图标识
+   * @returns 地图文件路径；本宿主没有对应文件时为 null
+   */
+  resolveMapFilePath?(mapId: string): string | null;
 }
 
 export interface IMapPanelTarget {

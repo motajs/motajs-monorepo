@@ -53,6 +53,7 @@ function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IM
     listMaps: async (): Promise<readonly IMapSummary[]> => summaries,
     openMap: async (mapId: string): Promise<IMapDocument> => createMapDocument({ id: mapId, name: mapId }),
     saveMapData: async (): Promise<void> => {},
+    resolveMapFilePath: (mapId: string): string | null => `content/map/${mapId}.json`,
     ...overrides,
   };
 }
@@ -246,5 +247,92 @@ describe('地图面板复用标签', () => {
     expect(created[0]['document']?.id).toBe(MAP_ONE);
     expect(created[0].hasUnsavedChanges()).toBe(true);
     expect(dispose).not.toHaveBeenCalled();
+  });
+});
+
+describe('地图面板自报当前地图路径', () => {
+  // 面板内换图后，外壳应把旧地图的登记换成新地图：再打开旧地图要重建，而不是聚焦这张显示着新地图的标签
+  it('换图后从资源管理器打开旧地图会重建旧地图', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const { type } = registerMapType(system, createCapabilities(), created);
+
+    const firstTab = system.shellSystem.listTabs()[0].id;
+
+    await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
+    await waitForMapOne(created[0]);
+
+    await act(async () => {
+      await created[0].openMap(MAP_TWO);
+    });
+
+    await waitFor((): void => {
+      expect(created[0]['document']?.id).toBe(MAP_TWO);
+    });
+
+    const opened = await openMapInBlankTab(system, type, MAP_ONE, MAP_ONE_PATH);
+
+    expect(opened).toBe(true);
+    expect(mapTabs(system)).toHaveLength(1);
+    expect(created).toHaveLength(2);
+    expect(created[1]['document']?.id).toBe(MAP_ONE);
+  });
+
+  // 换到 M2 之后，M2 已经登记在本标签名下：再从资源管理器打开 M2 只切前台，不重建实例
+  it('换图后打开当前地图只聚焦本标签', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const { type } = registerMapType(system, createCapabilities(), created);
+
+    const firstTab = system.shellSystem.listTabs()[0].id;
+
+    await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
+    await waitForMapOne(created[0]);
+
+    await act(async () => {
+      await created[0].openMap(MAP_TWO);
+    });
+
+    await waitFor((): void => {
+      expect(created[0]['document']?.id).toBe(MAP_TWO);
+    });
+
+    const opened = await openMapInBlankTab(system, type, MAP_TWO, MAP_TWO_PATH);
+
+    expect(opened).toBe(true);
+    expect(mapTabs(system)).toHaveLength(1);
+    expect(created).toHaveLength(1);
+  });
+
+  // 换图失败后本标签没有可见地图：旧地图的登记必须释放，否则旧地图会聚焦到这张空标签而永远打不开
+  it('换图失败后本标签的路径登记为空', async () => {
+    const openMap = async (mapId: string): Promise<IMapDocument> => {
+      if (mapId === MAP_TWO) throw new Error('打开失败');
+
+      return createMapDocument({ id: mapId, name: mapId });
+    };
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const { type } = registerMapType(system, createCapabilities({ openMap }), created);
+
+    const firstTab = system.shellSystem.listTabs()[0].id;
+
+    await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
+    await waitForMapOne(created[0]);
+
+    await act(async () => {
+      await created[0].openMap(MAP_TWO);
+    });
+
+    const tabId = mapTabs(system)[0].id;
+    const registered = system.shellSystem['tabPaths'].get(tabId);
+
+    expect(registered?.size ?? 0).toBe(0);
+
+    const opened = await openMapInBlankTab(system, type, MAP_ONE, MAP_ONE_PATH);
+
+    expect(opened).toBe(true);
+    expect(created).toHaveLength(2);
+    expect(created[1]['document']?.id).toBe(MAP_ONE);
   });
 });
