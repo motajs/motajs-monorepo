@@ -888,7 +888,8 @@
 | 关掉一栏（`TablePanel.closeColumn` 之后） | 重新上报剩下的目标路径；被关掉的那条路径因此自动释放 |
 | 取消「剥离注释后打开」（`TablePanel.cancelCommentStrip` 把该栏目标置空之后） | 同样上报一次；**取消剥离也要上报**，否则标签还登记着一条它已经不显示的路径，资源管理器会切到一个空标签 |
 | 面板在工厂 `create` 里换目标 | 上报是空操作（标签记录还没写入）；首次登记由 `ShellSystem.openPanelInTab` 的 `path` 参数负责 |
-| 面板类型不换目标（素材 / 地图 / 资源管理器 / 演示面板） | 不需要实现上报；打开入口传的 `path` 照旧登记 |
+| 面板类型不换目标（素材 / 资源管理器 / 演示面板） | 不需要实现上报；打开入口传的 `path` 照旧登记 |
+| 地图面板换图（面板内选择器 / `MapPanel.openMap` / `MapPanel.createMap`） | **需要上报**（2026-11-03 追加，见下方「O-7 追加」）：换图成功报新路径、清空与失败报空数组；同图重载、外部变更、加层、撤销重做不报（路径未变） |
 | 同一标签换成另一条路径 | 外壳整份替换，不合并：新集合里没有的路径自动释放 |
 | 上报空数组 / 空串 | 归一后丢弃；全空则清空该标签的登记 |
 | 关标签 | 既有 `ShellSystem.discardTab` 清空该标签的登记（`ShellSystem.forgetTabPath` 行为不变） |
@@ -907,6 +908,8 @@
 | `ShellSystem.registerTabResourcePaths` | 私有方法，`(instanceId: string, identifiers: readonly IResourceIdentifier[]) => void` | `packages/libs/editor-core/src/shell/shellSystem.ts` | 按实例找到它所在的标签；找不到（实例已被替换 / 没有标签）直接返回；否则归一、去重、丢掉空串，整份写入登记；全空则删除该标签登记。 |
 | `ShellSystem.tabPaths` | 私有实例字段，`Map<string, ReadonlySet<string>>` | 同上 | 由「标签 → 一条路径」改成「标签 → 路径集合」；`ShellSystem.findTabByPath` 逐个集合查，`ShellSystem.rememberTabPaths` 整份替换，`ShellSystem.forgetTabPath` 删除。 |
 | `TablePanel.reportVisiblePaths` | 私有方法，`() => void` | `packages/libs/editor-impl/src/table/tablePanel.ts` | 按栏顺序收集 `ITablePanelTarget.dataPath`（跳过空栏与空串、去重），调用 `IEditorPanelContext.reportResourcePaths`；在 `TablePanel.setTable` 末尾、`TablePanel.closeColumn` 末尾与 `TablePanel.cancelCommentStrip` 末尾各调用一次。 |
+| `IMapEditorCapabilities.resolveMapFilePath` | 可选接口方法，`(mapId: string) => string \| null` | `packages/libs/editor-impl/src/map/types.ts` | **2026-11-03 追加（O-7）**：`resolveMapPath` 的反向，把地图 id 转回文件路径；宿主注入，未注入时面板不上报、行为不变。 |
+| `MapPanel.reportVisiblePaths` | 私有方法，`() => void` | `packages/libs/editor-impl/src/map/mapPanel.ts` | **2026-11-03 追加（O-7）**：把「当前显示的地图」换算成一条路径后上报；由 `MapPanel.openMap`（清空 / 成功 / 文档不完整 / 失败）与 `MapPanel.createMap`（成功）调用。 |
 
 ### Gap B：复用标签（写死，24 只照做）
 

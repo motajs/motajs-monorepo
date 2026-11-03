@@ -696,7 +696,7 @@ Plans:
   5. 有 pending 时右上角显示「正在等待保存，请勿关闭页面或浏览器」；`beforeunload` 弹原生确认。
   6. 地图 / 素材保存时机不变；既有 04.2 面包屑修复与三包门禁不回归。
 
-**Plans:** 25/25 plans executed
+**Plans:** 25/25 plans executed → **Complete 2026-11-03**（含 04.3-01…25；G1 / G2 与两轮 UAT 反馈已收口；6/6 判据通过，5 条人工验收由用户逐条确认）
 **UI hint**: yes
 
 Plans:
