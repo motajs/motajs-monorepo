@@ -858,6 +858,21 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   }
 
   /**
+   * 把当前显示的地图路径整份上报给外壳：地图面板一次只显示一张图，因此集合是零个或一个元素
+   *
+   * 外壳据此整份替换该标签的路径登记，换图后旧路径因此自动释放；空数组等于清空登记。
+   * 宿主未注入 `IMapEditorCapabilities.resolveMapFilePath` 时直接返回，行为与没有这个能力时一致。
+   */
+  private reportVisiblePaths(): void {
+    if (this.capabilities.resolveMapFilePath === undefined) return;
+
+    const document = this.document;
+    const path = document === undefined ? null : this.capabilities.resolveMapFilePath(document.id);
+
+    this.context.reportResourcePaths(path === null || path === '' ? [] : [path]);
+  }
+
+  /**
    * 调宿主新建地图；成功后打开新文档、把当前层设为初始图层并登记屏障
    * @param request 名称、尺寸与初始图层名
    */
@@ -917,6 +932,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
       this.document = document;
       this.currentLayerId = document.layers[0]?.id;
+      this.reportVisiblePaths();
       this.paletteSelection = selectFirstTile(document);
       this.handledChanges.clear();
       this.resetProperties();
@@ -1503,6 +1519,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     this.targetMapId = mapId;
 
     this.document = undefined;
+    this.reportVisiblePaths();
     this.currentLayerId = undefined;
     this.dataBaseline = undefined;
     this.preBigMapViewport = undefined;
@@ -1527,12 +1544,14 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       if (token !== this.loadToken) return;
 
       if (!isMapDocumentValid(document)) {
+        this.reportVisiblePaths();
         this.publish({ status: MapPanelStatus.Error, error: '地图数据不完整，无法打开。' });
         return;
       }
 
       this.document = document;
       this.currentLayerId = document.layers[0]?.id;
+      this.reportVisiblePaths();
       this.paletteSelection = selectFirstTile(document);
       this.captureBaseline();
       this.publish({
@@ -1558,6 +1577,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     } catch (error) {
       if (token !== this.loadToken) return;
 
+      this.reportVisiblePaths();
       this.publish({ status: MapPanelStatus.Error, error: toErrorMessage(error) });
     }
   }

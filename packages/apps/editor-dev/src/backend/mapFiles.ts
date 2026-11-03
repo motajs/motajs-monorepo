@@ -683,6 +683,7 @@ export function createMapCapabilities(
     readProperties,
     saveMapProperties,
     resolveMapPath,
+    resolveMapFilePath: mapFilePath,
     propertiesSchema: options.propertiesSchema,
     maxMapSize: options.maxMapSize,
   };
