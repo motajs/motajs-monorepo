@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.4"
 current_phase_name: map-editor-polish
-current_plan: 3
+current_plan: 4
 status: Phase 04.4 in progress
-stopped_at: Completed 04.4-03-PLAN.md
-last_updated: "2026-11-04T14:26:44.800Z"
+stopped_at: Completed 04.4-04-PLAN.md
+last_updated: "2026-11-04T15:01:03.255Z"
 last_activity: 2026-11-04
-last_activity_desc: 04.4-03 map list domain and delete flow completed
-state_head: 5fd17fd607ffe7a70c6eaf34fd9fd450f3e29a72
+last_activity_desc: 04.4-04 rail preferences and view state completed
+state_head: ff1d8520c6b913fc890cb32a895559789ec5b064
 progress:
   total_phases: 12
   completed_phases: 0
   total_plans: 223
-  completed_plans: 210
+  completed_plans: 211
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 / 04.4-02 / 04.4-03 已完成）
+**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 / 04.4-02 / 04.4-03 / 04.4-04 已完成）
 
 ## Current Position
 
 Phase: 04.4 (map-editor-polish) — IN PROGRESS
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 9
-Status: Phase 04.4 in progress（3/9 plan complete）
-Next phase: 04.4-04 — 左侧栏偏好与视图状态（宽度 / 当前页 / 折叠跨会话记住）
-Last activity: 2026-11-04 — 04.4-03 地图列表域与删除链路完成
+Status: Phase 04.4 in progress（4/9 plan complete）
+Next phase: 04.4-05 — 左侧栏外壳与属性页（MapRail + MapPropertiesPage）
+Last activity: 2026-11-04 — 04.4-04 左侧栏偏好与视图状态完成
 
 Progress: [█████████░] 95%
 
@@ -203,6 +203,7 @@ Progress: [█████████░] 95%
 | Phase 04.4 P01 | 10 min | 2 tasks | 1 files |
 | Phase 04.4 P02 | 约 30 min | 3 tasks | 15 files |
 | Phase 04.4 P03 | 约 20 min | 2 tasks | 9 files |
+| Phase 04.4 P04 | 约 25 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -556,6 +557,9 @@ Recent decisions affecting current work:
 - [Phase 04.4]: 04.4-03: 地图列表是独立保存域，只排序时只写清单，saveMapData 为 0 次、不置脏、不进撤销栈
 - [Phase 04.4]: 04.4-03: 删除非当前地图不改当前文档、不打开相邻地图；只有删除当前地图才清内存并切相邻
 - [Phase 04.4]: 04.4-03: pendingMapList 存在时 openMap 不写 error，列表写回失败后的错误与重试在换图后仍保留
+- [Phase 04.4]: 04.4-04: parseRailPage 按计划返回 MapRailPage | undefined，由 normalizeRailPreferences 统一回退属性页
+- [Phase 04.4]: 04.4-04: 本次会话生效页与 this.railPreferences.page 分离，属性能力缺失只影响视图、不改写文件
+- [Phase 04.4]: 04.4-04: 侧栏偏好使用独立 railToken；MapPanel.setRailWidth 只预览，MapPanel.saveRailPreferences 是唯一写盘点
 
 ### Pending Todos
 
@@ -585,7 +589,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-04T14:26:14.775Z
-Stopped at: Completed 04.4-03-PLAN.md
+Last session: 2026-11-04T15:01:02.619Z
+Stopped at: Completed 04.4-04-PLAN.md
 Resume file: None
 Next action: 简报并执行 04.4-03（地图列表域：saveMapList / deleteMap、只排序只写清单、删除确认链路）；执行前需用户批准
