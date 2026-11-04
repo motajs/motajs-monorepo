@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.4"
 current_phase_name: map-editor-polish
-current_plan: 25
-status: Phase 04.4 inserted
-stopped_at: Phase 04.4 UI-SPEC approved
-last_updated: "2026-11-04T12:25:13.776Z"
-last_activity: 2026-11-03
-last_activity_desc: Phase 04.3 marked complete
-state_head: 3c290c5a1c55728e230bd75301b47c795465e8f0
+current_plan: 1
+status: Phase 04.4 in progress
+stopped_at: Completed 04.4-01-PLAN.md
+last_updated: "2026-11-04T12:45:40.753Z"
+last_activity: 2026-11-04
+last_activity_desc: 04.4-01 naming confirmed
+state_head: 45206d6a45a3f612ceacec108d9c20d0f93c0a38
 progress:
   total_phases: 12
   completed_phases: 0
   total_plans: 223
-  completed_plans: 207
+  completed_plans: 208
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 04.3 — 资源写入缓冲与表格自动保存
+**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 已完成）
 
 ## Current Position
 
-Phase: 04.4 (map-editor-polish) — READY TO EXECUTE
-Current Plan: 25
+Phase: 04.4 (map-editor-polish) — IN PROGRESS
+Current Plan: 1
 Total Plans in Phase: 9
-Status: Phase 04.4 inserted
-Next phase: Phase 04.2 — 执行 `04.2-21…24` 后用 `04.2-24` 重写的 UAT 口径复验 U-01…U-07；全部通过才由 verify-work 收口
-Last activity: 2026-11-03 — Phase 04.3 marked complete
+Status: Phase 04.4 in progress（1/9 plan complete）
+Next phase: 04.4-02 — 图层结构编辑与层序（数组顺序唯一权威、zIndex = 下标 × 10）
+Last activity: 2026-11-04 — 04.4-01 命名与取舍获用户无条件确认
 
 Progress: [█████████░] 95%
 
@@ -200,6 +200,7 @@ Progress: [█████████░] 95%
 | Phase 04.2 P13 | 35 min | 3 tasks | 5 files |
 | Phase 04.2 P19 | 14 min | 3 tasks | 9 files |
 | Phase 04.2 P20 | 5 min | 1 tasks | 2 files |
+| Phase 04.4 P01 | 10 min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -548,6 +549,8 @@ Recent decisions affecting current work:
 - [Phase 04.2]: 04.2-19: `MapPanel.addLayer` 先 `saveMapData` 写盘再把带用户层名的文档设为内存，宿主自写回声因内存与宿主一致而只更新基线、不重载也不改当前层；两条地图关闭用例改走三态弹窗
 - [Phase 04.2]: 04.2-20: 面包屑分隔符只在段与段之间渲染——根段自带 `/`，第一个目录段前不再补，`demo` 由 `/ /demo` 变回 `/demo`；只改这一处条件，不动切分 / 导航 / test id / CSS
 - [Phase 04.2]: 04.2-20: 面包屑回归断言同时钉 `.efb-crumbs` 文本精确值（`/demo`、`/content/map`）与 `.efb-crumb-sep` 数量（0、1），能同时抓住多一个与漏一个
+- [Phase 04.4-01]: MapRailPanel 不单独建组件；折叠面板由 MapRail 内部的 div.emap-rail-panel 与 content 槽位承担
+- [Phase 04.4-01]: 用户 2026-11-04 无条件确认 INTERFACE-NAME.md 全部名称与 F1–F10 + 十二条接口层取舍，无任何改名或改取舍
 
 ### Pending Todos
 
@@ -577,7 +580,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-03T13:21:06.900Z
-Stopped at: Phase 04.4 UI-SPEC approved
-Resume file: E:/github/motajs-monorepo/.planning/phases/04.4-map-editor-polish/04.4-UI-SPEC.md
-Next action: 运行 `/gsd-discuss-phase 04.4`，确定「地图编辑器细节收尾」的具体范围（已知线索：`04.1-UAT.md` 末尾的未验收项、`04.1-31-SUMMARY.md` 的「未验收」表、`04.1-map-render-layout/deferred-items.md`）
+Last session: 2026-11-04T12:45:40.021Z
+Stopped at: Completed 04.4-01-PLAN.md
+Resume file: None
+Next action: 简报并执行 04.4-02（图层结构编辑与层序：数组顺序唯一权威、zIndex = 下标 × 10）；执行前需用户批准
