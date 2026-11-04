@@ -3,13 +3,13 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.4"
 current_phase_name: map-editor-polish
-current_plan: 1
+current_plan: 2
 status: Phase 04.4 in progress
-stopped_at: Completed 04.4-01-PLAN.md
-last_updated: "2026-11-04T12:45:40.753Z"
+stopped_at: Completed 04.4-02-PLAN.md
+last_updated: "2026-11-04T14:02:04.447Z"
 last_activity: 2026-11-04
-last_activity_desc: 04.4-01 naming confirmed
-state_head: 45206d6a45a3f612ceacec108d9c20d0f93c0a38
+last_activity_desc: 04.4-02 layers reordered by array order
+state_head: 674c8d40f6b8417324eac48105660eab244b0ab6
 progress:
   total_phases: 12
   completed_phases: 0
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 已完成）
+**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 / 04.4-02 已完成）
 
 ## Current Position
 
 Phase: 04.4 (map-editor-polish) — IN PROGRESS
-Current Plan: 1
+Current Plan: 2
 Total Plans in Phase: 9
-Status: Phase 04.4 in progress（1/9 plan complete）
-Next phase: 04.4-02 — 图层结构编辑与层序（数组顺序唯一权威、zIndex = 下标 × 10）
-Last activity: 2026-11-04 — 04.4-01 命名与取舍获用户无条件确认
+Status: Phase 04.4 in progress（2/9 plan complete）
+Next phase: 04.4-03 — 地图列表域（saveMapList / deleteMap、只排序只写清单、删除确认链路）
+Last activity: 2026-11-04 — 04.4-02 图层结构编辑与层序完成
 
 Progress: [█████████░] 95%
 
@@ -201,6 +201,7 @@ Progress: [█████████░] 95%
 | Phase 04.2 P19 | 14 min | 3 tasks | 9 files |
 | Phase 04.2 P20 | 5 min | 1 tasks | 2 files |
 | Phase 04.4 P01 | 10 min | 2 tasks | 1 files |
+| Phase 04.4 P02 | 约 30 min | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -580,7 +581,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-04T12:45:40.021Z
-Stopped at: Completed 04.4-01-PLAN.md
+Last session: 2026-11-04T14:02:02.620Z
+Stopped at: Completed 04.4-02-PLAN.md
 Resume file: None
-Next action: 简报并执行 04.4-02（图层结构编辑与层序：数组顺序唯一权威、zIndex = 下标 × 10）；执行前需用户批准
+Next action: 简报并执行 04.4-03（地图列表域：saveMapList / deleteMap、只排序只写清单、删除确认链路）；执行前需用户批准
