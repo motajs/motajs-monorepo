@@ -784,11 +784,19 @@ Plans:
 **Goal**: 把地图编辑器遗留的细节问题收口并完成阶段收尾。**具体范围在 discuss-phase 中确定**；已知线索见 `04.1-UAT.md` 末尾的未验收项、`04.1-31-SUMMARY.md` 的「未验收」表与 `04.1-map-render-layout/deferred-items.md`。
 **Requirements**: TBD（讨论后确认）
 **Depends on**: Phase 04.1（地图渲染与布局）、Phase 04.3（资源写缓冲）
-**Plans:** 0 plans
+**Plans:** 9 plans
 
 Plans:
 
-- [ ] TBD (run /gsd-plan-phase 04.4 to break down)
+- [ ] 04.4-01-PLAN.md — 接口与命名提案（INTERFACE-NAME.md，等用户确认）
+- [ ] 04.4-02-PLAN.md — 图层结构编辑与层序（数组顺序唯一权威、zIndex = 下标 × 10、addLayer 退役）
+- [ ] 04.4-03-PLAN.md — 地图列表域（saveMapList / deleteMap、只排序只写清单、删除确认链路）
+- [ ] 04.4-04-PLAN.md — 左侧栏偏好与视图状态（宽度 / 页面 / 折叠跨会话记住）
+- [ ] 04.4-05-PLAN.md — 左侧栏外壳与属性页（图标条 + 折叠 + 缩放手柄，删除抽屉）
+- [ ] 04.4-06-PLAN.md — 地图管理页与共用行（改名 / 拖拽 / 删除确认）
+- [ ] 04.4-07-PLAN.md — K-01 滚动条（先复现、取整修复、31 档不变式 + 人工逐档）
+- [ ] 04.4-08-PLAN.md — 图层管理页与工具栏显示（至少一层、底层在前、title + floorId）
+- [ ] 04.4-09-PLAN.md — 收口（全量验证、零命中、回归闸门、人工验收留档）
 
 ## Progress
 
@@ -806,5 +814,6 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.1. 地图渲染与布局重做 (INSERTED) | 40/40 | Complete | 2026-10-27 |
 | 4.2. 面板内容解耦与文件资源管理器 (INSERTED) | 20/21 | In Progress|  |
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
+| 4.4. 地图编辑器细节收尾 (INSERTED) | 0/9 | In Progress|  |
 | 5. 代码编辑 | 0/TBD | Not started | - |
 | 6. 事件编辑器 | 0/TBD | Not started | - |
