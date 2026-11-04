@@ -10,7 +10,12 @@ import { ITableSchemaNode } from '../../shared/schemaForm/types';
 import { MapPanelView, IMapPanelViewProps } from '../components/MapPanelView';
 import { MapStatusBar } from '../components/MapStatusBar';
 import { MapToolbar, IMapToolbarProps } from '../components/MapToolbar';
-import { MAP_VIEWPORT_DEFAULT_COLUMNS, MAP_VIEWPORT_DEFAULT_ROWS, MAP_ZOOM_DEFAULT } from '../constants';
+import {
+  MAP_RAIL_WIDTH_DEFAULT,
+  MAP_VIEWPORT_DEFAULT_COLUMNS,
+  MAP_VIEWPORT_DEFAULT_ROWS,
+  MAP_ZOOM_DEFAULT,
+} from '../constants';
 import {
   IMapDocument,
   IMapEditorCapabilities,
@@ -23,6 +28,7 @@ import {
   MapImageStatus,
   MapPanelStatus,
   MapPaletteKind,
+  MapRailPage,
   MapTileCategory,
 } from '../types';
 import mapCss from '../map.css?inline';
@@ -156,6 +162,9 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
     bottomTab: MapBottomTab.Recent,
     activeCategory: MapTileCategory.Terrain,
     showFrameCount: false,
+    railWidth: MAP_RAIL_WIDTH_DEFAULT,
+    railPage: MapRailPage.Properties,
+    railCollapsed: false,
     favorites: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     frequentTiles: [],
     viewportColumns: MAP_VIEWPORT_DEFAULT_COLUMNS,

@@ -3,7 +3,12 @@ import { Store } from '@tanstack/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IMapCanvasProps, MapCanvas } from '../components/MapCanvas';
 import { IMapPanelViewProps, MapPanelView } from '../components/MapPanelView';
-import { MAP_VIEWPORT_DEFAULT_COLUMNS, MAP_VIEWPORT_DEFAULT_ROWS, MAP_ZOOM_DEFAULT } from '../constants';
+import {
+  MAP_RAIL_WIDTH_DEFAULT,
+  MAP_VIEWPORT_DEFAULT_COLUMNS,
+  MAP_VIEWPORT_DEFAULT_ROWS,
+  MAP_ZOOM_DEFAULT,
+} from '../constants';
 import { buildMapRenderModel, IMapRenderView } from '../model/renderModel';
 import {
   IMapDocument,
@@ -15,6 +20,7 @@ import {
   MapImageStatus,
   MapPaletteKind,
   MapPanelStatus,
+  MapRailPage,
   MapTileCategory,
 } from '../types';
 import { TablePanelStatus } from '../../shared/schemaForm/components/TableGrid';
@@ -106,6 +112,9 @@ function createViewState(document: IMapDocument, overrides: Partial<IMapPanelVie
     bottomTab: MapBottomTab.Recent,
     activeCategory: MapTileCategory.Terrain,
     showFrameCount: false,
+    railWidth: MAP_RAIL_WIDTH_DEFAULT,
+    railPage: MapRailPage.Properties,
+    railCollapsed: false,
     favorites: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     frequentTiles: [],
     viewportColumns: MAP_VIEWPORT_DEFAULT_COLUMNS,

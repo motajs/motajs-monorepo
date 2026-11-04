@@ -9,6 +9,7 @@ import { MapBottomTabs } from '../components/MapBottomTabs';
 import { MapFavoriteBar } from '../components/MapFavoriteBar';
 import { IMapPanelViewProps, MapPanelView } from '../components/MapPanelView';
 import {
+  MAP_RAIL_WIDTH_DEFAULT,
   MAP_VIEWPORT_DEFAULT_COLUMNS,
   MAP_VIEWPORT_DEFAULT_ROWS,
   MAP_VIEWPORT_MAX_COUNT,
@@ -33,6 +34,7 @@ import {
   MapImageStatus,
   MapPaletteKind,
   MapPanelStatus,
+  MapRailPage,
   MapTextureReadType,
   MapTileCategory,
 } from '../types';
@@ -105,6 +107,9 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
     bottomTab: MapBottomTab.Recent,
     activeCategory: MapTileCategory.Terrain,
     showFrameCount: false,
+    railWidth: MAP_RAIL_WIDTH_DEFAULT,
+    railPage: MapRailPage.Properties,
+    railCollapsed: false,
     favorites: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     frequentTiles: [],
     viewportColumns: MAP_VIEWPORT_DEFAULT_COLUMNS,

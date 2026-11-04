@@ -136,6 +136,15 @@ export const enum MapBottomTab {
   Favorites,
 }
 
+export const enum MapRailPage {
+  /** 属性页 */
+  Properties,
+  /** 地图管理页 */
+  Maps,
+  /** 图层管理页 */
+  Layers,
+}
+
 export const enum MapDirection {
   /** 上 */
   Up,
@@ -899,6 +908,12 @@ export interface IMapPanelViewState {
   readonly activeCategory: MapTileCategory;
   /** 素材区是否显示帧数角标 */
   readonly showFrameCount: boolean;
+  /** 左侧栏内容面板宽度（像素，240–480）；拖动中实时变化，松手才写回偏好 */
+  readonly railWidth: number;
+  /** 当前选中的左侧栏页；切换页时同步写回偏好 */
+  readonly railPage: MapRailPage;
+  /** 左侧栏是否折叠；折叠时面板不挂载、图标条常驻 */
+  readonly railCollapsed: boolean;
   /** 9 格收藏的有序编号列表，空位为 0 */
   readonly favorites: readonly number[];
   /** 「最常使用」的展示顺序（已排好序的编号，不是次数表） */

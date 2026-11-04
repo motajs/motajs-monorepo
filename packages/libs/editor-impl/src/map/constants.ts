@@ -109,6 +109,27 @@ export const MAP_FAVORITE_SLOT_COUNT = 9;
 /** 「最常使用」写盘时保留的条目上限 */
 export const MAP_FREQUENT_LIMIT = 200;
 
+/** 左侧栏偏好的项目内约定文件路径 */
+export const MAP_LAYOUT_PREFS_PATH = '.editor/map-layout.json';
+
+/** 左侧栏偏好文件里「面板宽度」的字段名 */
+export const MAP_LAYOUT_PREFS_WIDTH_KEY = 'railWidth';
+
+/** 左侧栏偏好文件里「当前选中页」的字段名 */
+export const MAP_LAYOUT_PREFS_PAGE_KEY = 'railPage';
+
+/** 左侧栏偏好文件里「是否折叠」的字段名 */
+export const MAP_LAYOUT_PREFS_COLLAPSED_KEY = 'railCollapsed';
+
+/** 左侧栏默认宽度（像素）；首次进入或偏好读取失败时使用 */
+export const MAP_RAIL_WIDTH_DEFAULT = 320;
+
+/** 左侧栏最小宽度（像素）；拖动与读取越界都夹到这里 */
+export const MAP_RAIL_WIDTH_MIN = 240;
+
+/** 左侧栏最大宽度（像素）；与旧属性抽屉最大宽度一致 */
+export const MAP_RAIL_WIDTH_MAX = 480;
+
 /** 通行度向上箭头的颜色 */
 export const MAP_PASS_COLOR_UP = 0xe0523f;
 

@@ -16,6 +16,7 @@ export * from './autotile';
 export * from './cellMetrics';
 export * from './thumbnail';
 export * from './tilePreferences';
+export * from './railPreferences';
 export * from './layout';
 export * from './favoriteSlot';
 export * from './mapImageSources';

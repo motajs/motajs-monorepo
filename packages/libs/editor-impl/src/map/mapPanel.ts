@@ -15,6 +15,10 @@ import {
   MAP_ABOVE_LAYER_DEFAULT_OPACITY,
   MAP_FAVORITE_SLOT_COUNT,
   MAP_FREQUENT_LIMIT,
+  MAP_LAYOUT_PREFS_PATH,
+  MAP_RAIL_WIDTH_DEFAULT,
+  MAP_RAIL_WIDTH_MAX,
+  MAP_RAIL_WIDTH_MIN,
   MAP_RECENT_TILES_LIMIT,
   MAP_RECENT_TILES_PATH,
   MAP_SAVED_MESSAGE,
@@ -54,6 +58,7 @@ import {
   renameLayerInDocument,
 } from './model/layers';
 import { moveItem } from './model/list';
+import { IRailPreferences, normalizeRailPreferences, serializeRailPreferences } from './model/railPreferences';
 import { updateRecentTiles } from './model/recentTiles';
 import { computePassabilityMarks } from './model/passability';
 import {
@@ -89,6 +94,7 @@ import {
   MapImageStatus,
   MapPaletteKind,
   MapPanelStatus,
+  MapRailPage,
   MapTileCategory,
   MapUndoType,
 } from './types';
@@ -414,6 +420,12 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   /** 最近 / 最常的次数表；读盘后来自 `IMapTilePreferences.frequent`，落笔时自增，写盘时序列化 */
   private preferenceCounts: Map<number, number> = new Map();
 
+  /** 左侧栏偏好；保留文件里的原始页面，本次会话生效页可能因能力缺失回退到地图页 */
+  private railPreferences: IRailPreferences = normalizeRailPreferences(undefined);
+
+  /** 侧栏偏好重读的序号，用来丢弃晚到的结果；与图块偏好的 `recentToken` 分开，互不干扰 */
+  private railToken: number = 0;
+
   /** 进入大地图之前的视口；不在大地图时为 undefined */
   private preBigMapViewport?: IMapViewport;
 
@@ -459,6 +471,9 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       bottomTab: MapBottomTab.Recent,
       activeCategory: MapTileCategory.Terrain,
       showFrameCount: MAP_SHOW_FRAME_COUNT_DEFAULT,
+      railWidth: MAP_RAIL_WIDTH_DEFAULT,
+      railPage: MapRailPage.Properties,
+      railCollapsed: false,
       favorites: [0, 0, 0, 0, 0, 0, 0, 0, 0],
       frequentTiles: [],
       viewportColumns: this.capabilities.viewportColumns ?? MAP_VIEWPORT_DEFAULT_COLUMNS,
@@ -1340,6 +1355,112 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     } catch {
       return;
     }
+  }
+
+  /**
+   * 读左侧栏偏好：文件存在时归一化后发布，缺失 / 解析失败 / 字段非法一律静默回退默认值
+   *
+   * 读取失败只回退默认值，不发布 `error`、不进入错误态、不阻塞面板打开。
+   * 本次会话生效页与要写回的偏好分开：记到的页面是「属性」但当前项目未注入属性能力时，
+   * 视图落到地图页，而 `this.railPreferences.page` 保留文件里的原值，不在本次会话改写文件。
+   */
+  async loadRailPreferences(): Promise<void> {
+    const token = ++this.railToken;
+    const path = MAP_LAYOUT_PREFS_PATH;
+    let preferences = normalizeRailPreferences(undefined);
+
+    try {
+      if (!isSafeProjectPath(path)) throw new Error('偏好文件路径非法。');
+
+      if (await this.hasProjectFile(path)) {
+        const resource = await this.context.requestResource(path);
+
+        if (resource === null) throw new Error('偏好文件不可用。');
+
+        const content = await resource.request();
+
+        if (typeof content !== 'string') throw new Error('偏好文件不是文本。');
+
+        preferences = normalizeRailPreferences(parseTableText(content).value);
+      }
+    } catch {
+      preferences = normalizeRailPreferences(undefined);
+    }
+
+    if (token !== this.railToken) return;
+
+    this.railPreferences = preferences;
+
+    const propertiesUnavailable =
+      this.capabilities.propertiesSchema === undefined || this.capabilities.readProperties === undefined;
+    const page =
+      preferences.page === MapRailPage.Properties && propertiesUnavailable ? MapRailPage.Maps : preferences.page;
+
+    this.publish({ railWidth: preferences.width, railPage: page, railCollapsed: preferences.collapsed });
+  }
+
+  /**
+   * 把当前左侧栏偏好写回文件；这是唯一的写盘点，写失败静默忽略
+   *
+   * 写入只经资源层（存在则 `resource.write`，不存在则 `createResource`），不直接触达文件系统；
+   * `resource.write` 只是排进 04.3 的写缓冲，调用返回不等于立刻落盘。
+   */
+  async saveRailPreferences(): Promise<void> {
+    const path = MAP_LAYOUT_PREFS_PATH;
+
+    if (!isSafeProjectPath(path)) return;
+
+    const text = serializeTableText(serializeRailPreferences(this.railPreferences), '');
+
+    try {
+      if (await this.hasProjectFile(path)) {
+        const resource = await this.context.requestResource(path);
+
+        if (resource !== null) await resource.write(text);
+        return;
+      }
+
+      await this.context.createResource(path, text);
+    } catch {
+      return;
+    }
+  }
+
+  /**
+   * 预览左侧栏宽度：只改内存偏好与视图状态，绝不写盘
+   *
+   * 拖动过程中每帧都调用它，所以写文件只发生在 `MapPanel.saveRailPreferences`。
+   * @param width 目标宽度（像素）；非有限数时保持当前值，有限数越界夹到 240–480
+   */
+  setRailWidth(width: number): void {
+    if (!Number.isFinite(width)) return;
+
+    const clamped = Math.min(MAP_RAIL_WIDTH_MAX, Math.max(MAP_RAIL_WIDTH_MIN, width));
+
+    this.railPreferences = { ...this.railPreferences, width: clamped };
+    this.publish({ railWidth: clamped });
+  }
+
+  /**
+   * 切换左侧栏页面：同时把面板展开，并写回一次偏好
+   *
+   * 折叠态点任一入口即展开到该页（D-02）；切页是离散动作，写一次即可。
+   * @param page 目标页面
+   */
+  setRailPage(page: MapRailPage): void {
+    this.railPreferences = { ...this.railPreferences, page, collapsed: false };
+    this.publish({ railPage: page, railCollapsed: false });
+    void this.saveRailPreferences();
+  }
+
+  /**
+   * 折叠 / 展开左侧栏：改偏好与视图状态后写回一次
+   * @param collapsed 为 true 时折叠
+   */
+  setRailCollapsed(collapsed: boolean): void {
+    this.railPreferences = { ...this.railPreferences, collapsed };
+    this.publish({ railCollapsed: collapsed });
+    void this.saveRailPreferences();
   }
 
   /**
@@ -2264,7 +2385,9 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     this.applyLayersUndo(context, false);
   }
 
-  async initialize(): Promise<void> {}
+  async initialize(): Promise<void> {
+    await this.loadRailPreferences();
+  }
 
   async dispose(): Promise<void> {
     this.creating = false;
@@ -2306,11 +2429,17 @@ export class MapPanel implements IEditorPanel, IMapPanel {
    * 资源层确认某个路径发生变化后，按三类已知路径各自处理；其它路径直接忽略
    *
    * 地图文件：不脏就重读文档并重置基线，脏就弹冲突；图块图片：只重建地址表，不动文档；
-   * 偏好文件：重读最近使用 / 收藏。删除事件不预读文本内容。
+   * 偏好文件：重读最近使用 / 收藏；左侧栏偏好：重读宽度 / 页面 / 折叠。删除事件不预读文本内容。
+   * 左侧栏偏好排在「没有打开地图就返回」之前，因此未打开地图时也能跟随外部变化。
    * @param identifier 资源统一标识符
    * @param kind 变化种类
    */
   async onResourceChange(identifier: IResourceIdentifier, kind: EditorFileChangeKind): Promise<void> {
+    if (identifier === MAP_LAYOUT_PREFS_PATH) {
+      await this.handleRailPreferencesChange(kind);
+      return;
+    }
+
     const document = this.document;
 
     if (document === undefined) return;
@@ -2456,6 +2585,26 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     if (!this.shouldHandleChange(MAP_TILE_PREFS_PATH, kind, text)) return;
 
     await this.loadTilePreferences();
+  }
+
+  /**
+   * 处理左侧栏偏好文件变化：按文本摘要去重后重读；删除事件直接重读
+   * @param kind 变化种类
+   */
+  private async handleRailPreferencesChange(kind: EditorFileChangeKind): Promise<void> {
+    if (kind === EditorFileChangeKind.Delete) {
+      if (!this.shouldHandleChange(MAP_LAYOUT_PREFS_PATH, kind, 'deleted')) return;
+
+      await this.loadRailPreferences();
+      return;
+    }
+
+    const text = await this.readText(MAP_LAYOUT_PREFS_PATH);
+
+    if (text === null) return;
+    if (!this.shouldHandleChange(MAP_LAYOUT_PREFS_PATH, kind, text)) return;
+
+    await this.loadRailPreferences();
   }
 
   /**
