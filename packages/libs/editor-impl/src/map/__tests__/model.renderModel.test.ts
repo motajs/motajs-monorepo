@@ -134,10 +134,17 @@ describe('buildMapRenderModel 普通模式', () => {
     expect(model.cells[0].y).toBe(0);
   });
 
-  // 层按 zIndex 从低到高输出：低于 / 等于当前层为 1，高于当前层取传入值
-  it('按 zIndex 排列图层并区分透明度', () => {
+  // 层按数组顺序输出：zIndex 故意写反时绘制顺序仍跟着数组，透明度按数组下标比较
+  it('按数组顺序排列图层并按下标区分透明度', () => {
     const document = createMapDocument();
-    const currentBase = buildMapRenderModel(document, createView({ aboveLayerOpacity: 0.5 }));
+    const reversed: IMapDocument = {
+      ...document,
+      layers: document.layers.map((layer, index) => ({
+        ...layer,
+        zIndex: (document.layers.length - 1 - index) * 10,
+      })),
+    };
+    const currentBase = buildMapRenderModel(reversed, createView({ aboveLayerOpacity: 0.5 }));
 
     expect(currentBase.cells).toHaveLength(24);
     expect(currentBase.cells[0].key).toBe('layer-base:0:0');
@@ -145,10 +152,20 @@ describe('buildMapRenderModel 普通模式', () => {
     expect(currentBase.cells[12].key).toBe('layer-upper:0:0');
     expect(currentBase.cells[12].opacity).toBe(0.5);
 
-    const currentUpper = buildMapRenderModel(document, createView({ currentLayerId: 'layer-upper' }));
+    const currentUpper = buildMapRenderModel(reversed, createView({ currentLayerId: 'layer-upper' }));
 
     expect(currentUpper.cells[0].opacity).toBe(1);
     expect(currentUpper.cells[12].opacity).toBe(1);
+  });
+
+  // 没有当前层时任何层都不算「高于当前层」，不透明度一律为 1
+  it('没有当前层时所有层不透明度为 1', () => {
+    const document = createMapDocument();
+    const view = createView({ currentLayerId: 'layer-missing', aboveLayerOpacity: 0.5 });
+    const model = buildMapRenderModel(document, view);
+
+    expect(model.cells).toHaveLength(24);
+    expect(model.cells.every((cell) => cell.opacity === 1)).toBe(true);
   });
 
   // 不同层的同一格 key 不同，避免画布子节点互相覆盖
@@ -685,14 +702,20 @@ describe('buildThumbnailCells 大地图逐格数据', () => {
     expect(cell.height).toBeCloseTo(reference.height, 6);
   });
 
-  // 按 zIndex 从低到高输出，高于当前层的图层套统一不透明度；空格与目录外编号不产生格子
-  it('按层序输出并区分上层不透明度', () => {
+  // 按数组顺序输出，高于当前层的图层套统一不透明度；zIndex 写反也不影响顺序，空格与目录外编号不产生格子
+  it('按数组顺序输出并区分上层不透明度', () => {
     const document = createMapDocument();
     const base = document.layers[0];
     const cells = base.cells.map((row) => [...row]);
 
     cells[2][2] = 99;
-    const withUnknown: IMapDocument = { ...document, layers: [{ ...base, cells }, document.layers[1]] };
+    const withUnknown: IMapDocument = {
+      ...document,
+      layers: [
+        { ...base, cells, zIndex: 10 },
+        { ...document.layers[1], zIndex: 0 },
+      ],
+    };
     const thumbnail = buildThumbnailCells(withUnknown, 64, 48, 'layer-base', 0.3);
 
     expect(thumbnail).toHaveLength(8);

@@ -365,8 +365,8 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
   const layerDisabled = !editing || props.layers.length === 0;
   const canAddLayer = props.canAddLayer && editing;
   const currentLayer = props.layers.find((layer) => layer.id === props.currentLayerId);
-  const currentZIndex = currentLayer?.zIndex ?? 0;
-  const hasLayerAbove = props.layers.some((layer) => layer.zIndex > currentZIndex);
+  const currentIndex = props.layers.findIndex((layer) => layer.id === props.currentLayerId);
+  const hasLayerAbove = currentIndex >= 0 && currentIndex < props.layers.length - 1;
   const opacityDisabled = !editing || currentLayer === undefined || !hasLayerAbove;
   const currentName = props.mapSummaries.find((summary) => summary.id === props.currentMapId)?.name ?? '';
 

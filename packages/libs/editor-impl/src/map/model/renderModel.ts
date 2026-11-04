@@ -13,7 +13,6 @@ import {
   IMapDirections,
   IMapDocument,
   IMapFrameInfo,
-  IMapLayer,
   IMapPassMark,
   IMapPreview,
   IMapRect,
@@ -137,35 +136,30 @@ function buildTileImages(document: IMapDocument): Map<number, ITileImage> {
 }
 
 /**
- * 按图层标识找当前层
+ * 找当前层在数组里的下标
  * @param document 中立文档
- * @param layerId 当前图层标识
- * @returns 找到的图层；没有对应图层时为 undefined
+ * @param layerId 当前图层标识；没有当前层时为 undefined
+ * @returns 当前层下标；没有当前层或找不到时为 -1
  */
-function findLayer(document: IMapDocument, layerId: string): IMapLayer | undefined {
-  return document.layers.find((layer) => layer.id === layerId);
-}
+function resolveLayerIndex(document: IMapDocument, layerId: string | undefined): number {
+  if (layerId === undefined) return -1;
 
-/**
- * 按宿主给定的 zIndex 从低到高排列图层
- * @param layers 文档里的图层
- * @returns 排好序的新数组；入参不被修改
- */
-function sortLayers(layers: readonly IMapLayer[]): readonly IMapLayer[] {
-  return [...layers].sort((left, right) => left.zIndex - right.zIndex);
+  return document.layers.findIndex((layer) => layer.id === layerId);
 }
 
 /**
  * 算某层这一帧的不透明度：当前层与低于当前层的层为 1，高于当前层的层取统一值
- * @param layer 待计算的图层
- * @param current 当前层；文档里找不到当前层时传 undefined
+ *
+ * 层序只认数组下标：没有当前层（`currentIndex < 0`）时任何层都不算「高于当前层」，一律为 1。
+ * @param layerIndex 该层在数组里的下标
+ * @param currentIndex 当前层的下标；没有当前层时为 -1
  * @param aboveLayerOpacity 高于当前层的统一不透明度
  * @returns 该层的不透明度
  */
-function layerOpacity(layer: IMapLayer, current: IMapLayer | undefined, aboveLayerOpacity: number): number {
-  if (current === undefined || layer.id === current.id) return 1;
+function layerOpacity(layerIndex: number, currentIndex: number, aboveLayerOpacity: number): number {
+  if (currentIndex < 0) return 1;
 
-  return layer.zIndex > current.zIndex ? aboveLayerOpacity : 1;
+  return layerIndex > currentIndex ? aboveLayerOpacity : 1;
 }
 
 /**
@@ -360,7 +354,7 @@ function buildEmptyModel(
  * 通行度标记同样按视口裁剪，因此这一帧的输出规模只与可见格数有关，与文档总格数无关。
  * @param document 中立文档
  * @param view 视图参数
- * @param current 当前层；找不到时为 undefined
+ * @param currentIndex 当前层在数组里的下标；没有当前层时为 -1
  * @param images 图块编号索引
  * @param cellWidth 显示格的基准像素宽（不含缩放）
  * @param cellHeight 显示格的基准像素高（不含缩放）
@@ -370,7 +364,7 @@ function buildEmptyModel(
 function buildWindowModel(
   document: IMapDocument,
   view: IMapRenderView,
-  current: IMapLayer | undefined,
+  currentIndex: number,
   images: Map<number, ITileImage>,
   cellWidth: number,
   cellHeight: number,
@@ -382,8 +376,8 @@ function buildWindowModel(
   const rows = Math.min(Math.ceil(view.height / (cellHeight * renderScale)), Math.max(0, document.height - startY));
   const cells: IMapRenderCell[] = [];
 
-  for (const layer of sortLayers(document.layers)) {
-    const opacity = layerOpacity(layer, current, view.aboveLayerOpacity);
+  for (const [layerIndex, layer] of document.layers.entries()) {
+    const opacity = layerOpacity(layerIndex, currentIndex, view.aboveLayerOpacity);
 
     for (let row = 0; row < rows; row += 1) {
       const sourceRow = layer.cells[startY + row];
@@ -551,11 +545,11 @@ export function buildThumbnailCells(
   const cellHeight = textureHeight / document.height;
   const detailed = cellWidth >= MAP_BIG_MAP_AUTOTILE_CELL && cellHeight >= MAP_BIG_MAP_AUTOTILE_CELL;
   const images = buildTileImages(document);
-  const current = currentLayerId === undefined ? undefined : findLayer(document, currentLayerId);
+  const currentIndex = resolveLayerIndex(document, currentLayerId);
   const cells: IMapRenderCell[] = [];
 
-  for (const layer of sortLayers(document.layers)) {
-    const opacity = layerOpacity(layer, current, aboveLayerOpacity);
+  for (const [layerIndex, layer] of document.layers.entries()) {
+    const opacity = layerOpacity(layerIndex, currentIndex, aboveLayerOpacity);
     const rows = Math.min(layer.cells.length, document.height);
 
     for (let y = 0; y < rows; y += 1) {
@@ -620,7 +614,7 @@ export function buildMapRenderModel(document: IMapDocument, view: IMapRenderView
   return buildWindowModel(
     document,
     view,
-    findLayer(document, view.currentLayerId),
+    resolveLayerIndex(document, view.currentLayerId),
     buildTileImages(document),
     cellWidth,
     cellHeight,

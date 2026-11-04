@@ -371,7 +371,7 @@ export function createMapDocument(overrides: Partial<IMapDocument> = {}): IMapDo
   const upperLayer: IMapLayer = {
     id: 'layer-upper',
     name: '上层',
-    zIndex: 1,
+    zIndex: 10,
     isEventLayer: false,
     cells: [
       [0, 0, 0, 0],

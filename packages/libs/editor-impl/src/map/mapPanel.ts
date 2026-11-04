@@ -48,6 +48,7 @@ import {
   addLayerToDocument,
   canRemoveLayer,
   moveLayerInDocument,
+  normalizeLayerOrder,
   reindexLayers,
   removeLayerFromDocument,
   renameLayerInDocument,
@@ -488,6 +489,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
           void this.answerCloseDialog(choice);
         },
         canCreateMap: this.capabilities.createMap !== undefined,
+        canAddLayer: true,
         canOpenProperties:
           this.capabilities.propertiesSchema !== undefined && this.capabilities.readProperties !== undefined,
         maxMapSize: this.capabilities.maxMapSize,
@@ -757,12 +759,18 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       if (this.document !== opened) return;
       if (!isMapDocumentValid(document)) return;
 
-      this.document = document;
-      this.currentLayerId = document.layers[0]?.id;
+      const normalized = normalizeLayerOrder(document);
+
+      if (normalized.hadMismatch) console.warn('motajs:map:zIndex-mismatch', document.id);
+
+      const next = normalized.document;
+
+      this.document = next;
+      this.currentLayerId = next.layers[0]?.id;
       this.captureBaseline();
       this.publish({
         status: MapPanelStatus.Ready,
-        document,
+        document: next,
         currentLayerId: this.currentLayerId,
         unsaved: false,
         error: undefined,
@@ -987,20 +995,26 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         return;
       }
 
-      this.document = document;
-      this.currentLayerId = document.layers[0]?.id;
+      const normalized = normalizeLayerOrder(document);
+
+      if (normalized.hadMismatch) console.warn('motajs:map:zIndex-mismatch', document.id);
+
+      const next = normalized.document;
+
+      this.document = next;
+      this.currentLayerId = next.layers[0]?.id;
       this.reportVisiblePaths();
-      this.paletteSelection = selectFirstTile(document);
+      this.paletteSelection = selectFirstTile(next);
       this.handledChanges.clear();
       this.resetProperties();
-      this.targetMapId = document.id;
+      this.targetMapId = next.id;
       this.captureBaseline();
-      this.registerBarrier({ action: MapBarrierAction.Create, mapId: document.id });
+      this.registerBarrier({ action: MapBarrierAction.Create, mapId: next.id });
       this.creating = false;
       this.closeDialog();
       this.publish({
         status: MapPanelStatus.Ready,
-        document,
+        document: next,
         currentLayerId: this.currentLayerId,
         paletteSelection: this.paletteSelection,
         viewport: { left: 0, top: 0 },
@@ -1723,14 +1737,20 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         return;
       }
 
-      this.document = document;
-      this.currentLayerId = document.layers[0]?.id;
+      const normalized = normalizeLayerOrder(document);
+
+      if (normalized.hadMismatch) console.warn('motajs:map:zIndex-mismatch', document.id);
+
+      const next = normalized.document;
+
+      this.document = next;
+      this.currentLayerId = next.layers[0]?.id;
       this.reportVisiblePaths();
-      this.paletteSelection = selectFirstTile(document);
+      this.paletteSelection = selectFirstTile(next);
       this.captureBaseline();
       this.publish({
         status: MapPanelStatus.Ready,
-        document,
+        document: next,
         currentLayerId: this.currentLayerId,
         paletteSelection: this.paletteSelection,
         viewport: { left: 0, top: 0 },
@@ -2248,10 +2268,16 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     const token = ++this.loadToken;
 
     try {
-      const next = await this.capabilities.openMap(document.id);
+      const loaded = await this.capabilities.openMap(document.id);
 
       if (token !== this.loadToken) return;
-      if (!isMapDocumentValid(next)) return;
+      if (!isMapDocumentValid(loaded)) return;
+
+      const normalized = normalizeLayerOrder(loaded);
+
+      if (normalized.hadMismatch) console.warn('motajs:map:zIndex-mismatch', loaded.id);
+
+      const next = normalized.document;
 
       if (isEqual(next, document)) {
         this.captureBaseline();

@@ -4,6 +4,13 @@ import { moveItem } from './list';
 // 图层结构编辑的纯逻辑：数组顺序是图层顺序的唯一权威，zIndex 一律按下标 × 10 重算。
 // 这一层不读文件、不碰 React / Pixi；新增 / 删除 / 改名 / 排序都只在这里实现一次。
 
+export interface INormalizedLayerOrder {
+  /** 归一化后的中立文档；没有不一致时就是入参本身 */
+  readonly document: IMapDocument;
+  /** 这次归一化是否真的改过 `zIndex`；为真时调用方最多记一条警告 */
+  readonly hadMismatch: boolean;
+}
+
 /**
  * 按数组顺序重算整列 `zIndex`：`zIndex = 下标 × 10`
  *
@@ -121,6 +128,22 @@ export function renameLayerInDocument(document: IMapDocument, layerId: string, n
   const layers = document.layers.map((layer, current) => (current === index ? { ...layer, name } : layer));
 
   return { ...document, layers };
+}
+
+/**
+ * 在文档接收边界统一层序：外部 `zIndex` 与数组位置不一致时按数组重算
+ *
+ * D-13 要求忽略外部 `zIndex`、以数组顺序为准，且**不拒绝加载**：本函数只改 `zIndex`，
+ * 不校验尺寸、不丢图层、不动格子。没有不一致时返回入参同一引用，调用方可据此短路。
+ * @param document 宿主交来的中立文档
+ * @returns 归一化后的文档与是否发现过不一致
+ */
+export function normalizeLayerOrder(document: IMapDocument): INormalizedLayerOrder {
+  const hadMismatch = document.layers.some((layer, index) => layer.zIndex !== index * 10);
+
+  if (!hadMismatch) return { document, hadMismatch };
+
+  return { document: { ...document, layers: reindexLayers(document.layers) }, hadMismatch };
 }
 
 /**

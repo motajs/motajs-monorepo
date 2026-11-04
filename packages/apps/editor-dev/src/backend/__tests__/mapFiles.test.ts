@@ -160,6 +160,14 @@ describe('演示宿主地图适配器', () => {
     expect(document.layers[1].name).toBe('上层');
   });
 
+  // 适配器只做格式转换：zIndex = 数组位置 × 10
+  it('图层 zIndex 按数组位置乘 10', () => {
+    const record = createRecord({ layers: { 0: [0, 0, 0], 1: [0, 0, 0], 2: [0, 0, 0] } });
+    const document = toMapDocument(record, TEST_TILE_GROUPS);
+
+    expect(document.layers.map((layer) => layer.zIndex)).toEqual([0, 10, 20]);
+  });
+
   // 保存数据域后 properties / events / extra 与 name 逐字不变
   it('保存数据域后 event / extra / properties 逐字不变', () => {
     const record = createRecord();

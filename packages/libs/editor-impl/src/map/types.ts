@@ -346,7 +346,7 @@ export interface IMapDocument {
   readonly width: number;
   /** 地图高度（格子数） */
   readonly height: number;
-  /** 命名图层，按数组顺序展示、按 zIndex 绘制 */
+  /** 命名图层，数组顺序即层序（展示与绘制都按它，`zIndex` 只是派生值） */
   readonly layers: readonly IMapLayer[];
   /** 宿主算好的图块目录，随文档一起到达 */
   readonly tileGroups: readonly IMapTileGroup[];

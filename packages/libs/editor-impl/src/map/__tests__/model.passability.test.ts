@@ -81,7 +81,7 @@ function createDocument(layers: readonly IMapLayer[], width: number = 3, height:
     name: '地图',
     width,
     height,
-    layers,
+    layers: layers.map((layer, index) => ({ ...layer, zIndex: index * 10 })),
     tileGroups: [],
     cellWidth: MAP_CELL_SIZE,
     cellHeight: MAP_CELL_SIZE,

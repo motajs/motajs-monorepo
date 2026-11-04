@@ -537,7 +537,7 @@ export function toMapDocument(record: IMapFileRecord, tileGroups: readonly IMapT
     return {
       id: `layer-${index}`,
       name: resolveLayerName(record.layerNames[index], position),
-      zIndex: position,
+      zIndex: position * 10,
       isEventLayer: false,
       cells: toCellRows(flat, record.width, height),
     };
