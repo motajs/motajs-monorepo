@@ -44,7 +44,14 @@ import {
   isMapDocumentValid,
   isTileCatalogEmpty,
 } from './model/document';
-import { moveLayerInDocument, reindexLayers } from './model/layers';
+import {
+  addLayerToDocument,
+  canRemoveLayer,
+  moveLayerInDocument,
+  reindexLayers,
+  removeLayerFromDocument,
+  renameLayerInDocument,
+} from './model/layers';
 import { updateRecentTiles } from './model/recentTiles';
 import { computePassabilityMarks } from './model/passability';
 import {
@@ -129,8 +136,6 @@ const enum MapBarrierAction {
   Switch,
   /** 由宿主新建了一张地图 */
   Create,
-  /** 由宿主新增了一个图层 */
-  AddLayer,
   /** 放弃了内存改动，恢复到最近基线 */
   Discard,
 }
@@ -170,25 +175,6 @@ function cloneUnknown(value: unknown): unknown {
   for (const key of Object.keys(value)) result[key] = cloneUnknown(value[key]);
 
   return result;
-}
-
-/**
- * 把用户填写的图层名写到宿主返回文档的最后一个图层上
- *
- * 宿主能力只接收地图标识，不接收图层名；新图层按约定追加到末尾，因此在这里补上名字，
- * 让它随之后的整份保存一起写回，而不是只停留在弹窗里。
- * @param document 宿主返回的整份文档
- * @param layerName 用户输入并已校验的图层名
- * @returns 新图层已改名的文档；没有图层时原样返回
- */
-function nameLastLayer(document: IMapDocument, layerName: string): IMapDocument {
-  const index = document.layers.length - 1;
-
-  if (index < 0) return document;
-
-  const layers = document.layers.map((layer, current) => (current === index ? { ...layer, name: layerName } : layer));
-
-  return { ...document, layers };
 }
 
 interface IMapBarrierData {
@@ -502,7 +488,6 @@ export class MapPanel implements IEditorPanel, IMapPanel {
           void this.answerCloseDialog(choice);
         },
         canCreateMap: this.capabilities.createMap !== undefined,
-        canAddLayer: this.capabilities.addLayer !== undefined,
         canOpenProperties:
           this.capabilities.propertiesSchema !== undefined && this.capabilities.readProperties !== undefined,
         maxMapSize: this.capabilities.maxMapSize,
@@ -1039,15 +1024,13 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   }
 
   /**
-   * 调宿主新增图层；成功后把用户起的层名立刻写回宿主，再把新层设为当前层并登记屏障
+   * 在当前文档末尾新增一个图层：纯文档内编辑，登记一条可逆记录，不调用任何宿主能力
+   *
+   * 名字仍用 `validateLayerName` 校验（空名 / 重名），失败只把文案放进弹窗错误；
+   * 成功后新层成为当前层，撤销回到新增前的那一层、重做回到新层。
    * @param layerName 用户填写的图层名
    */
   async addLayer(layerName: string): Promise<void> {
-    if (this.capabilities.addLayer === undefined) {
-      this.publish({ dialogError: '当前项目不支持新增图层。' });
-      return;
-    }
-
     const document = this.document;
 
     if (document === undefined) return;
@@ -1063,60 +1046,137 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       return;
     }
 
-    if (this.isDirty() && !(await this.save())) return;
+    const before = document.layers;
+    const previousLayerId = this.currentLayerId;
+    const next = addLayerToDocument(document, name);
+    const last = next.layers[next.layers.length - 1];
+    const currentLayerId = last === undefined ? undefined : last.id;
 
-    this.creating = true;
-    const token = ++this.loadToken;
+    this.document = next;
+    this.currentLayerId = currentLayerId;
+    this.context.addUndoContext(this, {
+      type: MapUndoType.Layers,
+      data: {
+        mapId: next.id,
+        before,
+        after: next.layers,
+        beforeCurrentLayerId: previousLayerId,
+        afterCurrentLayerId: currentLayerId,
+      } satisfies IMapLayersUndoData,
+    });
+    this.closeDialog();
+    this.publish({
+      document: next,
+      currentLayerId,
+      unsaved: this.computeUnsaved(),
+      notice: `已新增图层「${name}」`,
+      error: undefined,
+    });
+    this.refreshPassMarks();
+  }
 
-    this.publish({ dialogError: undefined, error: undefined, notice: undefined });
+  /**
+   * 删除一个图层：只剩一层时直接返回，否则整列重算并登记一条可逆记录
+   *
+   * 删的是当前层时切到数组里的下一层（没有则上一层），删非当前层时当前层保持不变；
+   * 撤销 / 重做按载荷里的前后当前层恢复，绝不留下指向已删除图层的 id。
+   * @param layerId 要删除的图层标识
+   */
+  removeLayer(layerId: string): void {
+    const document = this.document;
 
-    try {
-      const next = await this.capabilities.addLayer!(document.id);
+    if (document === undefined) return;
+    if (!canRemoveLayer(document)) return;
 
-      if (token !== this.loadToken) return;
+    const index = document.layers.findIndex((layer) => layer.id === layerId);
 
-      if (!isMapDocumentValid(next)) {
-        this.publish({ dialogError: '地图数据不完整，无法打开。' });
-        return;
-      }
+    if (index === -1) return;
 
-      const named = nameLastLayer(next, name);
-      const lastLayer = named.layers[named.layers.length - 1];
-      let persistError: string | undefined;
+    const before = document.layers;
+    const beforeCurrentLayerId = this.currentLayerId;
+    const isCurrent = beforeCurrentLayerId === layerId;
+    const next = removeLayerFromDocument(document, layerId);
 
-      // 先写盘、后改内存：宿主文件里立刻是用户起的层名，宿主自己的写盘回声才会与内存一致、不再重载
-      try {
-        await this.capabilities.saveMapData({
-          id: named.id,
-          width: named.width,
-          height: named.height,
-          layers: named.layers,
-        });
-      } catch (error) {
-        persistError = toErrorMessage(error);
-      }
+    if (next === document) return;
 
-      this.document = named;
-      this.currentLayerId = lastLayer?.id;
-      this.captureBaseline();
-      this.registerBarrier({ action: MapBarrierAction.AddLayer, mapId: named.id });
-      this.creating = false;
-      this.closeDialog();
-      this.publish({
-        status: MapPanelStatus.Ready,
-        document: named,
-        currentLayerId: this.currentLayerId,
-        unsaved: false,
-        notice: `已新增图层「${name}」`,
-        error: persistError,
-      });
-      this.refreshPassMarks();
-      await this.refreshTileImageSources();
-    } catch (error) {
-      if (token === this.loadToken) this.publish({ dialogError: toErrorMessage(error) });
-    } finally {
-      this.creating = false;
+    let currentLayerId = beforeCurrentLayerId;
+
+    if (isCurrent) {
+      const following = next.layers[index];
+      const neighbor = following === undefined ? next.layers[index - 1] : following;
+
+      currentLayerId = neighbor === undefined ? undefined : neighbor.id;
     }
+
+    this.document = next;
+    this.currentLayerId = currentLayerId;
+    this.context.addUndoContext(this, {
+      type: MapUndoType.Layers,
+      data: {
+        mapId: next.id,
+        before,
+        after: next.layers,
+        beforeCurrentLayerId,
+        afterCurrentLayerId: currentLayerId,
+      } satisfies IMapLayersUndoData,
+    });
+    this.publish({
+      document: next,
+      currentLayerId,
+      unsaved: this.computeUnsaved(),
+      notice: undefined,
+      error: undefined,
+    });
+    this.refreshPassMarks();
+  }
+
+  /**
+   * 校验并重命名一个图层：只改 `IMapLayer.name`，不动 id / cells / 顺序 / zIndex
+   *
+   * 空名与重名返回错误文案，由视图显示在行内，不改文档、也不写第二条提示行；成功返回 null。
+   * @param layerId 要改名的图层标识
+   * @param name 用户输入的新名字
+   * @returns 校验失败时的错误文案；成功时为 null
+   */
+  renameLayer(layerId: string, name: string): string | null {
+    const document = this.document;
+
+    if (document === undefined) return null;
+
+    const target = document.layers.find((layer) => layer.id === layerId);
+
+    if (target === undefined) return null;
+
+    const trimmed = name.trim();
+    const otherNames = document.layers.filter((layer) => layer.id !== layerId).map((layer) => layer.name);
+    const nameError = validateLayerName(trimmed, otherNames);
+
+    if (nameError !== null) return nameError;
+
+    const next = renameLayerInDocument(document, layerId, trimmed);
+
+    if (next === document) return null;
+
+    const currentLayerId = this.currentLayerId;
+
+    this.document = next;
+    this.context.addUndoContext(this, {
+      type: MapUndoType.Layers,
+      data: {
+        mapId: next.id,
+        before: document.layers,
+        after: next.layers,
+        beforeCurrentLayerId: currentLayerId,
+        afterCurrentLayerId: currentLayerId,
+      } satisfies IMapLayersUndoData,
+    });
+    this.publish({
+      document: next,
+      unsaved: this.computeUnsaved(),
+      notice: undefined,
+      error: undefined,
+    });
+    return null;
   }
 
   /**

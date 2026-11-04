@@ -641,27 +641,6 @@ export function createMapCapabilities(
     return toMapDocument(record, tileGroups);
   };
 
-  const addLayer = async (mapId: string): Promise<IMapDocument> => {
-    const tileGroups = requireTileGroups(options);
-    const record = await readMapRecord(backend, mapId);
-    const indices = layerIndices(record.layers);
-    const height = deriveMapHeight(record.layers, indices, record.width);
-    const index = indices.length === 0 ? 0 : Math.max(...indices) + 1;
-    const cells: number[] = [];
-
-    for (let position = 0; position < record.width * height; position += 1) cells.push(0);
-
-    const next: IMapFileRecord = {
-      ...record,
-      layers: { ...record.layers, [index]: cells },
-      layerNames: { ...record.layerNames, [index]: `图层 ${index + 1}` },
-    };
-
-    await writeMapRecord(backend, mapId, next);
-
-    return toMapDocument(next, tileGroups);
-  };
-
   const readProperties = async (mapId: string): Promise<Record<string, unknown>> => {
     const record = await readMapRecord(backend, mapId);
 
@@ -679,7 +658,6 @@ export function createMapCapabilities(
     openMap,
     saveMapData,
     createMap,
-    addLayer,
     readProperties,
     saveMapProperties,
     resolveMapPath,

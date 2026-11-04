@@ -17,6 +17,113 @@ export function reindexLayers(layers: readonly IMapLayer[]): readonly IMapLayer[
 }
 
 /**
+ * 生成新图层 id：`layer-{现有最大序号 + 1}`
+ *
+ * 只认形如 `layer-{数字}` 的 id；结果还要与现存 id 比对一次，保证删除后再新增不复用仍在使用的 id。
+ * @param layers 文档里的图层数组
+ * @returns 不与现存 id 冲突的新图层 id
+ */
+export function resolveNextLayerId(layers: readonly IMapLayer[]): string {
+  const used: Set<string> = new Set(layers.map((layer) => layer.id));
+  let next = 1;
+
+  for (const id of used) {
+    const match = /^layer-(\d+)$/.exec(id);
+
+    if (match === null) continue;
+
+    next = Math.max(next, Number(match[1]) + 1);
+  }
+
+  let candidate = `layer-${next}`;
+
+  while (used.has(candidate)) {
+    next += 1;
+    candidate = `layer-${next}`;
+  }
+
+  return candidate;
+}
+
+/**
+ * 判断文档是否还能再删一层：图层数大于 1 才可删
+ *
+ * 这是「至少保留一层」的唯一判据：模型测试、面板命令与视图禁用共用它，避免三处各写一遍。
+ * @param document 中立文档
+ * @returns 还可以删除图层时为 true
+ */
+export function canRemoveLayer(document: IMapDocument): boolean {
+  return document.layers.length > 1;
+}
+
+/**
+ * 在数组末尾（最上层）追加一个图层，并整列重算 `zIndex`
+ *
+ * 新图层的格子按文档宽高造全 0 二维数组；其它图层对象原样保留引用。
+ * @param document 原文档
+ * @param name 新图层名（调用方已校验）
+ * @returns 追加后的新文档
+ */
+export function addLayerToDocument(document: IMapDocument, name: string): IMapDocument {
+  const cells: number[][] = [];
+
+  for (let y = 0; y < document.height; y += 1) {
+    const row: number[] = [];
+
+    for (let x = 0; x < document.width; x += 1) row.push(0);
+
+    cells.push(row);
+  }
+
+  const layer: IMapLayer = {
+    id: resolveNextLayerId(document.layers),
+    name,
+    zIndex: 0,
+    isEventLayer: false,
+    cells,
+  };
+
+  return { ...document, layers: reindexLayers([...document.layers, layer]) };
+}
+
+/**
+ * 删除指定图层并整列重算 `zIndex`
+ *
+ * 只剩一层时返回入参同一引用（与 `canRemoveLayer` 同一判据）；找不到目标时同样返回同一引用。
+ * @param document 原文档
+ * @param layerId 要删除的图层标识
+ * @returns 删除后的新文档；没有实际删除时为入参本身
+ */
+export function removeLayerFromDocument(document: IMapDocument, layerId: string): IMapDocument {
+  if (!canRemoveLayer(document)) return document;
+
+  const layers = document.layers.filter((layer) => layer.id !== layerId);
+
+  if (layers.length === document.layers.length) return document;
+
+  return { ...document, layers: reindexLayers(layers) };
+}
+
+/**
+ * 只改目标图层的 `name`，生成新图层对象
+ *
+ * `id` / `cells` / 顺序 / `zIndex` 都不动；找不到目标时返回入参同一引用。
+ * @param document 原文档
+ * @param layerId 要改名的图层标识
+ * @param name 新图层名（调用方已校验）
+ * @returns 改名后的新文档；找不到目标时为入参本身
+ */
+export function renameLayerInDocument(document: IMapDocument, layerId: string, name: string): IMapDocument {
+  const index = document.layers.findIndex((layer) => layer.id === layerId);
+
+  if (index === -1) return document;
+
+  const layers = document.layers.map((layer, current) => (current === index ? { ...layer, name } : layer));
+
+  return { ...document, layers };
+}
+
+/**
  * 按数组下标移动图层，并整列重算 `zIndex`
  *
  * 只改顺序与 `zIndex`，不改 `id` / `name` / `cells`；越界下标夹取，原地不动时返回入参同一引用。

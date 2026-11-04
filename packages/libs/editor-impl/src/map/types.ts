@@ -428,13 +428,6 @@ export interface IMapEditorCapabilities {
   createMap?(request: IMapCreateRequest): Promise<IMapDocument>;
 
   /**
-   * 新增图层，由宿主按自己的格式加层
-   * @param mapId 要加层的地图标识
-   * @returns 加层后的整份中立文档
-   */
-  addLayer?(mapId: string): Promise<IMapDocument>;
-
-  /**
    * 读取整份地图属性表
    * @param mapId 地图标识
    * @returns 属性表的键值对

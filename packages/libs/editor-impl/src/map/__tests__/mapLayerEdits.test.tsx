@@ -2,7 +2,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/editor-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMapPanelType, MAP_PANEL_TYPE_ID, MapPanel } from '..';
-import { IMapDocument, IMapEditorCapabilities, IMapPanelViewState, IMapSummary } from '../types';
+import { IMapDocument, IMapEditorCapabilities, IMapPanelViewState, IMapSummary, MapUndoType } from '../types';
 import { createMapDocument, createMapHarness, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -30,6 +30,17 @@ function createEmptyDocument(mapId: string): IMapDocument {
   }));
 
   return { ...base, layers };
+}
+
+/**
+ * 造一张只有一层的空地图，用于「至少保留一层」的用例
+ * @param mapId 地图标识
+ * @returns 单层中立文档
+ */
+function createSingleLayerDocument(mapId: string): IMapDocument {
+  const base = createEmptyDocument(mapId);
+
+  return { ...base, layers: base.layers.slice(0, 1) };
 }
 
 /**
@@ -134,5 +145,151 @@ describe('图层排序', () => {
 
     expect(addUndo).not.toHaveBeenCalled();
     expect(viewState(panel).unsaved).toBe(false);
+  });
+});
+
+describe('图层新增', () => {
+  // 新层追加在末尾（最上层）、整列重算 zIndex、成为当前层、只登记一条撤销
+  it('新增图层追加在末尾并成为当前层且可撤销重做', async () => {
+    const { system, panel } = await openMapPanel(createCapabilities());
+    const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
+    const previousLayerId = viewState(panel).currentLayerId;
+
+    await panel.addLayer('新图层');
+
+    const document = viewState(panel).document!;
+    const added = document.layers[2];
+
+    expect(document.layers.map((layer) => layer.name)).toEqual(['基础层', '上层', '新图层']);
+    expect(document.layers.map((layer) => layer.zIndex)).toEqual([0, 10, 20]);
+    expect(added.id).toMatch(/^layer-\d+$/);
+    expect(document.layers.slice(0, 2).some((layer) => layer.id === added.id)).toBe(false);
+    expect(viewState(panel).currentLayerId).toBe(added.id);
+    expect(viewState(panel).unsaved).toBe(true);
+    expect(addUndo).toHaveBeenCalledTimes(1);
+    expect(addUndo.mock.calls[0][1]).toMatchObject({ type: MapUndoType.Layers });
+
+    await system.undoSystem.undo();
+
+    expect(viewState(panel).document?.layers.map((layer) => layer.name)).toEqual(['基础层', '上层']);
+    expect(viewState(panel).currentLayerId).toBe(previousLayerId);
+
+    await system.undoSystem.redo();
+
+    expect(viewState(panel).currentLayerId).toBe(added.id);
+  });
+});
+
+describe('图层删除', () => {
+  // 只剩一层时直接返回：不改文档、不发通知、不登记撤销
+  it('只剩一层时拒绝删除', async () => {
+    const { system, panel } = await openMapPanel(
+      createCapabilities({ openMap: async (mapId: string): Promise<IMapDocument> => createSingleLayerDocument(mapId) }),
+    );
+    const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
+    const before = viewState(panel).document!;
+
+    panel.removeLayer(before.layers[0].id);
+
+    expect(viewState(panel).document).toBe(before);
+    expect(addUndo).not.toHaveBeenCalled();
+    expect(viewState(panel).notice).toBeUndefined();
+  });
+
+  // 删除当前层优先切到数组里的下一层；撤销 / 重做后当前层始终存在于数组里
+  it('删除当前层切到下一层且撤销重做后当前层存在', async () => {
+    const { system, panel } = await openMapPanel(createCapabilities());
+
+    expect(viewState(panel).currentLayerId).toBe('layer-base');
+
+    panel.removeLayer('layer-base');
+
+    const removed = viewState(panel).document!;
+
+    expect(removed.layers.map((layer) => layer.id)).toEqual(['layer-upper']);
+    expect(viewState(panel).currentLayerId).toBe('layer-upper');
+
+    await system.undoSystem.undo();
+
+    const restored = viewState(panel).document!;
+
+    expect(restored.layers.map((layer) => layer.id)).toEqual(['layer-base', 'layer-upper']);
+    expect(viewState(panel).currentLayerId).toBe('layer-base');
+
+    await system.undoSystem.redo();
+
+    const redone = viewState(panel).document!;
+
+    expect(redone.layers.map((layer) => layer.id)).toEqual(['layer-upper']);
+    expect(redone.layers.some((layer) => layer.id === viewState(panel).currentLayerId)).toBe(true);
+  });
+
+  // 删除末尾的当前层时回退到上一层
+  it('删除末尾的当前层时切到上一层', async () => {
+    const { panel } = await openMapPanel(createCapabilities());
+
+    panel.selectLayer('layer-upper');
+    panel.removeLayer('layer-upper');
+
+    const document = viewState(panel).document!;
+
+    expect(document.layers.map((layer) => layer.id)).toEqual(['layer-base']);
+    expect(viewState(panel).currentLayerId).toBe('layer-base');
+  });
+
+  // 删除非当前层时当前层保持原值，撤销 / 重做也不改它
+  it('删除非当前层时当前层不变', async () => {
+    const { system, panel } = await openMapPanel(createCapabilities());
+
+    panel.removeLayer('layer-upper');
+
+    expect(viewState(panel).currentLayerId).toBe('layer-base');
+
+    await system.undoSystem.undo();
+
+    expect(viewState(panel).document?.layers).toHaveLength(2);
+    expect(viewState(panel).currentLayerId).toBe('layer-base');
+
+    await system.undoSystem.redo();
+
+    expect(viewState(panel).currentLayerId).toBe('layer-base');
+  });
+});
+
+describe('图层改名', () => {
+  // 只改 name：id / cells / 顺序 / zIndex 都不动；成功返回 null，并登记一条撤销
+  it('只改图层名且可撤销', async () => {
+    const { system, panel } = await openMapPanel(createCapabilities());
+    const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
+    const before = viewState(panel).document!;
+    const target = before.layers[0];
+
+    expect(panel.renameLayer(target.id, '新底层')).toBeNull();
+
+    const renamed = viewState(panel).document!;
+
+    expect(renamed.layers[0].name).toBe('新底层');
+    expect(renamed.layers[0].id).toBe(target.id);
+    expect(renamed.layers[0].cells).toBe(target.cells);
+    expect(renamed.layers.map((layer) => layer.zIndex)).toEqual(before.layers.map((layer) => layer.zIndex));
+    expect(viewState(panel).unsaved).toBe(true);
+    expect(addUndo).toHaveBeenCalledTimes(1);
+    expect(addUndo.mock.calls[0][1]).toMatchObject({ type: MapUndoType.Layers });
+
+    await system.undoSystem.undo();
+
+    expect(viewState(panel).document?.layers[0].name).toBe('基础层');
+  });
+
+  // 重名与空名返回文案且不改文档、不登记撤销
+  it('重名与空名返回错误文案', async () => {
+    const { system, panel } = await openMapPanel(createCapabilities());
+    const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
+    const before = viewState(panel).document;
+
+    expect(panel.renameLayer('layer-base', '上层')).toBe('图层名称已存在。');
+    expect(panel.renameLayer('layer-base', '   ')).toBe('请输入图层名称。');
+    expect(viewState(panel).document).toBe(before);
+    expect(addUndo).not.toHaveBeenCalled();
   });
 });

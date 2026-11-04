@@ -15,6 +15,7 @@ import {
   MapImageStatus,
   MapPaletteKind,
   MapTileCategory,
+  MapUndoType,
 } from '../types';
 import { createMapDocument, createMapHarness, createTileGroup, FakeFileSystem } from './fixtures';
 
@@ -434,22 +435,10 @@ describe('面板：新建地图与新增图层', () => {
     expect(viewState(panel).document?.id).toBe('m1');
   });
 
-  // 新增图层成功后新层成为当前层，用户输入的层名写进文档并立刻写回宿主，且不置脏、不进撤销
-  it('新增图层成功后新层成为当前层且名字写进文档', async () => {
-    const addLayer = vi.fn(async (): Promise<IMapDocument> => {
-      const base = createEmptyDocument('m1');
-      const layer = {
-        id: 'layer-new',
-        name: '宿主默认名',
-        zIndex: 2,
-        isEventLayer: false,
-        cells: base.layers[0].cells,
-      };
-
-      return { ...base, layers: [...base.layers, layer] };
-    });
+  // 新增图层是文档内编辑：新层追加在末尾、整列重算 zIndex、成为当前层，且不写盘
+  it('新增图层追加在末尾并成为当前层且不写盘', async () => {
     const saveMapData = vi.fn(async (_data: IMapDataSection): Promise<void> => {});
-    const { system, panel } = await openMapPanel(createCapabilities({ addLayer, saveMapData }));
+    const { system, panel } = await openMapPanel(createCapabilities({ saveMapData }));
     const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
 
     panel.openDialog(MapDialogKind.Layer);
@@ -457,28 +446,14 @@ describe('面板：新建地图与新增图层', () => {
 
     const document = viewState(panel).document;
 
-    expect(addLayer).toHaveBeenCalledWith('m1');
-    expect(document?.layers.at(-1)?.name).toBe('新图层');
-    // 层名立刻落盘：载荷最后一层是用户起的名字，宿主默认名不许留在里边
-    expect(saveMapData).toHaveBeenCalledTimes(1);
-    expect(saveMapData.mock.calls[0][0].layers.at(-1)?.name).toBe('新图层');
-    expect(saveMapData.mock.calls[0][0].layers.some((layer) => layer.name === '宿主默认名')).toBe(false);
-    expect(viewState(panel).currentLayerId).toBe('layer-new');
-    expect(viewState(panel).unsaved).toBe(false);
-    expect(panel.isDirty()).toBe(false);
+    expect(document?.layers.map((layer) => layer.name)).toEqual(['基础层', '上层', '新图层']);
+    expect(document?.layers.map((layer) => layer.zIndex)).toEqual([0, 10, 20]);
+    expect(viewState(panel).currentLayerId).toBe(document?.layers[2].id);
+    expect(viewState(panel).unsaved).toBe(true);
     expect(viewState(panel).dialog).toBe(MapDialogKind.None);
-    expect(addUndo.mock.calls.at(-1)?.[1]).toMatchObject({ barrier: true });
-  });
-
-  // 宿主没注入 addLayer 时同上：只给提示
-  it('宿主不支持新增图层时给出提示且不抛错', async () => {
-    const { panel } = await openMapPanel(createCapabilities());
-
-    panel.openDialog(MapDialogKind.Layer);
-    await panel.addLayer('新图层');
-
-    expect(viewState(panel).dialogError).toBe('当前项目不支持新增图层。');
-    expect(viewState(panel).document?.layers).toHaveLength(2);
+    expect(addUndo).toHaveBeenCalledTimes(1);
+    expect(addUndo.mock.calls[0][1]).toMatchObject({ type: MapUndoType.Layers });
+    expect(saveMapData).not.toHaveBeenCalled();
   });
 
   // 面板侧再校验一次，绕过弹窗也拒绝空名称且不调用宿主

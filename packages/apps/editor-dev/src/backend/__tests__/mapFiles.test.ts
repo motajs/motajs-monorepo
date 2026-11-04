@@ -229,25 +229,6 @@ describe('演示宿主地图适配器', () => {
     expect(created.layers[0].name).toBe('底层');
   });
 
-  // 加层后新层长度为宽 × 高且全 0，文件里同样是扁平数组
-  it('加层后新层长度为宽 × 高且全 0', async () => {
-    const backend = new MemoryBackend();
-
-    await seedProject(backend, [createRecord()]);
-
-    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
-    const document = await capabilities.addLayer!('m1');
-    const saved = await readRecord(backend, 'm1');
-    const lastLayer = document.layers[document.layers.length - 1];
-
-    expect(document.layers).toHaveLength(3);
-    expect(lastLayer.cells).toEqual([
-      [0, 0, 0],
-      [0, 0, 0],
-    ]);
-    expect(saved.layers[2]).toEqual([0, 0, 0, 0, 0, 0]);
-  });
-
   // 含 .. 或目录分隔符的地图标识被拒绝
   it('含 .. 的地图标识被拒绝', async () => {
     const backend = new MemoryBackend();
@@ -281,33 +262,38 @@ describe('演示宿主地图适配器', () => {
     expect(saved.extra).toEqual(record.extra);
   });
 
-  // 新建的初始图层名与加层后用户改的名字都能写进 layerNames，重开读回仍是原名
-  it('新建与加层的图层名都能重开读回', async () => {
+  // 改名后的图层名能重开读回：保存时按当前数组位置重写 layerNames
+  it('改名后的图层名能重开读回', async () => {
     const backend = new MemoryBackend();
 
     await seedProject(backend, [createRecord()]);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
-    const created = await capabilities.createMap!({ name: '新地图', width: 4, height: 2, layerName: '底层' });
-    const reopened = await capabilities.openMap(created.id);
-    const added = await capabilities.addLayer!(created.id);
-    const renamed = added.layers.map((layer, index) =>
-      index === added.layers.length - 1 ? { ...layer, name: '测试层' } : layer,
+    const opened = await capabilities.openMap('m1');
+    const renamed = opened.layers.map((layer, index) =>
+      index === opened.layers.length - 1 ? { ...layer, name: '测试层' } : layer,
     );
 
-    await capabilities.saveMapData({ ...toSection(added), layers: renamed });
+    await capabilities.saveMapData({ ...toSection(opened), layers: renamed });
 
-    const again = await capabilities.openMap(created.id);
+    const again = await capabilities.openMap('m1');
     const last = again.layers[again.layers.length - 1];
-    const saved = await readRecord(backend, created.id);
+    const saved = await readRecord(backend, 'm1');
 
-    expect(reopened.layers[0].name).toBe('底层');
     expect(last.name).toBe('测试层');
     expect(saved.layerNames[again.layers.length - 1]).toBe('测试层');
   });
 
-  // openMap / createMap / addLayer 返回的文档都带着经选项注入的图块目录
-  it('三个入口的文档都带着注入的图块目录', async () => {
+  // 加层改为文档内编辑后，适配器不再暴露 addLayer 能力
+  it('能力对象没有 addLayer', () => {
+    const backend = new MemoryBackend();
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    expect('addLayer' in capabilities).toBe(false);
+  });
+
+  // openMap / createMap 返回的文档都带着经选项注入的图块目录
+  it('两个入口的文档都带着注入的图块目录', async () => {
     const backend = new MemoryBackend();
 
     await seedProject(backend, [createRecord()]);
@@ -315,9 +301,8 @@ describe('演示宿主地图适配器', () => {
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
     const opened = await capabilities.openMap('m1');
     const created = await capabilities.createMap!({ name: '新地图', width: 2, height: 2, layerName: '底层' });
-    const added = await capabilities.addLayer!('m1');
 
-    for (const document of [opened, created, added]) {
+    for (const document of [opened, created]) {
       expect(document.tileGroups).toBe(TEST_TILE_GROUPS);
       expect(document.tileGroups.length).toBe(2);
       expect(document.tileGroups.map((group) => group.id)).toEqual(['terrain', 'missing']);
