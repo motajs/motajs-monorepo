@@ -53,6 +53,7 @@ import {
   removeLayerFromDocument,
   renameLayerInDocument,
 } from './model/layers';
+import { moveItem } from './model/list';
 import { updateRecentTiles } from './model/recentTiles';
 import { computePassabilityMarks } from './model/passability';
 import {
@@ -78,6 +79,7 @@ import {
   IMapPanelViewState,
   IMapPropertyUndoData,
   IMapRect,
+  IMapSummary,
   IMapTileEntry,
   IMapTilePreferences,
   IMapViewport,
@@ -397,6 +399,15 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   /** 是否正在等宿主创建地图 / 新增图层；此时不允许关闭弹窗 */
   private creating: boolean = false;
 
+  /** 列表域写回失败后挂起的清单快照；与视图状态同名，发布时同步 */
+  private pendingMapList?: readonly IMapSummary[];
+
+  /** 列表写回的串行链：后一次写回挂在前一次之后，保证快速连续排序按序落盘 */
+  private mapListWriteChain: Promise<void> = Promise.resolve();
+
+  /** 列表写回的「最新一次」令牌：旧写回完成时若令牌已过期，不覆盖更新的内存状态 */
+  private mapListWriteToken: number = 0;
+
   /** 最近使用读取的序号，用来丢弃晚到的结果，避免刚画的一笔被早先的读取覆盖 */
   private recentToken: number = 0;
 
@@ -473,6 +484,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         onSave: (): void => {
           void this.save();
         },
+        onRetryFailure: (): void => this.retryLastFailure(),
         onRetry: (): void => {
           if (this.targetMapId !== undefined) {
             void this.openMap(this.targetMapId);
@@ -490,6 +502,8 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         },
         canCreateMap: this.capabilities.createMap !== undefined,
         canAddLayer: true,
+        canSaveMapList: this.capabilities.saveMapList !== undefined,
+        canDeleteMap: this.capabilities.deleteMap !== undefined,
         canOpenProperties:
           this.capabilities.propertiesSchema !== undefined && this.capabilities.readProperties !== undefined,
         maxMapSize: this.capabilities.maxMapSize,
@@ -1686,6 +1700,116 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
       this.publish({ status: MapPanelStatus.ListError, listError: toErrorMessage(error) });
     }
+  }
+
+  /**
+   * 真正执行一次清单写回：只在本次写回仍是最新一次时发布成功 / 失败状态
+   * @param summaries 这次要写回的整份清单
+   * @param token 这次写回的令牌
+   * @returns 写回成功时为 true；宿主报错时为 false
+   */
+  private async writeMapList(summaries: readonly IMapSummary[], token: number): Promise<boolean> {
+    try {
+      await this.capabilities.saveMapList!(summaries);
+    } catch (error) {
+      if (token === this.mapListWriteToken) {
+        this.pendingMapList = summaries;
+        this.publish({ error: toErrorMessage(error), pendingMapList: summaries });
+      }
+
+      return false;
+    }
+
+    if (token === this.mapListWriteToken) {
+      this.pendingMapList = undefined;
+      this.publish({ error: undefined, pendingMapList: undefined });
+    }
+
+    return true;
+  }
+
+  /**
+   * 列表写回的唯一入口：先乐观更新清单，再把这次写回串到写链之后
+   *
+   * 能力缺失时直接返回 false，不发布错误、不改状态。全程不碰文档 / 基线 / 未保存标记 / 撤销栈，
+   * 也绝不调用 `saveMapData`。串行写链保证快速连续排序按序落盘；只有最新一次写回负责发布状态。
+   * @param summaries 要写回的整份清单
+   * @returns 这次写回成功时为 true；能力缺失或宿主报错时为 false
+   */
+  persistMapList(summaries: readonly IMapSummary[]): Promise<boolean> {
+    if (this.capabilities.saveMapList === undefined) return Promise.resolve(false);
+
+    this.pendingMapList = undefined;
+    this.publish({ summaries, pendingMapList: undefined });
+
+    const token = ++this.mapListWriteToken;
+    const run = this.mapListWriteChain.then(() => this.writeMapList(summaries, token));
+
+    this.mapListWriteChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+
+    return run;
+  }
+
+  /**
+   * 调整地图顺序：用 `moveItem` 重排清单并经 `persistMapList` 写回
+   *
+   * 顺序未变（原地移动或返回同一引用）时不写盘；只写清单，不改当前文档、不置脏、不登记撤销。
+   * @param from 起始下标
+   * @param to 目标下标
+   */
+  reorderMaps(from: number, to: number): void {
+    const summaries = this.store.state.summaries;
+    const next = moveItem(summaries, from, to);
+
+    if (next === summaries) return;
+
+    void this.persistMapList(next);
+  }
+
+  /**
+   * 地图改名：只改清单条目的显示名，`id`（`floorId`）不变
+   *
+   * 地图不存在或名字为空 / 重名时返回行内错误文案；成功时写回清单并返回 null。
+   * 不改 `document.name`、不改任何地图数据文件、不进撤销栈。
+   * @param mapId 要改名的地图标识
+   * @param name 用户输入的新名字
+   * @returns 校验失败时的错误文案；成功时为 null
+   */
+  renameMap(mapId: string, name: string): string | null {
+    const summaries = this.store.state.summaries;
+    const target = summaries.find((summary) => summary.id === mapId);
+
+    if (target === undefined) return '地图不存在。';
+
+    const trimmed = name.trim();
+    const otherNames = summaries.filter((summary) => summary.id !== mapId).map((summary) => summary.name);
+    const nameError = validateMapName(trimmed, otherNames);
+
+    if (nameError !== null) return nameError;
+
+    const next = summaries.map((summary) => (summary.id === mapId ? { ...summary, name: trimmed } : summary));
+
+    void this.persistMapList(next);
+    return null;
+  }
+
+  /**
+   * 提示行「重试」的唯一入口：优先重试挂起的列表写回，否则保存地图数据
+   *
+   * 列表写回失败不能被导向保存地图数据；这是列表域失败后唯一可用的重试路径。
+   */
+  retryLastFailure(): void {
+    const pending = this.pendingMapList;
+
+    if (pending !== undefined) {
+      void this.persistMapList(pending);
+      return;
+    }
+
+    void this.save();
   }
 
   /**

@@ -629,6 +629,10 @@ export function createMapCapabilities(
     await writeMapRecord(backend, data.id, applyMapDataSection(record, data));
   };
 
+  const saveMapList = async (summaries: readonly IMapSummary[]): Promise<void> => {
+    await writeSummaries(backend, summaries);
+  };
+
   const createMap = async (request: IMapCreateRequest): Promise<IMapDocument> => {
     const tileGroups = requireTileGroups(options);
     const summaries = await readSummaries(backend);
@@ -657,6 +661,7 @@ export function createMapCapabilities(
     listMaps,
     openMap,
     saveMapData,
+    saveMapList,
     createMap,
     readProperties,
     saveMapProperties,

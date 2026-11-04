@@ -421,6 +421,25 @@ export interface IMapEditorCapabilities {
   saveMapData(data: IMapDataSection): Promise<void>;
 
   /**
+   * 写回整份地图清单（顺序 + 显示名）；顺序即写入顺序
+   *
+   * 只写宿主自己的地图清单，绝不碰任何地图数据文件。失败即 reject，面板把错误显示在提示行并留下待重试快照。
+   * @param summaries 整份清单，不是补丁；数组顺序就是游戏内顺序
+   * @returns 写入完成的异步结果
+   */
+  saveMapList?(summaries: readonly IMapSummary[]): Promise<void>;
+
+  /**
+   * 删除一张地图：宿主自己解析路径并删除文件，同时从清单移除该条目；不可撤销
+   *
+   * 尽力原子：先写清单再删文件；文件删除失败时尝试把原清单写回；若回滚也失败，reject 的错误信息会说明
+   * 「清单已更新、文件可能仍在」这一残留状态，不做静默的部分成功。
+   * @param mapId 地图标识（`floorId`）
+   * @returns 删除完成的异步结果
+   */
+  deleteMap?(mapId: string): Promise<void>;
+
+  /**
    * 新建地图，由宿主按自己的格式建文件
    * @param request 名称、尺寸与初始图层名
    * @returns 新建好的中立文档
@@ -800,6 +819,8 @@ export interface IMapPanelViewState {
   readonly summaries: readonly IMapSummary[];
   /** 读取清单失败时的原因；无错误时为 undefined */
   readonly listError?: string;
+  /** 列表域写回失败后仍挂起、等待重试的清单快照；没有失败时为 undefined */
+  readonly pendingMapList?: readonly IMapSummary[];
   /** 当前打开的中立文档；尚未打开时为 undefined */
   readonly document?: IMapDocument;
   /** 当前图层的标识；未打开地图时为 undefined */

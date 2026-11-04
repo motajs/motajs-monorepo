@@ -79,6 +79,8 @@ export interface IMapPanelViewProps {
   onClearRegion?(rect: IMapRect): void;
   /** 把内存改动保存回宿主 */
   onSave(): void;
+  /** 提示行「重试」的统一入口：优先重试列表写回，否则保存地图数据 */
+  onRetryFailure?(): void;
   /** 重新打开当前地图 */
   onRetry(): void;
   /** 外部变化冲突里选择「放弃我的改动并刷新」 */
@@ -103,6 +105,10 @@ export interface IMapPanelViewProps {
   readonly canCreateMap?: boolean;
   /** 宿主是否注入新增图层能力；缺省视为没有 */
   readonly canAddLayer?: boolean;
+  /** 宿主是否注入地图列表写回能力；缺省视为没有 */
+  readonly canSaveMapList?: boolean;
+  /** 宿主是否注入删除地图能力；缺省视为没有 */
+  readonly canDeleteMap?: boolean;
   /** 宿主是否注入地图属性能力；缺省视为没有 */
   readonly canOpenProperties?: boolean;
   /** 新建地图弹窗的尺寸上限；缺省表示不限制 */
@@ -687,7 +693,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
               onSelectPattern={props.onSelectPattern ?? noop}
             />
           </div>
-          {renderNotice({ view, onRetry: props.onSave })}
+          {renderNotice({ view, onRetry: props.onRetryFailure ?? props.onSave })}
         </div>
         <div className="emap-side" data-test-id="map-sidebar" style={narrow ? undefined : { width: sideWidth }}>
           <div className="emap-side-slot">
