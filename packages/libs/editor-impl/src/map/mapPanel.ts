@@ -44,6 +44,7 @@ import {
   isMapDocumentValid,
   isTileCatalogEmpty,
 } from './model/document';
+import { moveLayerInDocument, reindexLayers } from './model/layers';
 import { updateRecentTiles } from './model/recentTiles';
 import { computePassabilityMarks } from './model/passability';
 import {
@@ -62,6 +63,7 @@ import {
   IMapDocument,
   IMapEditorCapabilities,
   IMapLayer,
+  IMapLayersUndoData,
   IMapPaletteSelection,
   IMapPanel,
   IMapPanelTarget,
@@ -223,6 +225,30 @@ function isMapCellsUndoData(value: unknown): value is IMapCellsUndoData {
   if (!('changes' in value) || !Array.isArray(value.changes)) return false;
 
   return value.changes.every((change: unknown) => isMapCellChange(change));
+}
+
+/**
+ * 判断撤销载荷是否为图层结构改动：地图标识为字符串，前后两段都是数组
+ *
+ * 两个当前层字段按 `typeof === 'string'` 单独读取，缺失或类型不对只当作 undefined，不因此拒绝整条记录。
+ * @param value 撤销记录携带的载荷
+ * @returns 形状符合图层结构改动时为 true
+ */
+function isMapLayersUndoData(value: unknown): value is IMapLayersUndoData {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('mapId' in value) || typeof value.mapId !== 'string') return false;
+  if (!('before' in value) || !Array.isArray(value.before)) return false;
+
+  return 'after' in value && Array.isArray(value.after);
+}
+
+/**
+ * 从撤销载荷里读当前层标识：只有字符串才算数，缺失或其它类型一律当作 undefined
+ * @param value 载荷里的当前层字段
+ * @returns 当前层标识；不是字符串时为 undefined
+ */
+function readUndoLayerId(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
 }
 
 /**
@@ -669,6 +695,52 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   }
 
   /**
+   * 把一条图层结构撤销记录应用回当前文档；载荷的地图标识不等于当前地图时直接返回，绝不串图
+   *
+   * 恢复后的数组再整列重算一次 `zIndex`；当前层只认载荷里记录的那一层，落在数组里才采用，
+   * 否则回退到首层，绝不留下指向已删除图层的 id。当前层与文档一起发布，视图不会读到旧层。
+   * @param context 撤销记录
+   * @param reverse 为 true 时回退（撤销），为 false 时重放（重做）
+   */
+  private applyLayersUndo(context: IUndoContext<unknown>, reverse: boolean): void {
+    if (context.type !== MapUndoType.Layers) return;
+
+    const data = context.data;
+
+    if (!isMapLayersUndoData(data)) return;
+
+    const document = this.document;
+
+    if (document === undefined || data.mapId !== document.id) return;
+
+    const restored = reverse ? data.before : data.after;
+    const wanted = readUndoLayerId(reverse ? data.beforeCurrentLayerId : data.afterCurrentLayerId);
+    const layers = reindexLayers(restored);
+    let nextCurrentLayerId: string | undefined;
+
+    if (wanted !== undefined && layers.some((layer) => layer.id === wanted)) {
+      nextCurrentLayerId = wanted;
+    } else {
+      const first = layers[0];
+
+      nextCurrentLayerId = first === undefined ? undefined : first.id;
+    }
+
+    const next: IMapDocument = { ...document, layers };
+
+    this.document = next;
+    this.currentLayerId = nextCurrentLayerId;
+    this.refreshUnsaved();
+    this.refreshPassMarks();
+    this.publish({
+      document: next,
+      currentLayerId: nextCurrentLayerId,
+      notice: undefined,
+      error: undefined,
+    });
+  }
+
+  /**
    * 把属性域恢复到「尚未读取」：切图 / 新建地图后必须重来，否则会把上一张图的属性留在内存里
    */
   private resetProperties(): void {
@@ -1045,6 +1117,48 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     } finally {
       this.creating = false;
     }
+  }
+
+  /**
+   * 把指定图层移动到目标下标：只改数组顺序与 `zIndex`，登记一条可逆记录并发布新文档
+   *
+   * 移动不改当前层，因此撤销载荷两侧的当前层写同一个值；找不到图层或原地不动时什么都不做。
+   * @param layerId 要移动的图层标识
+   * @param toIndex 目标下标；越界夹取
+   */
+  moveLayer(layerId: string, toIndex: number): void {
+    const document = this.document;
+
+    if (document === undefined) return;
+
+    const from = document.layers.findIndex((layer) => layer.id === layerId);
+
+    if (from === -1) return;
+
+    const before = document.layers;
+    const currentBefore = this.currentLayerId;
+    const next = moveLayerInDocument(document, from, toIndex);
+
+    if (next === document) return;
+
+    this.document = next;
+    this.context.addUndoContext(this, {
+      type: MapUndoType.Layers,
+      data: {
+        mapId: next.id,
+        before,
+        after: next.layers,
+        beforeCurrentLayerId: currentBefore,
+        afterCurrentLayerId: currentBefore,
+      } satisfies IMapLayersUndoData,
+    });
+    this.publish({
+      document: next,
+      unsaved: this.computeUnsaved(),
+      notice: undefined,
+      error: undefined,
+    });
+    this.refreshPassMarks();
   }
 
   /**
@@ -1860,11 +1974,13 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   async undo(context: IUndoContext<unknown>): Promise<void> {
     this.applyCellUndo(context, true);
     this.applyPropertyUndo(context, true);
+    this.applyLayersUndo(context, true);
   }
 
   async redo(context: IUndoContext<unknown>): Promise<void> {
     this.applyCellUndo(context, false);
     this.applyPropertyUndo(context, false);
+    this.applyLayersUndo(context, false);
   }
 
   async initialize(): Promise<void> {}

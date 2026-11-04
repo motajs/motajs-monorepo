@@ -39,6 +39,8 @@ export const enum MapUndoType {
   Property,
   /** 不可撤销的屏障：新建地图 / 新增图层 / 切换地图 / 放弃改动 */
   Barrier,
+  /** 一段图层结构改动的撤销记录 */
+  Layers,
 }
 
 export const enum MapPaletteKind {
@@ -646,6 +648,19 @@ export interface IMapPropertyUndoData {
   readonly before: unknown;
   /** 修改后的值 */
   readonly after: unknown;
+}
+
+export interface IMapLayersUndoData {
+  /** 这条撤销记录属于哪张地图；回放时与当前文档 id 不一致就直接返回 */
+  readonly mapId: string;
+  /** 改动前的整段图层数组；未变图层共享对象引用 */
+  readonly before: readonly IMapLayer[];
+  /** 改动后的整段图层数组；撤销与重做在 before / after 之间切换 */
+  readonly after: readonly IMapLayer[];
+  /** 改动前的当前层标识；撤销时一并恢复 */
+  readonly beforeCurrentLayerId: string | undefined;
+  /** 改动后的当前层标识；重做时一并恢复 */
+  readonly afterCurrentLayerId: string | undefined;
 }
 
 export interface IMapRenderCell {

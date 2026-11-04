@@ -1,4 +1,6 @@
 export * from './document';
+export * from './layers';
+export * from './list';
 export * from './renderModel';
 export * from './geometry';
 export * from './brush';
