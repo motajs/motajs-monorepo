@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.4"
+current_phase_name: map-editor-polish
 current_plan: 25
 status: Phase 04.4 inserted
 stopped_at: Phase 04.4 UI-SPEC approved
-last_updated: "2026-11-03T13:21:07.871Z"
+last_updated: "2026-11-04T12:25:13.776Z"
 last_activity: 2026-11-03
 last_activity_desc: Phase 04.3 marked complete
-state_head: 6eecba1f94654a6e581777341d9522ef6a80f85d
+state_head: 3c290c5a1c55728e230bd75301b47c795465e8f0
 progress:
   total_phases: 12
   completed_phases: 0
-  total_plans: 214
+  total_plans: 223
   completed_plans: 207
 milestone_name: editor-core 空壳 + editor-impl 重做
-current_phase_name: 资源写入缓冲与表格自动保存
 ---
 
 Total Phases: 9
@@ -31,9 +31,9 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.3 — COMPLETE
+Phase: 04.4 (map-editor-polish) — READY TO EXECUTE
 Current Plan: 25
-Total Plans in Phase: 25
+Total Plans in Phase: 9
 Status: Phase 04.4 inserted
 Next phase: Phase 04.2 — 执行 `04.2-21…24` 后用 `04.2-24` 重写的 UAT 口径复验 U-01…U-07；全部通过才由 verify-work 收口
 Last activity: 2026-11-03 — Phase 04.3 marked complete

@@ -787,15 +787,37 @@ Plans:
 **Plans:** 9 plans
 
 Plans:
+**Wave 1**
 
 - [ ] 04.4-01-PLAN.md — 接口与命名提案（INTERFACE-NAME.md，等用户确认）
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 04.4-02-PLAN.md — 图层结构编辑与层序（数组顺序唯一权威、zIndex = 下标 × 10、addLayer 退役）
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 04.4-03-PLAN.md — 地图列表域（saveMapList / deleteMap、只排序只写清单、删除确认链路）
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 04.4-04-PLAN.md — 左侧栏偏好与视图状态（宽度 / 页面 / 折叠跨会话记住）
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
 - [ ] 04.4-05-PLAN.md — 左侧栏外壳与属性页（图标条 + 折叠 + 缩放手柄，删除抽屉）
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
 - [ ] 04.4-06-PLAN.md — 地图管理页与共用行（改名 / 拖拽 / 删除确认）
 - [ ] 04.4-07-PLAN.md — K-01 滚动条（先复现、取整修复、31 档不变式 + 人工逐档）
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
 - [ ] 04.4-08-PLAN.md — 图层管理页与工具栏显示（至少一层、底层在前、title + floorId）
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
 - [ ] 04.4-09-PLAN.md — 收口（全量验证、零命中、回归闸门、人工验收留档）
 
 ## Progress
