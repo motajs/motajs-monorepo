@@ -1,4 +1,4 @@
-import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/editor-core';
+import { EditorCore, EditorFileChangeKind, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/editor-core';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createMapPanelType,
@@ -269,5 +269,167 @@ describe('地图面板左侧栏偏好', () => {
     await Promise.all(saveSpy.mock.results.map((result) => result.value));
 
     expect(writeContent).toHaveBeenCalledTimes(2);
+  });
+
+  // 坏文件静默回退默认，不进入错误态
+  it('坏文件静默回退默认值', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(MAP_LAYOUT_PREFS_PATH, '{ 这不是 json');
+
+    const { panel } = await openPanel(fs, createCapabilities());
+    const view = viewState(panel);
+
+    expect(view.railWidth).toBe(MAP_RAIL_WIDTH_DEFAULT);
+    expect(view.railPage).toBe(MapRailPage.Properties);
+    expect(view.railCollapsed).toBe(false);
+    expect(view.error).toBeUndefined();
+  });
+
+  // 字段缺失或类型不对时逐项回退：字符串宽度不隐式转数
+  it('字段类型不对时逐项回退默认值', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(MAP_LAYOUT_PREFS_PATH, '{"railWidth":"400","railPage":7,"railCollapsed":"true"}');
+
+    const { panel } = await openPanel(fs, createCapabilities());
+    const view = viewState(panel);
+
+    expect(view.railWidth).toBe(MAP_RAIL_WIDTH_DEFAULT);
+    expect(view.railPage).toBe(MapRailPage.Properties);
+    expect(view.railCollapsed).toBe(false);
+  });
+
+  // 数值越界夹到上下界
+  it('宽度越界被夹到上下界', async () => {
+    const upper = new FakeFileSystem();
+    const lower = new FakeFileSystem();
+
+    upper.seed(MAP_LAYOUT_PREFS_PATH, '{"railWidth":999}');
+    lower.seed(MAP_LAYOUT_PREFS_PATH, '{"railWidth":1}');
+
+    const upperHarness = await openPanel(upper, createCapabilities());
+    const lowerHarness = await openPanel(lower, createCapabilities());
+
+    expect(viewState(upperHarness.panel).railWidth).toBe(MAP_RAIL_WIDTH_MAX);
+    expect(viewState(lowerHarness.panel).railWidth).toBe(MAP_RAIL_WIDTH_MIN);
+  });
+
+  // 属性能力未注入时本次会话落在地图页、内存偏好仍记原页面，且不改写偏好文件
+  it('属性能力未注入时落在地图页且不改写文件', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(MAP_LAYOUT_PREFS_PATH, '{"railWidth":400,"railPage":"properties","railCollapsed":false}');
+
+    const system = await createMapHarness(fs);
+    const writeContent = vi.spyOn(system.resourceSystem, 'writeContent');
+    const createResource = vi.spyOn(system.resourceSystem, 'createResource');
+    const panel = await mountPanel(
+      system,
+      createCapabilities({ propertiesSchema: undefined, readProperties: undefined }),
+    );
+    const view = viewState(panel);
+
+    expect(view.railPage).toBe(MapRailPage.Maps);
+    expect(panel['railPreferences'].page).toBe(MapRailPage.Properties);
+    expect(writeContent).not.toHaveBeenCalled();
+    expect(createResource).not.toHaveBeenCalled();
+
+    const saveSpy = vi.spyOn(panel, 'saveRailPreferences');
+
+    panel.setRailPage(MapRailPage.Properties);
+
+    expect(viewState(panel).railPage).toBe(MapRailPage.Properties);
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+
+    await saveSpy.mock.results[0].value;
+
+    expect(writeContent).toHaveBeenCalledTimes(1);
+  });
+
+  // 写失败静默：不抛错、不回滚视图、不进入错误态
+  it('写失败静默且不回滚视图', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.failing.add(MAP_LAYOUT_PREFS_PATH);
+
+    const { panel } = await openPanel(fs, createCapabilities());
+
+    panel.setRailWidth(360);
+
+    await expect(panel.saveRailPreferences()).resolves.toBeUndefined();
+
+    const view = viewState(panel);
+
+    expect(view.railWidth).toBe(360);
+    expect(view.error).toBeUndefined();
+  });
+
+  // 偏好动作不占用保存域：不置脏、不进撤销、不触发地图数据或清单写回
+  it('偏好动作不占用任何保存域', async () => {
+    const saveMapData = vi.fn(async (): Promise<void> => {});
+    const saveMapList = vi.fn(async (): Promise<void> => {});
+    const harness = await openPanel(new FakeFileSystem(), createCapabilities({ saveMapData, saveMapList }));
+    const addUndo = vi.spyOn(harness.system.undoSystem, 'addUndoContext');
+
+    await harness.panel.openMap('m1');
+
+    addUndo.mockClear();
+
+    const saveSpy = vi.spyOn(harness.panel, 'saveRailPreferences');
+
+    harness.panel.setRailWidth(360);
+    harness.panel.setRailPage(MapRailPage.Layers);
+    harness.panel.setRailCollapsed(true);
+
+    await Promise.all(saveSpy.mock.results.map((result) => result.value));
+
+    const view = viewState(harness.panel);
+
+    expect(harness.panel.isDirty()).toBe(false);
+    expect(view.unsaved).toBe(false);
+    expect(addUndo).not.toHaveBeenCalled();
+    expect(saveMapData).not.toHaveBeenCalled();
+    expect(saveMapList).not.toHaveBeenCalled();
+  });
+
+  // 未打开地图时也能跟随偏好文件的外部变化重读
+  it('未打开地图时外部变化仍能重读偏好', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(MAP_LAYOUT_PREFS_PATH, '{"railWidth":400,"railPage":"maps","railCollapsed":false}');
+
+    const harness = await openPanel(fs, createCapabilities());
+
+    expect(viewState(harness.panel).railWidth).toBe(400);
+
+    fs.seed(MAP_LAYOUT_PREFS_PATH, '{"railWidth":350,"railPage":"layers","railCollapsed":true}');
+    await harness.system.resourceSystem.updateResource(MAP_LAYOUT_PREFS_PATH);
+    await harness.panel.onResourceChange(MAP_LAYOUT_PREFS_PATH, EditorFileChangeKind.Change);
+
+    const view = viewState(harness.panel);
+
+    expect(view.railWidth).toBe(350);
+    expect(view.railPage).toBe(MapRailPage.Layers);
+    expect(view.railCollapsed).toBe(true);
+  });
+
+  // 外部删除偏好文件时重读并回退默认值，不进入错误态
+  it('外部删除偏好文件时回退默认值', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(MAP_LAYOUT_PREFS_PATH, '{"railWidth":400,"railPage":"layers","railCollapsed":true}');
+
+    const harness = await openPanel(fs, createCapabilities());
+
+    await harness.system.resourceSystem.deleteResource(MAP_LAYOUT_PREFS_PATH);
+    await harness.panel.onResourceChange(MAP_LAYOUT_PREFS_PATH, EditorFileChangeKind.Delete);
+
+    const view = viewState(harness.panel);
+
+    expect(view.railWidth).toBe(MAP_RAIL_WIDTH_DEFAULT);
+    expect(view.railPage).toBe(MapRailPage.Properties);
+    expect(view.railCollapsed).toBe(false);
+    expect(view.error).toBeUndefined();
   });
 });
