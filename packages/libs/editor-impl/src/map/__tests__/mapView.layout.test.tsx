@@ -89,6 +89,7 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
     recentTiles: [],
     recentStatus: MapImageStatus.Ready,
     dialog: MapDialogKind.None,
+    deleting: false,
     paletteVersion: 0,
     propertiesOpen: false,
     propertiesStatus: TablePanelStatus.NoTarget,

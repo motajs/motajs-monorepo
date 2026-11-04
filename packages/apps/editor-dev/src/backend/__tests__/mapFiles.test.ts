@@ -8,7 +8,7 @@ import {
   MapTileCategory,
 } from '@motajs/editor-impl/map';
 import { parseTableText, serializeTableText } from '@motajs/editor-impl/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryBackend } from '../memoryBackend';
 import {
   applyMapDataSection,
@@ -130,6 +130,10 @@ async function readRecord(backend: MemoryBackend, mapId: string): Promise<IMapFi
 
   return parsed.value as IMapFileRecord;
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('演示宿主地图适配器', () => {
   // 扁平层按 width 切成 [y][x]，高度由各层完整行数的最小值推导
@@ -381,5 +385,92 @@ describe('演示宿主地图适配器', () => {
 
     expect(document.cellWidth).toBe(32);
     expect(document.cellHeight).toBe(32);
+  });
+
+  // 删除地图：删掉地图文件并从清单移除该条，其它地图不受影响
+  it('deleteMap 删除文件并从清单移除该条', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', name: '第二张' })]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await capabilities.deleteMap!('m1');
+
+    expect((await capabilities.listMaps()).map((summary) => summary.id)).toEqual(['m2']);
+    await expect(backend.readFile(mapFilePath('m1'))).rejects.toThrow();
+    await expect(backend.readFile(mapFilePath('m2'))).resolves.toBeDefined();
+  });
+
+  // 越界标识被路径闸门拒绝：任何文件都不删、清单不变
+  it('deleteMap 拒绝越界标识且不删除任何文件', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(capabilities.deleteMap!('../evil')).rejects.toThrow();
+    expect(await backend.readFile(mapFilePath('m1'))).toBeDefined();
+    expect((await capabilities.listMaps()).map((summary) => summary.id)).toEqual(['m1']);
+  });
+
+  // 先写清单再删文件：清单写回失败时地图文件必须还在
+  it('deleteMap 清单写回失败时文件仍在', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const originalWrite = backend.writeFile.bind(backend);
+
+    vi.spyOn(backend, 'writeFile').mockImplementation(async (path: string, data: string): Promise<void> => {
+      if (path === MAP_LIST_PATH) throw new Error('清单写入失败');
+
+      return originalWrite(path, data);
+    });
+
+    await expect(capabilities.deleteMap!('m1')).rejects.toThrow('清单写入失败');
+    expect(await backend.readFile(mapFilePath('m1'))).toBeDefined();
+    expect((await capabilities.listMaps()).map((summary) => summary.id)).toEqual(['m1']);
+  });
+
+  // 文件删除失败：把清单恢复成删除前的样子，避免「清单少一张、文件还在」
+  it('deleteMap 文件删除失败时把清单恢复成删除前', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', name: '第二张' })]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    vi.spyOn(backend, 'deleteFile').mockRejectedValueOnce(new Error('文件删除失败'));
+
+    await expect(capabilities.deleteMap!('m1')).rejects.toThrow('文件删除失败');
+    expect((await capabilities.listMaps()).map((summary) => summary.id)).toEqual(['m1', 'm2']);
+    expect(await backend.readFile(mapFilePath('m1'))).toBeDefined();
+  });
+
+  // 回滚也失败：错误信息必须说明部分失败，不做静默的部分成功
+  it('deleteMap 回滚也失败时错误说明部分失败', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', name: '第二张' })]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const originalWrite = backend.writeFile.bind(backend);
+    let listWrites = 0;
+
+    vi.spyOn(backend, 'writeFile').mockImplementation(async (path: string, data: string): Promise<void> => {
+      if (path === MAP_LIST_PATH) {
+        listWrites += 1;
+
+        if (listWrites === 2) throw new Error('回滚写入失败');
+      }
+
+      return originalWrite(path, data);
+    });
+    vi.spyOn(backend, 'deleteFile').mockRejectedValueOnce(new Error('文件删除失败'));
+
+    await expect(capabilities.deleteMap!('m1')).rejects.toThrow(/部分失败/);
   });
 });

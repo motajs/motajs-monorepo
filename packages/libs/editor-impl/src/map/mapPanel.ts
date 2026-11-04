@@ -442,6 +442,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       recentTiles: [],
       recentStatus: MapImageStatus.Loading,
       dialog: MapDialogKind.None,
+      deleting: false,
       paletteVersion: 0,
       propertiesOpen: false,
       propertiesStatus: TablePanelStatus.NoTarget,
@@ -1813,6 +1814,82 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   }
 
   /**
+   * 打开删除确认弹窗：目标不在清单里直接返回；地图删除必须确认，不做直接删除
+   * @param mapId 要删除的地图标识
+   */
+  requestDeleteMap(mapId: string): void {
+    if (!this.store.state.summaries.some((summary) => summary.id === mapId)) return;
+
+    this.publish({ dialog: MapDialogKind.Delete, deleteTargetId: mapId, deleteError: undefined });
+  }
+
+  /**
+   * 关闭删除确认弹窗：删除进行中不允许关闭，避免把在途删除丢在半路
+   */
+  cancelDeleteMap(): void {
+    if (this.store.state.deleting) return;
+
+    this.publish({ dialog: MapDialogKind.None, deleteTargetId: undefined, deleting: false, deleteError: undefined });
+  }
+
+  /**
+   * 执行删除：宿主删除成功后才清内存文档、关弹窗，最后按需打开相邻地图
+   *
+   * 删除当前地图时直接丢弃内存改动，绝不调用 `MapPanel.save`；删除非当前地图时不动当前文档。
+   * 列表写回失败时错误留在提示行与待重试快照里，随后的 `MapPanel.openMap` 不会清掉它。
+   */
+  async confirmDeleteMap(): Promise<void> {
+    const deleteMap = this.capabilities.deleteMap;
+    const state = this.store.state;
+
+    if (state.deleting || deleteMap === undefined) return;
+
+    const mapId = state.deleteTargetId;
+
+    if (mapId === undefined) return;
+
+    const summaries = state.summaries;
+    const index = summaries.findIndex((summary) => summary.id === mapId);
+
+    if (index === -1) return;
+
+    this.publish({ deleting: true, deleteError: undefined, error: undefined });
+
+    try {
+      await deleteMap(mapId);
+    } catch (error) {
+      this.publish({ deleting: false, deleteError: toErrorMessage(error) });
+      return;
+    }
+
+    const wasCurrent = this.document?.id === mapId;
+    const next = summaries.filter((summary) => summary.id !== mapId);
+    const neighbor = next[index] ?? next[index - 1];
+
+    await this.persistMapList(next);
+
+    if (wasCurrent) {
+      this.document = undefined;
+      this.dataBaseline = undefined;
+      this.currentLayerId = undefined;
+      this.handledChanges.clear();
+      this.resetProperties();
+      this.reportVisiblePaths();
+      this.publish({
+        status: neighbor === undefined ? MapPanelStatus.NoMaps : MapPanelStatus.NotOpened,
+        document: undefined,
+        currentLayerId: undefined,
+        unsaved: false,
+        notice: undefined,
+      });
+    }
+
+    this.publish({ dialog: MapDialogKind.None, deleteTargetId: undefined, deleting: false, deleteError: undefined });
+
+    if (wasCurrent && neighbor !== undefined) await this.openMap(neighbor.id);
+  }
+
+  /**
    * 读取并打开一张地图；渲染模型留给视图现算
    *
    * 换图前先保存：保存失败就停在原地图，当前地图与改动都保留。每次继续都递增请求序号，晚到的旧结果直接丢弃；
@@ -1845,7 +1922,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       preview: undefined,
       hover: undefined,
       unsaved: false,
-      error: undefined,
+      ...(this.pendingMapList === undefined ? { error: undefined } : {}),
       notice: undefined,
       pendingConflict: undefined,
     });
@@ -1882,7 +1959,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         preview: undefined,
         hover: undefined,
         unsaved: false,
-        error: undefined,
+        ...(this.pendingMapList === undefined ? { error: undefined } : {}),
         notice: undefined,
       });
       this.refreshPassMarks();

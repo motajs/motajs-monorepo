@@ -59,6 +59,8 @@ export const enum MapDialogKind {
   New,
   /** 新增图层弹窗 */
   Layer,
+  /** 删除地图确认弹窗 */
+  Delete,
 }
 
 export const enum MapGestureKind {
@@ -837,6 +839,12 @@ export interface IMapPanelViewState {
   readonly dialog: MapDialogKind;
   /** 受控弹窗里的错误文案；无错误时为 undefined */
   readonly dialogError?: string;
+  /** 删除确认弹窗当前指向的地图标识；没有待删目标时为 undefined */
+  readonly deleteTargetId?: string;
+  /** 删除请求是否进行中；构造初始状态与测试视图工厂都必须写 false */
+  readonly deleting: boolean;
+  /** 删除失败的原因；与 `dialogError` 分开，避免清弹窗错误时把删除错误一起清掉 */
+  readonly deleteError?: string;
   /** 图块图片重试计数，递增即重新读取字节 */
   readonly paletteVersion: number;
   /** 面板算好的图片路径键地址表，给地图画布用；尚未读过时为 undefined */

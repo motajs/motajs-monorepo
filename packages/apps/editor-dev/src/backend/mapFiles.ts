@@ -633,6 +633,26 @@ export function createMapCapabilities(
     await writeSummaries(backend, summaries);
   };
 
+  const deleteMap = async (mapId: string): Promise<void> => {
+    const path = mapFilePath(mapId);
+    const before = await readSummaries(backend);
+    const next = before.filter((summary) => summary.id !== mapId);
+
+    await writeSummaries(backend, next);
+
+    try {
+      await backend.deleteFile(path);
+    } catch (error) {
+      try {
+        await writeSummaries(backend, before);
+      } catch {
+        throw new Error(`deleteMap 部分失败：清单未能回滚（${String(error)}）`);
+      }
+
+      throw error;
+    }
+  };
+
   const createMap = async (request: IMapCreateRequest): Promise<IMapDocument> => {
     const tileGroups = requireTileGroups(options);
     const summaries = await readSummaries(backend);
@@ -662,6 +682,7 @@ export function createMapCapabilities(
     openMap,
     saveMapData,
     saveMapList,
+    deleteMap,
     createMap,
     readProperties,
     saveMapProperties,

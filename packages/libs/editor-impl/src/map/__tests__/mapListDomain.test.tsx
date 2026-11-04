@@ -2,7 +2,14 @@ import { cleanup, configure } from '@testing-library/react';
 import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/editor-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMapPanelType, MAP_PANEL_TYPE_ID, MapPanel } from '..';
-import { IMapDocument, IMapEditorCapabilities, IMapPanelViewState, IMapSummary } from '../types';
+import {
+  IMapDocument,
+  IMapEditorCapabilities,
+  IMapPanelViewState,
+  IMapSummary,
+  MapDialogKind,
+  MapPanelStatus,
+} from '../types';
 import { createMapDocument, createMapHarness, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -259,5 +266,217 @@ describe('地图列表域：只写清单', () => {
     await panel['mapListWriteChain'];
 
     expect(saveMapList).not.toHaveBeenCalled();
+  });
+});
+
+describe('地图列表域：删除地图', () => {
+  // 刚构造时没有待删目标，也不在删除中
+  it('初始状态没有待删目标且不在删除中', async () => {
+    const { panel } = await openMapPanel(createCapabilities());
+
+    expect(viewState(panel).deleting).toBe(false);
+    expect(viewState(panel).deleteTargetId).toBeUndefined();
+  });
+
+  // 请求删除先打开确认弹窗；取消关闭并清空目标；未知目标不打开弹窗
+  it('请求删除打开确认弹窗，取消后清空目标', async () => {
+    const { panel } = await openMapPanel(createCapabilities());
+
+    panel.requestDeleteMap('m2');
+
+    expect(viewState(panel).dialog).toBe(MapDialogKind.Delete);
+    expect(viewState(panel).deleteTargetId).toBe('m2');
+
+    panel.cancelDeleteMap();
+
+    expect(viewState(panel).dialog).toBe(MapDialogKind.None);
+    expect(viewState(panel).deleteTargetId).toBeUndefined();
+    expect(viewState(panel).deleteError).toBeUndefined();
+    expect(viewState(panel).deleting).toBe(false);
+
+    panel.requestDeleteMap('missing');
+
+    expect(viewState(panel).dialog).toBe(MapDialogKind.None);
+  });
+
+  // 删除进行中：deleting 为真，取消无效，弹窗保持打开
+  it('删除进行中不允许关闭弹窗', async () => {
+    const deletion = createDeferred<void>();
+    const deleteMap = vi.fn((): Promise<void> => deletion.promise);
+    const { panel } = await openMapPanel(createCapabilities({ deleteMap }));
+
+    panel.requestDeleteMap('m1');
+    const running = panel.confirmDeleteMap();
+
+    expect(viewState(panel).deleting).toBe(true);
+
+    panel.cancelDeleteMap();
+
+    expect(viewState(panel).dialog).toBe(MapDialogKind.Delete);
+    expect(viewState(panel).deleteTargetId).toBe('m1');
+    expect(viewState(panel).deleting).toBe(true);
+
+    deletion.resolve();
+    await running;
+
+    expect(viewState(panel).deleting).toBe(false);
+    expect(viewState(panel).dialog).toBe(MapDialogKind.None);
+  });
+
+  // 宿主删除失败：弹窗保持打开、错误落在 deleteError、不写清单、不重复调用
+  it('删除失败保持弹窗打开并显示原因', async () => {
+    const deleteMap = vi.fn(async (): Promise<void> => {
+      throw new Error('宿主删除失败');
+    });
+    const saveMapList = vi.fn(async (_summaries: readonly IMapSummary[]): Promise<void> => {});
+    const { panel } = await openMapPanel(createCapabilities({ deleteMap, saveMapList }));
+
+    panel.requestDeleteMap('m1');
+    await panel.confirmDeleteMap();
+
+    expect(viewState(panel).deleteError).toContain('宿主删除失败');
+    expect(viewState(panel).deleting).toBe(false);
+    expect(viewState(panel).dialog).toBe(MapDialogKind.Delete);
+    expect(viewState(panel).deleteTargetId).toBe('m1');
+    expect(deleteMap).toHaveBeenCalledTimes(1);
+    expect(saveMapList).not.toHaveBeenCalled();
+  });
+
+  // 删除当前脏图：不保存地图数据，只写清单，随后打开下一张
+  it('删除当前脏图不保存地图数据并切到相邻地图', async () => {
+    const openMap = vi.fn(async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId));
+    const saveMapData = vi.fn(async (): Promise<void> => {});
+    const saveMapList = vi.fn(async (_summaries: readonly IMapSummary[]): Promise<void> => {});
+    const deleteMap = vi.fn(async (): Promise<void> => {});
+    const { panel } = await openMapPanel(createCapabilities({ openMap, saveMapData, saveMapList, deleteMap }));
+
+    panel.commitCells('layer-base', [{ x: 0, y: 0, value: 1 }]);
+
+    expect(panel.isDirty()).toBe(true);
+
+    openMap.mockClear();
+
+    panel.requestDeleteMap('m1');
+    await panel.confirmDeleteMap();
+
+    expect(saveMapData).not.toHaveBeenCalled();
+    expect(saveMapList).toHaveBeenCalledTimes(1);
+    expect(openMap).toHaveBeenCalledTimes(1);
+    expect(openMap.mock.calls[0][0]).toBe('m2');
+    expect(viewState(panel).document?.id).toBe('m2');
+    expect(viewState(panel).status).toBe(MapPanelStatus.Ready);
+  });
+
+  // 删除清单里最后一张：停在 NoMaps 空态，不再打开任何地图
+  it('删除最后一张地图后回到 NoMaps', async () => {
+    const openMap = vi.fn(async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId));
+    const saveMapList = vi.fn(async (_summaries: readonly IMapSummary[]): Promise<void> => {});
+    const deleteMap = vi.fn(async (): Promise<void> => {});
+    const { panel } = await openMapPanel(
+      createCapabilities({
+        listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }],
+        openMap,
+        saveMapList,
+        deleteMap,
+      }),
+    );
+
+    openMap.mockClear();
+
+    panel.requestDeleteMap('m1');
+    await panel.confirmDeleteMap();
+
+    expect(saveMapList).toHaveBeenCalledTimes(1);
+    expect(saveMapList.mock.calls[0][0]).toEqual([]);
+    expect(openMap).not.toHaveBeenCalled();
+    expect(viewState(panel).document).toBeUndefined();
+    expect(viewState(panel).status).toBe(MapPanelStatus.NoMaps);
+  });
+
+  // 删除非当前地图：当前文档与当前层保持不动，也不重新打开任何地图
+  it('删除非当前地图时当前文档保持不动', async () => {
+    const openMap = vi.fn(async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId));
+    const saveMapList = vi.fn(async (_summaries: readonly IMapSummary[]): Promise<void> => {});
+    const deleteMap = vi.fn(async (): Promise<void> => {});
+    const { panel } = await openMapPanel(createCapabilities({ openMap, saveMapList, deleteMap }));
+
+    openMap.mockClear();
+
+    panel.requestDeleteMap('m2');
+    await panel.confirmDeleteMap();
+
+    expect(openMap).not.toHaveBeenCalled();
+    expect(viewState(panel).document?.id).toBe('m1');
+    expect(viewState(panel).currentLayerId).toBe('layer-base');
+    expect(saveMapList).toHaveBeenCalledTimes(1);
+  });
+
+  // 删除当前地图且列表写回失败（有相邻地图）：提示行错误与待重试快照在打开相邻图后仍保留
+  it('删除当前地图后列表写回失败，打开相邻图仍保留错误并重试列表', async () => {
+    let shouldFail = true;
+    const saveMapList = vi.fn(async (_summaries: readonly IMapSummary[]): Promise<void> => {
+      if (shouldFail) {
+        shouldFail = false;
+        throw new Error('清单写入失败');
+      }
+    });
+    const saveMapData = vi.fn(async (): Promise<void> => {});
+    const deleteMap = vi.fn(async (): Promise<void> => {});
+    const { panel } = await openMapPanel(createCapabilities({ saveMapList, saveMapData, deleteMap }));
+
+    panel.requestDeleteMap('m1');
+    await panel.confirmDeleteMap();
+
+    expect(viewState(panel).document?.id).toBe('m2');
+    expect(viewState(panel).status).toBe(MapPanelStatus.Ready);
+    expect(viewState(panel).error).toContain('清单写入失败');
+    expect(summaryIds(viewState(panel).pendingMapList)).toEqual(['m2', 'm3']);
+
+    panel.retryLastFailure();
+    await panel['mapListWriteChain'];
+
+    expect(saveMapList).toHaveBeenCalledTimes(2);
+    expect(summaryIds(saveMapList.mock.calls[1][0])).toEqual(['m2', 'm3']);
+    expect(saveMapData).not.toHaveBeenCalled();
+    expect(viewState(panel).error).toBeUndefined();
+    expect(viewState(panel).pendingMapList).toBeUndefined();
+  });
+
+  // 删除最后一张地图且列表写回失败：停在 NoMaps，错误与待重试快照同样保留
+  it('删除最后一张地图后列表写回失败仍保留错误并重试列表', async () => {
+    let shouldFail = true;
+    const saveMapList = vi.fn(async (_summaries: readonly IMapSummary[]): Promise<void> => {
+      if (shouldFail) {
+        shouldFail = false;
+        throw new Error('清单写入失败');
+      }
+    });
+    const saveMapData = vi.fn(async (): Promise<void> => {});
+    const deleteMap = vi.fn(async (): Promise<void> => {});
+    const { panel } = await openMapPanel(
+      createCapabilities({
+        listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }],
+        saveMapList,
+        saveMapData,
+        deleteMap,
+      }),
+    );
+
+    panel.requestDeleteMap('m1');
+    await panel.confirmDeleteMap();
+
+    expect(viewState(panel).status).toBe(MapPanelStatus.NoMaps);
+    expect(viewState(panel).document).toBeUndefined();
+    expect(viewState(panel).error).toContain('清单写入失败');
+    expect(summaryIds(viewState(panel).pendingMapList)).toEqual([]);
+
+    panel.retryLastFailure();
+    await panel['mapListWriteChain'];
+
+    expect(saveMapList).toHaveBeenCalledTimes(2);
+    expect(saveMapList.mock.calls[1][0]).toEqual([]);
+    expect(saveMapData).not.toHaveBeenCalled();
+    expect(viewState(panel).error).toBeUndefined();
+    expect(viewState(panel).pendingMapList).toBeUndefined();
   });
 });
