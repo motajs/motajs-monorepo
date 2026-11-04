@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.4"
 current_phase_name: map-editor-polish
-current_plan: 2
+current_plan: 3
 status: Phase 04.4 in progress
-stopped_at: Completed 04.4-02-PLAN.md
-last_updated: "2026-11-04T14:02:04.447Z"
+stopped_at: Completed 04.4-03-PLAN.md
+last_updated: "2026-11-04T14:26:44.800Z"
 last_activity: 2026-11-04
-last_activity_desc: 04.4-02 layers reordered by array order
-state_head: 674c8d40f6b8417324eac48105660eab244b0ab6
+last_activity_desc: 04.4-03 map list domain and delete flow completed
+state_head: 5fd17fd607ffe7a70c6eaf34fd9fd450f3e29a72
 progress:
   total_phases: 12
   completed_phases: 0
   total_plans: 223
-  completed_plans: 208
+  completed_plans: 210
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 / 04.4-02 已完成）
+**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 / 04.4-02 / 04.4-03 已完成）
 
 ## Current Position
 
 Phase: 04.4 (map-editor-polish) — IN PROGRESS
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 9
-Status: Phase 04.4 in progress（2/9 plan complete）
-Next phase: 04.4-03 — 地图列表域（saveMapList / deleteMap、只排序只写清单、删除确认链路）
-Last activity: 2026-11-04 — 04.4-02 图层结构编辑与层序完成
+Status: Phase 04.4 in progress（3/9 plan complete）
+Next phase: 04.4-04 — 左侧栏偏好与视图状态（宽度 / 当前页 / 折叠跨会话记住）
+Last activity: 2026-11-04 — 04.4-03 地图列表域与删除链路完成
 
 Progress: [█████████░] 95%
 
@@ -202,6 +202,7 @@ Progress: [█████████░] 95%
 | Phase 04.2 P20 | 5 min | 1 tasks | 2 files |
 | Phase 04.4 P01 | 10 min | 2 tasks | 1 files |
 | Phase 04.4 P02 | 约 30 min | 3 tasks | 15 files |
+| Phase 04.4 P03 | 约 20 min | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -552,6 +553,9 @@ Recent decisions affecting current work:
 - [Phase 04.2]: 04.2-20: 面包屑回归断言同时钉 `.efb-crumbs` 文本精确值（`/demo`、`/content/map`）与 `.efb-crumb-sep` 数量（0、1），能同时抓住多一个与漏一个
 - [Phase 04.4-01]: MapRailPanel 不单独建组件；折叠面板由 MapRail 内部的 div.emap-rail-panel 与 content 槽位承担
 - [Phase 04.4-01]: 用户 2026-11-04 无条件确认 INTERFACE-NAME.md 全部名称与 F1–F10 + 十二条接口层取舍，无任何改名或改取舍
+- [Phase 04.4]: 04.4-03: 地图列表是独立保存域，只排序时只写清单，saveMapData 为 0 次、不置脏、不进撤销栈
+- [Phase 04.4]: 04.4-03: 删除非当前地图不改当前文档、不打开相邻地图；只有删除当前地图才清内存并切相邻
+- [Phase 04.4]: 04.4-03: pendingMapList 存在时 openMap 不写 error，列表写回失败后的错误与重试在换图后仍保留
 
 ### Pending Todos
 
@@ -581,7 +585,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-04T14:02:02.620Z
-Stopped at: Completed 04.4-02-PLAN.md
+Last session: 2026-11-04T14:26:14.775Z
+Stopped at: Completed 04.4-03-PLAN.md
 Resume file: None
 Next action: 简报并执行 04.4-03（地图列表域：saveMapList / deleteMap、只排序只写清单、删除确认链路）；执行前需用户批准
