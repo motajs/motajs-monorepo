@@ -36,7 +36,7 @@ Current Plan: 5
 Total Plans in Phase: 9
 Status: Phase 04.4 in progress（4/9 plan complete）
 Next phase: 04.4-05 — 左侧栏外壳与属性页（MapRail + MapPropertiesPage）
-Last activity: 2026-11-04 — 04.4-04 左侧栏偏好与视图状态完成
+Last activity: 2026-11-05 - Completed quick task 261105-m2x: 修复左侧栏可用宽度漏算 40px 图标条，导致地图右侧被裁 41px
 
 Progress: [█████████░] 95%
 
@@ -573,6 +573,12 @@ None yet.
 
 - 旧 `@motajs/editor` 仍与 mota-js 文件格式深度耦合；`editor-impl` 成为默认实现后，`@motajs/editor` 需改为调用 core/impl 并自行承担引擎适配（对外行为保持不变）。
 - 各能力阶段的 schema / 端口设计尚未展开，由对应阶段的 discuss/plan 时确定，本 roadmap 不预设。
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261105-m2x | 修复左侧栏可用宽度漏算 40px 图标条，导致地图右侧被裁 41px | 2026-11-05 | 4e66c1c | [261105-m2x-40px-41px](./quick/261105-m2x-40px-41px/) |
 
 ### Roadmap Evolution
 
