@@ -36,7 +36,7 @@ Current Plan: 6
 Total Plans in Phase: 9
 Status: Phase 04.4 in progress（6/9 plan complete）
 Next phase: 04.4-06 — 地图管理页与共用行（改名 / 拖拽 / 删除确认）
-Last activity: 2026-11-05 - Completed 04.4-07-PLAN.md: K-01 canvas box closure + 31-stop manual acceptance
+Last activity: 2026-11-05 - Completed quick task 261105-q63: 修复收起侧栏后图标条仍高亮当前页
 
 Progress: [█████████░] 95%
 
@@ -586,6 +586,7 @@ None yet.
 |---|-------------|------|--------|-----------|
 | 261105-m2x | 修复左侧栏可用宽度漏算 40px 图标条，导致地图右侧被裁 41px | 2026-11-05 | 4e66c1c | [261105-m2x-40px-41px](./quick/261105-m2x-40px-41px/) |
 | 261105-mp6 | 在开发宿主演示数据中新增一张 13×13 地图（`exact13` / 十三格观察图），用于观察地图区比例与滚动条 | 2026-11-05 | 30f4ff1 | [261105-mp6-13x13](./quick/261105-mp6-13x13/) |
+| 261105-q63 | 修复收起侧栏后图标条仍高亮当前页导致的误导 | 2026-11-05 | 5c0227d | [261105-q63-rail-highlight](./quick/261105-q63-rail-highlight/) |
 
 ### Roadmap Evolution
 
