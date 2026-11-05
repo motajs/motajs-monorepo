@@ -270,6 +270,9 @@ const EMPTY_GROUP_URLS: IMapTileGroupUrls = Object.freeze({
   status: Object.freeze<Record<string, MapImageStatus>>({}),
 });
 
+/** 左侧栏图标条的宽度（像素）；必须与 `map.css` 里 `.emap-rail-bar` 的 `width` / `flex-basis` 40px 同源，改 CSS 就要同步改这里 */
+const RAIL_BAR_WIDTH = 40;
+
 /**
  * 判断键盘事件的目标是不是输入类控件：这些控件里的数字是打字，不是选槽位
  * @param target 键盘事件的目标
@@ -557,7 +560,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
   const layerNames = layers.map((layer, index) => resolveLayerName(layer, index));
   const tileGroups = document?.tileGroups;
   const groupImages = view.tileGroupUrls ?? EMPTY_GROUP_URLS;
-  const railOffset = narrow || view.railCollapsed ? 0 : view.railWidth + 1;
+  const railOffset = narrow ? 0 : RAIL_BAR_WIDTH + (view.railCollapsed ? 0 : view.railWidth + 1);
   const availableWidth = Math.max(0, columnsWidth - railOffset);
   const layout = resolveViewLayout(view, availableWidth);
   const sideWidth = layout === undefined ? MAP_PALETTE_BASE_WIDTH : layout.paletteWidth;
