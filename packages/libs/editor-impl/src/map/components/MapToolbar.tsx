@@ -423,13 +423,15 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
               value: summary.id,
               label: renderMapLabel(summary, `map-toolbar-option-${summary.id}`),
             }))}
-            labelRender={(): ReactElement =>
-              currentSummary === undefined ? (
-                <span className="emap-toolbar-option" data-test-id="map-toolbar-select-label" title={currentName} />
-              ) : (
-                renderMapLabel(currentSummary, 'map-toolbar-select-label')
-              )
-            }
+            labelRender={(): ReactElement => {
+              if (currentSummary === undefined) {
+                return (
+                  <span className="emap-toolbar-option" data-test-id="map-toolbar-select-label" title={currentName} />
+                );
+              }
+
+              return renderMapLabel(currentSummary, 'map-toolbar-select-label');
+            }}
             onChange={(value): void => props.onSelectMap(value)}
           />
         </span>
