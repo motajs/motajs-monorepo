@@ -1191,3 +1191,203 @@
   border-right: none;
   border-bottom: 1px solid var(--editor-border, #d0d7de);
 }
+
+/* ==================== 地图管理页（列表 / 行 / 拖拽 / 错误行） ==================== */
+
+.emap-map-list-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 列表是唯一滚动区；页头固定 32px，行与插入线都以它为定位上下文 */
+.emap-map-list-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 行高 32px；改名出错时靠 is-editing 换行容纳第二行的错误文案 */
+.emap-map-list-row {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 0 8px;
+  gap: 4px;
+  border-bottom: 1px solid var(--editor-grid, #d8dee4);
+  color: var(--editor-fg, #202124);
+  font-size: 13px;
+}
+
+.emap-map-list-row:last-child {
+  border-bottom: none;
+}
+
+.emap-map-list-row.is-current {
+  background: var(--editor-selected, #dbeafe);
+  box-shadow: inset 2px 0 0 var(--editor-accent, #1677ff);
+}
+
+.emap-map-list-row.is-editing {
+  flex-wrap: wrap;
+  align-content: center;
+}
+
+/* 被拖行 40% 不透明，与收藏栏拖拽同一口径（D-48） */
+.emap-map-list-row.is-dragging {
+  opacity: 0.4;
+}
+
+.emap-map-list-drag {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--editor-muted, #656d76);
+  cursor: grab;
+}
+
+.emap-map-list-drag:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* 标题区自己是一个按钮：两段文本同排、基线对齐、各自单行省略 */
+.emap-map-list-title-button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 4px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.emap-map-list-title-button:disabled {
+  cursor: default;
+}
+
+.emap-map-list-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.emap-map-list-floorid {
+  overflow: hidden;
+  color: var(--editor-muted, #656d76);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: none;
+}
+
+.emap-map-list-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--editor-muted, #656d76);
+  cursor: pointer;
+}
+
+.emap-map-list-action:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.emap-map-list-action.is-danger:hover:not(:disabled) {
+  background: rgba(255, 77, 79, 0.08);
+  color: var(--emap-danger-fg, #d00);
+}
+
+.emap-map-list-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* 行内改名的输入框：占满剩余宽度、24px 高，不改变行高 */
+.emap-map-list-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 行内校验错误：第二行、12px 破坏色、单行省略 */
+.emap-map-list-error {
+  flex: 1 0 100%;
+  overflow: hidden;
+  padding-left: 28px;
+  color: var(--emap-danger-fg, #d00);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 拖拽落点指示线：2px accent 横线，不占行高、不加占位块 */
+.emap-map-list-insert {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--editor-accent, #1677ff);
+  pointer-events: none;
+}
+
+/* 拖动时给读屏的说明文本：视觉隐藏，只在被拖行 aria-describedby 引用时存在 */
+.emap-map-list-drag-desc {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+  white-space: nowrap;
+}
+
+.emap-map-list-row :focus-visible,
+.emap-map-list-drag:focus-visible,
+.emap-map-list-action:focus-visible {
+  outline: 2px solid var(--editor-accent, #1677ff);
+  outline-offset: -2px;
+}
+
+.emap-map-list-delete-error {
+  color: var(--emap-danger-fg, #d00);
+  font-size: 12px;
+  line-height: 1.4;
+}

@@ -542,6 +542,12 @@ export class MapPanel implements IEditorPanel, IMapPanel {
           this.setRailWidth(width);
           void this.saveRailPreferences();
         },
+        onRenameMap: (mapId, name): string | null => this.renameMap(mapId, name),
+        onReorderMaps: (from, to): void => this.reorderMaps(from, to),
+        onRequestDeleteMap: (mapId): void => this.requestDeleteMap(mapId),
+        onRetryList: (): void => {
+          void this.loadSummaries();
+        },
         onAboveLayerOpacityChange: (value): void => this.setAboveLayerOpacity(value),
         onCommitCells: (writes): void => {
           const layerId = this.currentLayerId;

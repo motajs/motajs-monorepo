@@ -39,6 +39,7 @@ import { MapBottomTabs } from './MapBottomTabs';
 import { MapFavoriteBar } from './MapFavoriteBar';
 import { MapLayerDialog, MapNewDialog } from './dialogs';
 import { MapEmptyState } from './MapEmptyState';
+import { MapListPage } from './MapListPage';
 import { MapMaterialPanel } from './MapMaterialPanel';
 import { MapPropertiesPage } from './MapPropertiesPage';
 import { MapRail } from './MapRail';
@@ -144,6 +145,26 @@ export interface IMapPanelViewProps {
    * @param width 最终宽度（像素）
    */
   onRailWidthCommit?(width: number): void;
+  /**
+   * 提交地图改名
+   * @param mapId 要改名的地图标识
+   * @param name 用户输入的新名字
+   * @returns 行内错误文案；成功时为 null
+   */
+  onRenameMap?(mapId: string, name: string): string | null;
+  /**
+   * 提交地图排序
+   * @param from 起始下标
+   * @param to 目标下标
+   */
+  onReorderMaps?(from: number, to: number): void;
+  /**
+   * 请求删除地图：打开确认弹窗
+   * @param mapId 要删除的地图标识
+   */
+  onRequestDeleteMap?(mapId: string): void;
+  /** 清单读取失败的重试：只重读地图清单 */
+  onRetryList?(): void;
   /**
    * 切换当前图层
    * @param layerId 目标图层标识
@@ -572,6 +593,23 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         error={view.propertiesError}
         onChange={props.onPropertyChange ?? noop}
         onRetry={props.onPropertiesRetry ?? noop}
+      />
+    ) : view.railPage === MapRailPage.Maps ? (
+      <MapListPage
+        status={view.status}
+        summaries={view.summaries}
+        listError={view.listError}
+        currentMapId={currentMapId}
+        canCreateMap={props.canCreateMap ?? false}
+        canRename={props.canSaveMapList === true}
+        canReorder={props.canSaveMapList === true}
+        canDelete={props.canDeleteMap === true}
+        onCreate={(): void => props.onOpenDialog?.(MapDialogKind.New)}
+        onSelectMap={(mapId): void => props.onSelectMap?.(mapId)}
+        onRenameMap={(mapId, name): string | null => props.onRenameMap?.(mapId, name) ?? null}
+        onReorderMaps={(from, to): void => props.onReorderMaps?.(from, to)}
+        onRequestDelete={(mapId): void => props.onRequestDeleteMap?.(mapId)}
+        onRetryList={(): void => props.onRetryList?.()}
       />
     ) : null;
 
