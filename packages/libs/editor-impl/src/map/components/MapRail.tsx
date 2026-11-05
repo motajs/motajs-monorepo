@@ -60,6 +60,11 @@ export function MapRail(props: IMapRailProps): ReactElement {
   const dragStartWidth = useRef(props.width);
   const dragWidth = useRef(props.width);
   const [dragging, setDragging] = useState(false);
+  // 当前页标记只在展开时给出——折叠时没有任何页面在显示，图标条不得假装「就是这一页」。
+  // ref 仍按记住的页定位（见下方三个按钮），折叠后焦点才回得到那一页入口。
+  const currentProperties = !props.collapsed && props.page === MapRailPage.Properties;
+  const currentMaps = !props.collapsed && props.page === MapRailPage.Maps;
+  const currentLayers = !props.collapsed && props.page === MapRailPage.Layers;
 
   useEffect((): void => {
     if (!previousCollapsed.current && props.collapsed) currentTabRef.current?.focus();
@@ -133,10 +138,10 @@ export function MapRail(props: IMapRailProps): ReactElement {
         <button
           ref={props.page === MapRailPage.Properties ? currentTabRef : undefined}
           type="button"
-          className={props.page === MapRailPage.Properties ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
+          className={currentProperties ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
           data-test-id="map-rail-tab-properties"
           aria-label="属性"
-          aria-current={props.page === MapRailPage.Properties ? 'page' : undefined}
+          aria-current={currentProperties ? 'page' : undefined}
           title={propertiesTitle}
           disabled={!props.canOpenProperties}
           onClick={(): void => props.onSelectPage(MapRailPage.Properties)}
@@ -159,10 +164,10 @@ export function MapRail(props: IMapRailProps): ReactElement {
         <button
           ref={props.page === MapRailPage.Maps ? currentTabRef : undefined}
           type="button"
-          className={props.page === MapRailPage.Maps ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
+          className={currentMaps ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
           data-test-id="map-rail-tab-maps"
           aria-label="地图"
-          aria-current={props.page === MapRailPage.Maps ? 'page' : undefined}
+          aria-current={currentMaps ? 'page' : undefined}
           title="地图"
           onClick={(): void => props.onSelectPage(MapRailPage.Maps)}
         >
@@ -182,10 +187,10 @@ export function MapRail(props: IMapRailProps): ReactElement {
         <button
           ref={props.page === MapRailPage.Layers ? currentTabRef : undefined}
           type="button"
-          className={props.page === MapRailPage.Layers ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
+          className={currentLayers ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
           data-test-id="map-rail-tab-layers"
           aria-label="图层"
-          aria-current={props.page === MapRailPage.Layers ? 'page' : undefined}
+          aria-current={currentLayers ? 'page' : undefined}
           title="图层"
           onClick={(): void => props.onSelectPage(MapRailPage.Layers)}
         >

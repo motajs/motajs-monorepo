@@ -228,7 +228,7 @@ describe('左侧栏外壳', () => {
     expect(screen.getByTestId('map-rail-tab-properties').classList.contains('is-current')).toBe(true);
     expect(screen.getByTestId('map-rail-tab-maps').classList.contains('is-current')).toBe(false);
     expect(screen.getByTestId('map-rail-tab-layers').classList.contains('is-current')).toBe(false);
-    expect(document.querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(1);
+    expect(screen.getByTestId('map-rail-bar').querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(1);
     expect(screen.getByTestId('map-rail-page-properties')).not.toBeNull();
     expect(screen.getByText('属性')).not.toBeNull();
     expect(document.querySelectorAll('.emap-rail-header')).toHaveLength(1);
@@ -281,7 +281,7 @@ describe('左侧栏外壳', () => {
       expect(screen.getByTestId(testId).classList.contains('is-current')).toBe(false);
     }
 
-    expect(document.querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(0);
+    expect(screen.getByTestId('map-rail-bar').querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(0);
   });
 
   // 折叠时点入口会展开并切到该页：记住的页面不被折叠清空
@@ -387,7 +387,7 @@ describe('左侧栏折叠与缩放', () => {
     expect(document.activeElement).not.toBe(document.body);
     // 折叠后按钮不再高亮，但焦点仍回到记住的那一页入口
     expect(screen.getByTestId('map-rail-tab-properties').classList.contains('is-current')).toBe(false);
-    expect(document.querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(0);
+    expect(screen.getByTestId('map-rail-bar').querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(0);
   });
 
   // 展开时可用宽度扣掉图标条 + 面板 + 面板边框，折叠时只扣图标条
