@@ -1,0 +1,148 @@
+import { ReactElement } from 'react';
+import { MapRailPage } from '../types';
+
+// 左侧栏外壳：最左 40px 图标条 + 可折叠内容面板；状态全部来自 props，组件自己不读文件、不持文档。
+// 页头不属于外壳：每个页面根自己提供 32px 页头，保证一页恰好一个。
+
+export interface IMapRailProps {
+  /** 当前选中的页面 */
+  readonly page: MapRailPage;
+  /** 面板是否折叠；为真时只渲染图标条、不挂载内容面板 */
+  readonly collapsed: boolean;
+  /** 内容面板宽度（像素）；由内联样式给出 */
+  readonly width: number;
+  /** 「属性」入口是否可用；为假时入口禁用并给出原因 */
+  readonly canOpenProperties: boolean;
+  /** 当前页内容；地图 / 图层页尚未接入时为 null，外壳照样渲染图标条与面板骨架 */
+  readonly content: ReactElement | null;
+  /**
+   * 点图标条入口
+   * @param page 目标页面
+   */
+  onSelectPage(page: MapRailPage): void;
+  /** 点图标条底部「收起侧栏」 */
+  onCollapse(): void;
+  /**
+   * 拖动缩放手柄过程中的实时预览
+   * @param width 目标宽度（像素）
+   */
+  onWidthChange(width: number): void;
+  /**
+   * 松手或键盘调整结束时提交一次宽度
+   * @param width 最终宽度（像素）
+   */
+  onWidthCommit(width: number): void;
+}
+
+/**
+ * 左侧栏外壳：图标条 + 可折叠内容面板
+ * @param props 侧栏 props
+ * @returns 侧栏元素
+ */
+export function MapRail(props: IMapRailProps): ReactElement {
+  const propertiesTitle = props.canOpenProperties ? '属性' : '当前项目未提供地图属性配置。';
+
+  return (
+    <nav className="emap-rail" data-test-id="map-rail" aria-label="地图侧栏">
+      <div className="emap-rail-bar" data-test-id="map-rail-bar">
+        <button
+          type="button"
+          className={props.page === MapRailPage.Properties ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
+          data-test-id="map-rail-tab-properties"
+          aria-label="属性"
+          aria-current={props.page === MapRailPage.Properties ? 'page' : undefined}
+          title={propertiesTitle}
+          disabled={!props.canOpenProperties}
+          onClick={(): void => props.onSelectPage(MapRailPage.Properties)}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M2 4h12M2 8h12M2 12h12" strokeLinecap="round" />
+            <circle cx="5.5" cy="4" r="1.5" />
+            <circle cx="10.5" cy="8" r="1.5" />
+            <circle cx="6.5" cy="12" r="1.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className={props.page === MapRailPage.Maps ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
+          data-test-id="map-rail-tab-maps"
+          aria-label="地图"
+          aria-current={props.page === MapRailPage.Maps ? 'page' : undefined}
+          title="地图"
+          onClick={(): void => props.onSelectPage(MapRailPage.Maps)}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M2 3.5 6 2l4 1.5L14 2v10l-4 1.5L6 12l-4 1.5z" strokeLinejoin="round" />
+            <path d="M6 2v10M10 3.5v10" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className={props.page === MapRailPage.Layers ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
+          data-test-id="map-rail-tab-layers"
+          aria-label="图层"
+          aria-current={props.page === MapRailPage.Layers ? 'page' : undefined}
+          title="图层"
+          onClick={(): void => props.onSelectPage(MapRailPage.Layers)}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M8 2 14 5 8 8 2 5z" strokeLinejoin="round" />
+            <path d="M2 8l6 3 6-3" strokeLinejoin="round" />
+            <path d="M2 11l6 3 6-3" strokeLinejoin="round" />
+          </svg>
+        </button>
+        {props.collapsed ? null : (
+          <button
+            type="button"
+            className="emap-rail-collapse"
+            data-test-id="map-rail-collapse"
+            aria-label="收起侧栏"
+            title="收起侧栏"
+            onClick={props.onCollapse}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              aria-hidden="true"
+            >
+              <path d="M10 3 5 8l5 5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+      </div>
+      {props.collapsed ? null : (
+        <div className="emap-rail-panel" data-test-id="map-rail-panel" style={{ width: props.width }}>
+          {props.content}
+        </div>
+      )}
+    </nav>
+  );
+}

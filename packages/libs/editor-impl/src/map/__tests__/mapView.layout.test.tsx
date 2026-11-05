@@ -376,59 +376,62 @@ describe('地图面板左右两列布局', () => {
     expect(screen.getByTestId('map-sidebar').style.width).toBe('320px');
   });
 
-  // 面板实测 1200：右栏拿剩余 764（地图区 436 = 画布 416 + 标尺 20），不被任何上限截断
-  it('面板实测宽度 1200 时右栏 764', () => {
+  // 面板实测 1200：先扣掉展开的左侧栏（320 + 1），右栏拿剩余 443
+  it('面板实测宽度 1200 扣除侧栏后右栏 443', () => {
     const document = createMapDocument();
     const store = new Store<IMapPanelViewState>(createViewState({ document }));
 
     stubPanelWidth(1200);
     render(<MapPanelView {...createViewProps(store)} />);
 
-    const expected = resolveMapLayout({ zoom: 1, availableWidth: 1200 }).paletteWidth;
+    const availableWidth = 1200 - MAP_RAIL_WIDTH_DEFAULT - 1;
+    const expected = resolveMapLayout({ zoom: 1, availableWidth }).paletteWidth;
 
-    expect(expected).toBe(764);
+    expect(expected).toBe(443);
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected}px`);
   });
 
-  // 面板实测 600：右栏拿 164（600 − 436），没有最小宽度夹取
-  it('面板实测宽度 600 时右栏 164', () => {
+  // 面板实测 600：扣掉侧栏后只剩 279，小于地图区，右栏压到 0
+  it('面板实测宽度 600 扣除侧栏后右栏 0', () => {
     const document = createMapDocument();
     const store = new Store<IMapPanelViewState>(createViewState({ document }));
 
     stubPanelWidth(600);
     render(<MapPanelView {...createViewProps(store)} />);
 
-    const expected = resolveMapLayout({ zoom: 1, availableWidth: 600 }).paletteWidth;
+    const availableWidth = 600 - MAP_RAIL_WIDTH_DEFAULT - 1;
+    const expected = resolveMapLayout({ zoom: 1, availableWidth }).paletteWidth;
 
-    expect(expected).toBe(164);
+    expect(expected).toBe(0);
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected}px`);
   });
 
-  // 面板实测 300 小于地图区：右栏压到 0（证明没有任何 240 下限）
-  it('面板实测宽度 300 时右栏 0', () => {
+  // 面板实测 300：扣掉侧栏后为负，夹到 0 并回退基准宽度（没有任何 240 下限）
+  it('面板实测宽度 300 扣除侧栏后回退基准宽度', () => {
     const document = createMapDocument();
     const store = new Store<IMapPanelViewState>(createViewState({ document }));
 
     stubPanelWidth(300);
     render(<MapPanelView {...createViewProps(store)} />);
 
-    const expected = resolveMapLayout({ zoom: 1, availableWidth: 300 }).paletteWidth;
+    const expected = resolveMapLayout({ zoom: 1, availableWidth: 0 }).paletteWidth;
 
-    expect(expected).toBe(0);
-    expect(screen.getByTestId('map-sidebar').style.width).toBe('0px');
+    expect(expected).toBe(320);
+    expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected}px`);
   });
 
-  // 面板实测 2000：右栏跟着变宽（1564 = 2000 − 436），说明素材区拿剩余宽度且没有上限
-  it('面板实测宽度 2000 时右栏 1564', () => {
+  // 面板实测 2000：扣掉侧栏后右栏跟着变宽（1243），说明素材区拿剩余宽度且没有上限
+  it('面板实测宽度 2000 扣除侧栏后右栏 1243', () => {
     const document = createMapDocument();
     const store = new Store<IMapPanelViewState>(createViewState({ document }));
 
     stubPanelWidth(2000);
     render(<MapPanelView {...createViewProps(store)} />);
 
-    const expected = resolveMapLayout({ zoom: 1, availableWidth: 2000 }).paletteWidth;
+    const availableWidth = 2000 - MAP_RAIL_WIDTH_DEFAULT - 1;
+    const expected = resolveMapLayout({ zoom: 1, availableWidth }).paletteWidth;
 
-    expect(expected).toBe(1564);
+    expect(expected).toBe(1243);
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected}px`);
   });
 

@@ -31,6 +31,7 @@ import {
   MapDialogKind,
   MapImageStatus,
   MapPanelStatus,
+  MapRailPage,
   MapTileCategory,
 } from '../types';
 import { MapCanvas } from './MapCanvas';
@@ -40,6 +41,8 @@ import { MapLayerDialog, MapNewDialog } from './dialogs';
 import { MapEmptyState } from './MapEmptyState';
 import { MapMaterialPanel } from './MapMaterialPanel';
 import { MapPropertiesDrawer } from './MapPropertiesDrawer';
+import { MapPropertiesPage } from './MapPropertiesPage';
+import { MapRail } from './MapRail';
 import { MapToolbar } from './MapToolbar';
 import { useMapElementWidth } from './useMapElementWidth';
 import { ExternalChangeDialog, PanelCloseDialog } from '../../shared/panelDialogs';
@@ -129,6 +132,23 @@ export interface IMapPanelViewProps {
   onOpenProperties?(): void;
   /** 关闭地图属性抽屉 */
   onCloseProperties?(): void;
+  /**
+   * 点左侧栏图标条入口
+   * @param page 目标页面
+   */
+  onSelectRailPage?(page: MapRailPage): void;
+  /** 点左侧栏底部「收起侧栏」 */
+  onCollapseRail?(): void;
+  /**
+   * 拖动缩放手柄过程中的实时预览
+   * @param width 目标宽度（像素）
+   */
+  onRailWidthChange?(width: number): void;
+  /**
+   * 松手或键盘调整结束时提交一次宽度
+   * @param width 最终宽度（像素）
+   */
+  onRailWidthCommit?(width: number): void;
   /**
    * 切换当前图层
    * @param layerId 目标图层标识
@@ -528,9 +548,10 @@ function renderNotice(props: IMapNoticeProps): ReactElement {
  */
 export function MapPanelView(props: IMapPanelViewProps): ReactElement {
   const panelRef = useRef<HTMLDivElement>(null);
+  const columnsRef = useRef<HTMLDivElement>(null);
   const view = useStore(props.store);
   const narrow = useNarrowLayout();
-  const availableWidth = useMapElementWidth(panelRef);
+  const columnsWidth = useMapElementWidth(columnsRef);
   const document = view.document;
   const showEditRow =
     view.status === MapPanelStatus.Loading ||
@@ -541,8 +562,20 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
   const layerNames = layers.map((layer, index) => resolveLayerName(layer, index));
   const tileGroups = document?.tileGroups;
   const groupImages = view.tileGroupUrls ?? EMPTY_GROUP_URLS;
+  const railOffset = narrow || view.railCollapsed ? 0 : view.railWidth + 1;
+  const availableWidth = Math.max(0, columnsWidth - railOffset);
   const layout = resolveViewLayout(view, availableWidth);
   const sideWidth = layout === undefined ? MAP_PALETTE_BASE_WIDTH : layout.paletteWidth;
+  const railContent =
+    view.railPage === MapRailPage.Properties ? (
+      <MapPropertiesPage
+        status={view.propertiesStatus}
+        rows={view.propertyRows}
+        error={view.propertiesError}
+        onChange={props.onPropertyChange ?? noop}
+        onRetry={props.onPropertiesRetry ?? noop}
+      />
+    ) : null;
 
   /**
    * 面板级数字键：`1` 选擦除、`2..9` / `0` 选收藏位；带修饰键的组合与输入控件内的按键一律放行
@@ -667,7 +700,46 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         cellWidth={document?.cellWidth}
         cellHeight={document?.cellHeight}
       />
-      <div className="emap-columns" data-test-id="map-columns">
+      <div ref={columnsRef} className="emap-columns" data-test-id="map-columns">
+        <MapRail
+          page={view.railPage}
+          collapsed={view.railCollapsed}
+          width={view.railWidth}
+          canOpenProperties={props.canOpenProperties ?? false}
+          content={railContent}
+          onSelectPage={(page): void => {
+            if (props.onSelectRailPage !== undefined) {
+              props.onSelectRailPage(page);
+              return;
+            }
+
+            props.store.setState({ ...props.store.state, railPage: page, railCollapsed: false });
+          }}
+          onCollapse={(): void => {
+            if (props.onCollapseRail !== undefined) {
+              props.onCollapseRail();
+              return;
+            }
+
+            props.store.setState({ ...props.store.state, railCollapsed: true });
+          }}
+          onWidthChange={(width): void => {
+            if (props.onRailWidthChange !== undefined) {
+              props.onRailWidthChange(width);
+              return;
+            }
+
+            props.store.setState({ ...props.store.state, railWidth: width });
+          }}
+          onWidthCommit={(width): void => {
+            if (props.onRailWidthCommit !== undefined) {
+              props.onRailWidthCommit(width);
+              return;
+            }
+
+            props.store.setState({ ...props.store.state, railWidth: width });
+          }}
+        />
         <div className="emap-main" data-test-id="map-main">
           <MapPanelBody props={props} view={view} narrow={narrow} layout={layout} />
           <div className="emap-bottom" data-test-id="map-bottom">
