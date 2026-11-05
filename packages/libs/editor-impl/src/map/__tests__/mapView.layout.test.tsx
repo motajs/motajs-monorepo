@@ -45,6 +45,7 @@ import {
   createWideMapDocument,
   FakeFileSystem,
 } from './fixtures';
+import mapCss from '../map.css?inline';
 
 vi.mock('../components/MapSurface', async () => {
   const { createElement: createMockElement } = await import('react');
@@ -294,6 +295,25 @@ function createTallTerrainGroup(): IMapTileGroup {
 }
 
 /**
+ * 从 CSS 读图标条宽度，测试不另抄一份 40；期望偏移由这个解析值算出，生产常量与 CSS 一旦不一致，实际宽度就会与期望差一个图标条宽，用例因此变红
+ * @returns `.emap-rail-bar` 声明体里的宽度（像素）；找不到时为 0
+ */
+function readRailBarWidth(): number {
+  const start = mapCss.indexOf('.emap-rail-bar {');
+
+  if (start === -1) return 0;
+
+  const open = mapCss.indexOf('{', start);
+  const end = mapCss.indexOf('}', open);
+
+  if (open === -1 || end === -1) return 0;
+
+  const match = /width:\s*(\d+)px/.exec(mapCss.slice(open, end));
+
+  return match === null ? 0 : Number(match[1]);
+}
+
+/**
  * 让面板根元素量到一个固定宽度，模拟真实外壳决定的可用宽度
  * @param width 面板可用宽度（像素）
  */
@@ -375,22 +395,23 @@ describe('地图面板左右两列布局', () => {
     expect(screen.getByTestId('map-sidebar').style.width).toBe('320px');
   });
 
-  // 面板实测 1200：先扣掉展开的左侧栏（320 + 1），右栏拿剩余 443
-  it('面板实测宽度 1200 扣除侧栏后右栏 443', () => {
+  // 面板实测 1200：先扣掉图标条、展开的左侧栏（320）与面板 1px 边框，右栏拿剩余 403
+  it('面板实测宽度 1200 扣除侧栏后右栏 403', () => {
     const document = createMapDocument();
     const store = new Store<IMapPanelViewState>(createViewState({ document }));
 
     stubPanelWidth(1200);
     render(<MapPanelView {...createViewProps(store)} />);
 
-    const availableWidth = 1200 - MAP_RAIL_WIDTH_DEFAULT - 1;
+    const railTotal = readRailBarWidth() + MAP_RAIL_WIDTH_DEFAULT + 1;
+    const availableWidth = 1200 - railTotal;
     const expected = resolveMapLayout({ zoom: 1, availableWidth }).paletteWidth;
 
-    expect(expected).toBe(443);
+    expect(expected).toBe(403);
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected}px`);
   });
 
-  // 面板实测 600：扣掉侧栏后只剩 279，小于地图区，右栏压到 0
+  // 面板实测 600：扣掉图标条与侧栏后只剩 279，小于地图区，右栏压到 0
   it('面板实测宽度 600 扣除侧栏后右栏 0', () => {
     const document = createMapDocument();
     const store = new Store<IMapPanelViewState>(createViewState({ document }));
@@ -398,14 +419,15 @@ describe('地图面板左右两列布局', () => {
     stubPanelWidth(600);
     render(<MapPanelView {...createViewProps(store)} />);
 
-    const availableWidth = 600 - MAP_RAIL_WIDTH_DEFAULT - 1;
+    const railTotal = readRailBarWidth() + MAP_RAIL_WIDTH_DEFAULT + 1;
+    const availableWidth = 600 - railTotal;
     const expected = resolveMapLayout({ zoom: 1, availableWidth }).paletteWidth;
 
     expect(expected).toBe(0);
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected}px`);
   });
 
-  // 面板实测 300：扣掉侧栏后为负，夹到 0 并回退基准宽度（没有任何 240 下限）
+  // 面板实测 300：扣掉图标条与侧栏后为负，夹到 0 并回退基准宽度（没有任何 240 下限）
   it('面板实测宽度 300 扣除侧栏后回退基准宽度', () => {
     const document = createMapDocument();
     const store = new Store<IMapPanelViewState>(createViewState({ document }));
@@ -413,25 +435,59 @@ describe('地图面板左右两列布局', () => {
     stubPanelWidth(300);
     render(<MapPanelView {...createViewProps(store)} />);
 
-    const expected = resolveMapLayout({ zoom: 1, availableWidth: 0 }).paletteWidth;
+    const railTotal = readRailBarWidth() + MAP_RAIL_WIDTH_DEFAULT + 1;
+    const availableWidth = Math.max(0, 300 - railTotal);
+    const expected = resolveMapLayout({ zoom: 1, availableWidth }).paletteWidth;
 
     expect(expected).toBe(320);
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected}px`);
   });
 
-  // 面板实测 2000：扣掉侧栏后右栏跟着变宽（1243），说明素材区拿剩余宽度且没有上限
-  it('面板实测宽度 2000 扣除侧栏后右栏 1243', () => {
+  // 面板实测 2000：扣掉图标条与侧栏后右栏跟着变宽（1203），说明素材区拿剩余宽度且没有上限
+  it('面板实测宽度 2000 扣除侧栏后右栏 1203', () => {
     const document = createMapDocument();
     const store = new Store<IMapPanelViewState>(createViewState({ document }));
 
     stubPanelWidth(2000);
     render(<MapPanelView {...createViewProps(store)} />);
 
-    const availableWidth = 2000 - MAP_RAIL_WIDTH_DEFAULT - 1;
+    const railTotal = readRailBarWidth() + MAP_RAIL_WIDTH_DEFAULT + 1;
+    const availableWidth = 2000 - railTotal;
     const expected = resolveMapLayout({ zoom: 1, availableWidth }).paletteWidth;
 
-    expect(expected).toBe(1243);
+    expect(expected).toBe(1203);
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected}px`);
+  });
+
+  // 展开侧栏：可用宽度必须扣掉图标条 + 内容面板 + 面板边框，三块加料区恰好铺满列容器
+  it('展开侧栏时画布区不超出可用宽度（含 40px 图标条）', () => {
+    const document = createMapDocument();
+    const store = new Store<IMapPanelViewState>(createViewState({ document }));
+
+    stubPanelWidth(1200);
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    const railTotal = readRailBarWidth() + MAP_RAIL_WIDTH_DEFAULT + 1;
+    const expected = resolveMapLayout({ zoom: 1, availableWidth: 1200 - railTotal });
+
+    expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expected.paletteWidth}px`);
+    expect(railTotal + expected.mapPaneWidth + expected.paletteWidth).toBe(1200);
+  });
+
+  // 折叠侧栏：面板卸载但图标条仍在，只能扣图标条，地图区正好比整列窄 40px
+  it('折叠侧栏时只扣 40px 图标条', () => {
+    const document = createMapDocument();
+    const store = new Store<IMapPanelViewState>(createViewState({ document, railCollapsed: true }));
+
+    stubPanelWidth(1200);
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    const barWidth = readRailBarWidth();
+    const collapsedExpected = resolveMapLayout({ zoom: 1, availableWidth: 1200 - barWidth });
+    const withoutBar = resolveMapLayout({ zoom: 1, availableWidth: 1200 });
+
+    expect(screen.getByTestId('map-sidebar').style.width).toBe(`${collapsedExpected.paletteWidth}px`);
+    expect(withoutBar.paletteWidth - collapsedExpected.paletteWidth).toBe(barWidth);
   });
 
   // 画布宽度 = 视口格数 × 缩放后的格像素（32px 文档格在 150% 时是 48px）

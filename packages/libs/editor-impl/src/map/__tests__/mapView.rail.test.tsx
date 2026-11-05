@@ -168,6 +168,20 @@ function ruleBody(css: string, selector: string): string | undefined {
 }
 
 /**
+ * 从 CSS 读图标条宽度，测试不另抄一份 40；期望偏移由这个解析值算出，生产常量与 CSS 一旦不一致，实际宽度就会与期望差一个图标条宽，用例因此变红
+ * @returns `.emap-rail-bar` 声明体里的宽度（像素）；找不到时为 0
+ */
+function readRailBarWidth(): number {
+  const body = ruleBody(mapCss, '.emap-rail-bar {');
+
+  if (body === undefined) return 0;
+
+  const match = /width:\s*(\d+)px/.exec(body);
+
+  return match === null ? 0 : Number(match[1]);
+}
+
+/**
  * 让元素量到一个固定宽度，模拟真实外壳决定的可用宽度
  * @param width 可用宽度（像素）
  */
@@ -339,15 +353,15 @@ describe('左侧栏折叠与缩放', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  // 展开时可用宽度扣掉侧栏，折叠时恢复整块宽度
-  it('展开时可用宽度扣除侧栏而折叠时不扣', () => {
+  // 展开时可用宽度扣掉图标条 + 面板 + 面板边框，折叠时只扣图标条
+  it('展开时扣除图标条与面板、折叠时只扣图标条', () => {
     stubElementWidth(1200);
 
     const expandedStore = new Store<IMapPanelViewState>(createViewState());
     const expanded = render(<MapPanelView {...createViewProps(expandedStore)} />);
     const expandedExpected = resolveMapLayout({
       zoom: 1,
-      availableWidth: 1200 - MAP_RAIL_WIDTH_DEFAULT - 1,
+      availableWidth: 1200 - (readRailBarWidth() + MAP_RAIL_WIDTH_DEFAULT + 1),
     }).paletteWidth;
 
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expandedExpected}px`);
@@ -358,9 +372,21 @@ describe('左侧栏折叠与缩放', () => {
 
     render(<MapPanelView {...createViewProps(collapsedStore)} />);
 
-    const collapsedExpected = resolveMapLayout({ zoom: 1, availableWidth: 1200 }).paletteWidth;
+    const collapsedExpected = resolveMapLayout({ zoom: 1, availableWidth: 1200 - readRailBarWidth() }).paletteWidth;
 
     expect(screen.getByTestId('map-sidebar').style.width).toBe(`${collapsedExpected}px`);
+  });
+
+  // 窄布局：图标条转成顶部横带，横向不占宽，不该给出任何按减法算出的素材区宽度
+  it('窄布局时不扣侧栏宽度', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 800 });
+
+    const store = new Store<IMapPanelViewState>(createViewState());
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    expect(screen.getByTestId('map-panel').className).toContain('is-narrow');
+    expect(screen.getByTestId('map-sidebar').style.width).toBe('');
   });
 
   // 手柄是真实可聚焦元素，带分隔条语义与 240–480 的数值范围
