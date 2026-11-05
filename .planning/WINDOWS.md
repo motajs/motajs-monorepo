@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 16
+open_count: 17
 waived_count: 0
 fixed_count: 4
-total_count: 20
-last_updated: 2026-10-28T16:20:31.238Z
+total_count: 21
+last_updated: 2026-11-05T12:58:21.960Z
 ---
 
 # Broken Windows Ledger
@@ -35,6 +35,7 @@ last_updated: 2026-10-28T16:20:31.238Z
 | 18 | 04.1 | deviation | packages/libs/editor-impl/src/map/model/tileFrame.ts | 196 | resolveFrameRect 增加可选第三参数 frameColumns（Scan 帧轴折行所需）；IMapFrameInfo 未新增成员（P-01） | open |  | 2026-10-23T14:17:56.083Z |  |
 | 19 | 04.1 | fixme | packages/apps/editor-dev/src/__tests__/devHostMap.test.tsx | 480 | Plan 36 默认打开帧数角标后，map-tile- 前缀选择器命中 map-tile-frames-N，devHostMap 端到端用例断言 NaN 失败；留待 04.1-31 收口修选择器 | open |  | 2026-10-26T12:48:36.009Z |  |
 | 20 | 04.2 | deviation | packages/libs/editor-impl/src/table/tablePanel.ts |  | ExternalChangeDialog 按执行器要求挂在 TablePanelView 根上（单一面板级 conflictStore），而 PLAN 任务文本写的是 TableColumn 逐栏挂载 | open |  | 2026-10-28T16:20:31.238Z |  |
+| 21 | quick | lint-warning | packages/libs/editor-impl/src/map/__tests__/mapView.rail.test.tsx | 3 | Pre-existing unused EditorCore import warning (out of scope for 261105-sqg; lint warning only) | open |  | 2026-11-05T12:58:21.960Z |  |
 
 ````json
 [
@@ -276,6 +277,18 @@ last_updated: 2026-10-28T16:20:31.238Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-10-28T16:20:31.238Z",
+    "resolved_at": null
+  },
+  {
+    "id": 21,
+    "kind": "lint-warning",
+    "phase": "quick",
+    "file": "packages/libs/editor-impl/src/map/__tests__/mapView.rail.test.tsx",
+    "line": 3,
+    "description": "Pre-existing unused EditorCore import warning (out of scope for 261105-sqg; lint warning only)",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-05T12:58:21.960Z",
     "resolved_at": null
   }
 ]
