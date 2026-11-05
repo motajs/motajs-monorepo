@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.4"
 current_phase_name: map-editor-polish
-current_plan: 6
+current_plan: 7
 status: Phase 04.4 in progress
-stopped_at: Completed 04.4-07-PLAN.md
-last_updated: "2026-11-05T10:48:16.493Z"
+stopped_at: Completed 04.4-06-PLAN.md
+last_updated: "2026-11-05T11:42:59.537Z"
 last_activity: 2026-11-05
 last_activity_desc: 04.4-07 K-01 canvas box closure completed
-state_head: 4617f844443e6afe2fec20b9e0d616bffc334b69
+state_head: 856a553e20ee6edca15929e02fb98087e9949751
 progress:
   total_phases: 12
   completed_phases: 0
   total_plans: 223
-  completed_plans: 213
+  completed_plans: 214
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 04.4 (map-editor-polish) — IN PROGRESS
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 9
 Status: Phase 04.4 in progress（6/9 plan complete）
 Next phase: 04.4-06 — 地图管理页与共用行（改名 / 拖拽 / 删除确认）
@@ -206,6 +206,7 @@ Progress: [█████████░] 95%
 | Phase 04.4 P04 | 约 25 min | 2 tasks | 9 files |
 | Phase 04.4 P05 | 约 30 min | 3 tasks | 14 files |
 | Phase 04.4 P07 | ~3h 20m | 3 tasks | 7 files |
+| Phase 04.4 P06 | 30 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -570,6 +571,9 @@ Recent decisions affecting current work:
 - [Phase 04.4]: 04.4-07: 真裁切来自左侧栏 40px 图标条漏算（含 1px 边框即用户看到的 41px），由 quick task 261105-m2x（4e66c1c）在计划外修复
 - [Phase 04.4]: 04.4-07: 非 overlay 滚动条占用容器空间、画布放不下时出现滚动条均为预期行为，用户确认保持现状、不计缺陷
 - [Phase 04.4]: 04.4-07: 收起侧栏后图标条仍高亮当前页（is-current + aria-current）属 Plan 05 的范围外缺陷，转交后续独立小修
+- [Phase 04.4]: 地图页行改名提交返回 boolean，行内错误文案由行组件按 nameTestId 选择地图版或图层版固定串
+- [Phase 04.4]: 开始改名时若已有 editingId 就拒绝切换；失焦提交失败把焦点还给输入框
+- [Phase 04.4]: 拖拽状态放在页面（from / insert / insertTop / cancelled），拖出列表在 pointermove 与 pointerup 都判定取消
 
 ### Pending Todos
 
@@ -607,7 +611,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-05T10:48:15.751Z
-Stopped at: Completed 04.4-07-PLAN.md
+Last session: 2026-11-05T11:42:58.733Z
+Stopped at: Completed 04.4-06-PLAN.md
 Resume file: None
 Next action: 简报并执行 04.4-06（地图管理页与共用行：改名 / 拖拽 / 删除确认）；执行前需用户批准
