@@ -1,4 +1,5 @@
-import { KeyboardEvent, PointerEvent, ReactElement } from 'react';
+import { Input, InputRef } from 'antd';
+import { KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
 
 // 共用行：拖拽手柄 → 标题区按钮 → 铅笔 → 垃圾桶；行本身不持列表、不持文档。
 // 行不是嵌套按钮——外层是普通容器，标题区自己是 <button>，手柄与两个动作按钮都是它的兄弟节点。
@@ -15,6 +16,8 @@ export interface IMapListRowProps {
   readonly current: boolean;
   /** 是否处于内联改名态；为真时标题位置换成 Input */
   readonly editing: boolean;
+  /** 是否正被拖动；为真时整行 40% 不透明 */
+  readonly dragging?: boolean;
   /** 整行是否禁用；本阶段地图页不传 */
   readonly disabled?: boolean;
   /** 测试 id 前缀；地图页默认 map-list，图层页传 map-layer */
@@ -135,12 +138,74 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
       ? props.deleteDisabledTitle
       : `${isLayerRow ? '删除图层' : '删除地图'}「${props.title}」`;
   const dragTitle = props.dragDisabled === true ? props.dragDisabledTitle : '拖动调整顺序';
+  const draftState = useState(props.title);
+  const draft = draftState[0];
+  const setDraft = draftState[1];
+  const errorState = useState<string | undefined>(undefined);
+  const error = errorState[0];
+  const setError = errorState[1];
+  const inputRef = useRef<InputRef | null>(null);
+  const titleRef = useRef<HTMLButtonElement | null>(null);
+  const wasEditing = useRef(props.editing);
+  const dragDescriptionId = `${prefix}-drag-description-${props.id}`;
   const classes = ['emap-map-list-row'];
 
   if (props.current) classes.push('is-current');
+  if (props.editing) classes.push('is-editing');
+  if (props.dragging === true) classes.push('is-dragging');
+
+  useEffect((): (() => void) => {
+    if (!props.editing) return (): void => undefined;
+
+    setDraft(props.title);
+    setError(undefined);
+
+    const timer = setTimeout((): void => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }, 0);
+
+    return (): void => clearTimeout(timer);
+  }, [props.editing, props.title, setDraft, setError]);
+
+  useEffect((): void => {
+    if (wasEditing.current && !props.editing) titleRef.current?.focus();
+
+    wasEditing.current = props.editing;
+  }, [props.editing]);
+
+  /**
+   * 提交改名：Enter、失焦与页面切换行前的显式提交都走这里
+   * @returns 提交成功（可以退出编辑态）时为 true
+   */
+  const commit = (): boolean => {
+    if (!props.editing) return false;
+
+    const trimmed = draft.trim();
+
+    if (trimmed.length === 0) {
+      setError(isLayerRow ? '请输入图层名称。' : '请输入地图名称。');
+      return false;
+    }
+
+    const accepted = props.onCommitRename?.(trimmed) ?? true;
+
+    if (!accepted) {
+      setError(isLayerRow ? '图层名称已存在。' : '名称已存在。');
+      return false;
+    }
+
+    setError(undefined);
+    return true;
+  };
 
   return (
-    <div className={classes.join(' ')} data-test-id={`${prefix}-row-${props.id}`} title={rowTitle}>
+    <div
+      className={classes.join(' ')}
+      data-test-id={`${prefix}-row-${props.id}`}
+      title={rowTitle}
+      aria-describedby={props.dragging === true ? dragDescriptionId : undefined}
+    >
       <button
         type="button"
         className="emap-map-list-drag"
@@ -153,26 +218,59 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
       >
         {renderDragIcon()}
       </button>
-      <button
-        type="button"
-        className="emap-map-list-title-button"
-        data-test-id={nameTestId}
-        title={rowTitle}
-        disabled={props.disabled === true}
-        onClick={(event): void => {
-          if (event.detail > 1) return;
+      {props.editing ? (
+        <Input
+          ref={inputRef}
+          size="small"
+          className="emap-map-list-edit"
+          status={error === undefined ? undefined : 'error'}
+          value={draft}
+          data-test-id={`${prefix}-rename-input`}
+          onChange={(event): void => {
+            setError(undefined);
+            setDraft(event.target.value);
+          }}
+          onKeyDown={(event): void => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commit();
+              return;
+            }
 
-          props.onActivate();
-        }}
-        onDoubleClick={props.onStartRename}
-      >
-        <span className="emap-map-list-title">{props.title}</span>
-        {props.secondary === undefined ? null : (
-          <span className="emap-map-list-floorid" data-test-id={`${prefix}-floorid-${props.id}`}>
-            {props.secondary}
-          </span>
-        )}
-      </button>
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              setDraft(props.title);
+              setError(undefined);
+              props.onCancelRename?.();
+            }
+          }}
+          onBlur={(): void => {
+            if (!commit()) inputRef.current?.focus();
+          }}
+        />
+      ) : (
+        <button
+          ref={titleRef}
+          type="button"
+          className="emap-map-list-title-button"
+          data-test-id={nameTestId}
+          title={rowTitle}
+          disabled={props.disabled === true}
+          onClick={(event): void => {
+            if (event.detail > 1) return;
+
+            props.onActivate();
+          }}
+          onDoubleClick={props.onStartRename}
+        >
+          <span className="emap-map-list-title">{props.title}</span>
+          {props.secondary === undefined ? null : (
+            <span className="emap-map-list-floorid" data-test-id={`${prefix}-floorid-${props.id}`}>
+              {props.secondary}
+            </span>
+          )}
+        </button>
+      )}
       <button
         type="button"
         className="emap-map-list-action"
@@ -195,6 +293,16 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
       >
         {renderDeleteIcon()}
       </button>
+      {error === undefined ? null : (
+        <div className="emap-map-list-error" data-test-id={`${prefix}-rename-error`} title={error}>
+          {error}
+        </div>
+      )}
+      {props.dragging === true ? (
+        <span className="emap-map-list-drag-desc" id={dragDescriptionId}>
+          拖动调整顺序；聚焦手柄后可用上下方向键移动。
+        </span>
+      ) : null}
     </div>
   );
 }
