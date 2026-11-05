@@ -1,17 +1,33 @@
 import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Store } from '@tanstack/store';
 import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/editor-core';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMapPanelType, MAP_PANEL_TYPE_ID, MapPanel } from '..';
+import { IMapPanelViewProps, MapPanelView } from '../components/MapPanelView';
 import { IMapListPageProps, MapListPage } from '../components/MapListPage';
-import { MAP_LAYOUT_PREFS_PATH } from '../constants';
+import { TablePanelStatus } from '../../shared/schemaForm/components/TableGrid';
+import {
+  MAP_LAYOUT_PREFS_PATH,
+  MAP_RAIL_WIDTH_DEFAULT,
+  MAP_VIEWPORT_DEFAULT_COLUMNS,
+  MAP_VIEWPORT_DEFAULT_ROWS,
+  MAP_ZOOM_DEFAULT,
+} from '../constants';
 import {
   IMapDocument,
   IMapEditorCapabilities,
+  IMapPanelViewState,
   IMapRenderModel,
   IMapSummary,
+  MapBottomTab,
+  MapBrushMode,
+  MapDialogKind,
+  MapImageStatus,
+  MapPaletteKind,
   MapPanelStatus,
   MapRailPage,
+  MapTileCategory,
 } from '../types';
 import { createMapDocument, createMapHarness, FakeFileSystem } from './fixtures';
 
@@ -137,6 +153,73 @@ function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IM
     listMaps: async (): Promise<readonly IMapSummary[]> => DEFAULT_SUMMARIES,
     openMap: async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId),
     saveMapData: async (): Promise<void> => {},
+    ...overrides,
+  };
+}
+
+/**
+ * 造一份面板视图状态，可按用例覆盖个别字段
+ * @param overrides 覆盖的字段
+ * @returns 面板视图状态
+ */
+function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanelViewState {
+  return {
+    status: MapPanelStatus.Ready,
+    summaries: DEFAULT_SUMMARIES,
+    document: createMapDocument({ id: 'm1', name: '地图一' }),
+    currentLayerId: 'layer-base',
+    brushMode: MapBrushMode.Line,
+    paletteSelection: {
+      kind: MapPaletteKind.Empty,
+      pattern: { width: 1, height: 1, tiles: [0] },
+      primaryTileNumber: 0,
+    },
+    recentTiles: [],
+    recentStatus: MapImageStatus.Ready,
+    dialog: MapDialogKind.None,
+    deleting: false,
+    paletteVersion: 0,
+    propertiesStatus: TablePanelStatus.NoTarget,
+    propertyRows: [],
+    passMarks: [],
+    aboveLayerOpacity: 0.3,
+    passabilityVisible: false,
+    bigMap: false,
+    viewport: { left: 0, top: 0 },
+    unsaved: false,
+    saving: false,
+    zoom: MAP_ZOOM_DEFAULT,
+    bottomTab: MapBottomTab.Recent,
+    activeCategory: MapTileCategory.Terrain,
+    showFrameCount: false,
+    railWidth: MAP_RAIL_WIDTH_DEFAULT,
+    railPage: MapRailPage.Maps,
+    railCollapsed: false,
+    favorites: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    frequentTiles: [],
+    viewportColumns: MAP_VIEWPORT_DEFAULT_COLUMNS,
+    viewportRows: MAP_VIEWPORT_DEFAULT_ROWS,
+    ...overrides,
+  };
+}
+
+/**
+ * 造一份面板视图 props，可按用例覆盖个别字段
+ * @param store 视图状态订阅源
+ * @param overrides 覆盖的 props
+ * @returns 面板视图 props
+ */
+function createViewProps(
+  store: Store<IMapPanelViewState>,
+  overrides: Partial<IMapPanelViewProps> = {},
+): IMapPanelViewProps {
+  return {
+    store,
+    onSave: vi.fn(),
+    onRetry: vi.fn(),
+    canCreateMap: true,
+    canSaveMapList: true,
+    canDeleteMap: true,
     ...overrides,
   };
 }
@@ -333,5 +416,100 @@ describe('地图页面板接线', () => {
     expect(screen.getByTestId('map-rail-page-maps')).not.toBeNull();
     expect(screen.getByTestId('map-list')).not.toBeNull();
     expect(panel['store'].state.railCollapsed).toBe(false);
+  });
+});
+
+describe('删除地图弹窗', () => {
+  // 点垃圾桶上报目标；视图状态跟着打开弹窗，标题与正文含 title / floorId
+  it('点垃圾桶请求删除并显示确认弹窗', async () => {
+    const store = new Store<IMapPanelViewState>(createViewState());
+    const onRequestDeleteMap = vi.fn((mapId: string): void => {
+      store.setState({ ...store.state, dialog: MapDialogKind.Delete, deleteTargetId: mapId });
+    });
+
+    render(<MapPanelView {...createViewProps(store, { onRequestDeleteMap })} />);
+
+    fireEvent.click(screen.getByTestId('map-list-delete-m1'));
+
+    expect(onRequestDeleteMap).toHaveBeenCalledWith('m1');
+    expect(screen.getByTestId('map-list-delete-dialog')).not.toBeNull();
+    expect(screen.getByText('删除地图')).not.toBeNull();
+    expect(screen.getByTestId('map-list-delete-dialog').textContent).toContain('地图一');
+    expect(screen.getByTestId('map-list-delete-dialog').textContent).toContain('m1');
+    expect(screen.getByTestId('map-list-delete-dialog').textContent).toContain(
+      '及其全部图层数据，且无法撤销。是否继续？',
+    );
+  });
+
+  // 初始焦点在「取消」，不在主按钮
+  it('初始焦点在取消按钮', async () => {
+    const store = new Store<IMapPanelViewState>(
+      createViewState({ dialog: MapDialogKind.Delete, deleteTargetId: 'm1' }),
+    );
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('map-list-delete-cancel')));
+  });
+
+  // 删除中：两个按钮禁用、主按钮文字变「删除中…」、弹窗不关闭
+  it('删除中两个按钮禁用且主按钮文字变化', () => {
+    const store = new Store<IMapPanelViewState>(
+      createViewState({ dialog: MapDialogKind.Delete, deleteTargetId: 'm1', deleting: true }),
+    );
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    const confirm = screen.getByTestId<HTMLButtonElement>('map-list-delete-confirm');
+    const cancel = screen.getByTestId<HTMLButtonElement>('map-list-delete-cancel');
+
+    expect(confirm.textContent).toBe('删除中…');
+    expect(confirm.disabled).toBe(true);
+    expect(cancel.disabled).toBe(true);
+    expect(screen.getByTestId('map-list-delete-dialog')).not.toBeNull();
+  });
+
+  // 失败：错误行出现、弹窗保持打开
+  it('删除失败显示错误行并保持打开', () => {
+    const store = new Store<IMapPanelViewState>(
+      createViewState({ dialog: MapDialogKind.Delete, deleteTargetId: 'm1', deleteError: '文件被占用' }),
+    );
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    expect(screen.getByTestId('map-list-delete-error').textContent).toBe('删除失败：文件被占用');
+    expect(screen.getByTestId('map-list-delete-dialog')).not.toBeNull();
+    expect(screen.getByTestId<HTMLButtonElement>('map-list-delete-confirm').disabled).toBe(false);
+  });
+
+  // 当前脏图：正文追加未保存改动会一并丢弃
+  it('目标为当前脏图时正文追加提示', () => {
+    const store = new Store<IMapPanelViewState>(
+      createViewState({ dialog: MapDialogKind.Delete, deleteTargetId: 'm1', unsaved: true }),
+    );
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    expect(screen.getByTestId('map-list-delete-dialog').textContent).toContain(
+      '当前地图还有未保存的改动，会一并丢弃。',
+    );
+  });
+
+  // 取消与 Esc 都上报取消
+  it('点取消与按 Esc 都上报取消', () => {
+    const store = new Store<IMapPanelViewState>(
+      createViewState({ dialog: MapDialogKind.Delete, deleteTargetId: 'm1' }),
+    );
+    const onCancelDeleteMap = vi.fn();
+
+    render(<MapPanelView {...createViewProps(store, { onCancelDeleteMap })} />);
+
+    fireEvent.click(screen.getByTestId('map-list-delete-cancel'));
+
+    expect(onCancelDeleteMap).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(screen.getByTestId('map-list-delete-dialog'), { key: 'Escape' });
+
+    expect(onCancelDeleteMap).toHaveBeenCalledTimes(2);
   });
 });

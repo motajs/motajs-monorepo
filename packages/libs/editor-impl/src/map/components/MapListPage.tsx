@@ -324,6 +324,18 @@ export function MapListPage(props: IMapListPageProps): ReactElement {
     </div>
   );
 
+  /**
+   * 渲染页面主体：四种状态各自整块渲染，只有就绪态挂列表容器
+   * @returns 主体元素
+   */
+  const renderBody = (): ReactElement => {
+    if (loading) return <div className="emap-map-list-body">{renderLoading()}</div>;
+    if (failed) return <div className="emap-map-list-body">{renderError(props.listError, props.onRetryList)}</div>;
+    if (ready) return renderList();
+
+    return <div className="emap-map-list-body">{renderEmpty()}</div>;
+  };
+
   return (
     <div className="emap-rail-page emap-map-list-page" data-test-id="map-rail-page-maps">
       <div className="emap-rail-header">
@@ -343,15 +355,7 @@ export function MapListPage(props: IMapListPageProps): ReactElement {
           </span>
         </Tooltip>
       </div>
-      {loading ? (
-        <div className="emap-map-list-body">{renderLoading()}</div>
-      ) : failed ? (
-        <div className="emap-map-list-body">{renderError(props.listError, props.onRetryList)}</div>
-      ) : ready ? (
-        renderList()
-      ) : (
-        <div className="emap-map-list-body">{renderEmpty()}</div>
-      )}
+      {renderBody()}
     </div>
   );
 }

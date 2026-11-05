@@ -545,6 +545,10 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         onRenameMap: (mapId, name): string | null => this.renameMap(mapId, name),
         onReorderMaps: (from, to): void => this.reorderMaps(from, to),
         onRequestDeleteMap: (mapId): void => this.requestDeleteMap(mapId),
+        onConfirmDeleteMap: (): void => {
+          void this.confirmDeleteMap();
+        },
+        onCancelDeleteMap: (): void => this.cancelDeleteMap(),
         onRetryList: (): void => {
           void this.loadSummaries();
         },

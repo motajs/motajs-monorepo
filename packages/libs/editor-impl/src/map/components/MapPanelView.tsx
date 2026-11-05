@@ -39,6 +39,7 @@ import { MapBottomTabs } from './MapBottomTabs';
 import { MapFavoriteBar } from './MapFavoriteBar';
 import { MapLayerDialog, MapNewDialog } from './dialogs';
 import { MapEmptyState } from './MapEmptyState';
+import { MapListDeleteDialog } from './MapListDeleteDialog';
 import { MapListPage } from './MapListPage';
 import { MapMaterialPanel } from './MapMaterialPanel';
 import { MapPropertiesPage } from './MapPropertiesPage';
@@ -165,6 +166,10 @@ export interface IMapPanelViewProps {
   onRequestDeleteMap?(mapId: string): void;
   /** 清单读取失败的重试：只重读地图清单 */
   onRetryList?(): void;
+  /** 删除弹窗确认：执行删除 */
+  onConfirmDeleteMap?(): void;
+  /** 删除弹窗取消：关闭弹窗、不改任何数据 */
+  onCancelDeleteMap?(): void;
   /**
    * 切换当前图层
    * @param layerId 目标图层标识
@@ -585,8 +590,12 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
   const availableWidth = Math.max(0, columnsWidth - railOffset);
   const layout = resolveViewLayout(view, availableWidth);
   const sideWidth = layout === undefined ? MAP_PALETTE_BASE_WIDTH : layout.paletteWidth;
-  const railContent =
-    view.railPage === MapRailPage.Properties ? (
+  const deleteTarget = view.summaries.find((summary) => summary.id === view.deleteTargetId);
+  const deleteTargetDirty = deleteTarget !== undefined && deleteTarget.id === currentMapId && view.unsaved;
+  let railContent: ReactElement | null = null;
+
+  if (view.railPage === MapRailPage.Properties) {
+    railContent = (
       <MapPropertiesPage
         status={view.propertiesStatus}
         rows={view.propertyRows}
@@ -594,7 +603,9 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         onChange={props.onPropertyChange ?? noop}
         onRetry={props.onPropertiesRetry ?? noop}
       />
-    ) : view.railPage === MapRailPage.Maps ? (
+    );
+  } else if (view.railPage === MapRailPage.Maps) {
+    railContent = (
       <MapListPage
         status={view.status}
         summaries={view.summaries}
@@ -611,7 +622,8 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         onRequestDelete={(mapId): void => props.onRequestDeleteMap?.(mapId)}
         onRetryList={(): void => props.onRetryList?.()}
       />
-    ) : null;
+    );
+  }
 
   /**
    * 面板级数字键：`1` 选擦除、`2..9` / `0` 选收藏位；带修饰键的组合与输入控件内的按键一律放行
@@ -842,6 +854,17 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
             await props.onAddLayer?.(layerName);
           }}
           onCancel={(): void => props.onCloseDialog?.()}
+        />
+      ) : null}
+      {view.dialog === MapDialogKind.Delete && deleteTarget !== undefined ? (
+        <MapListDeleteDialog
+          open
+          target={deleteTarget}
+          dirty={deleteTargetDirty}
+          deleting={view.deleting}
+          error={view.deleteError}
+          onConfirm={(): void => props.onConfirmDeleteMap?.()}
+          onCancel={(): void => props.onCancelDeleteMap?.()}
         />
       ) : null}
       {view.pendingConflict === undefined ? null : (
