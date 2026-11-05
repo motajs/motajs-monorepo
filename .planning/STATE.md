@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.4"
 current_phase_name: map-editor-polish
-current_plan: 5
+current_plan: 6
 status: Phase 04.4 in progress
-stopped_at: Completed 04.4-05-PLAN.md
-last_updated: "2026-11-05T06:31:46.453Z"
-last_activity: 2026-11-04
-last_activity_desc: 04.4-04 rail preferences and view state completed
-state_head: 4523771afe3dc2b2f301568e330542c2487a7b7c
+stopped_at: Completed 04.4-07-PLAN.md
+last_updated: "2026-11-05T10:48:16.493Z"
+last_activity: 2026-11-05
+last_activity_desc: 04.4-07 K-01 canvas box closure completed
+state_head: 4617f844443e6afe2fec20b9e0d616bffc334b69
 progress:
   total_phases: 12
   completed_phases: 0
   total_plans: 223
-  completed_plans: 212
+  completed_plans: 213
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 / 04.4-02 / 04.4-03 / 04.4-04 已完成）
+**Current focus:** Phase 04.4 — 地图编辑器细节收尾（04.4-01 / 02 / 03 / 04 / 05 / 07 已完成；下一步 04.4-06）
 
 ## Current Position
 
 Phase: 04.4 (map-editor-polish) — IN PROGRESS
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 9
-Status: Phase 04.4 in progress（4/9 plan complete）
-Next phase: 04.4-05 — 左侧栏外壳与属性页（MapRail + MapPropertiesPage）
-Last activity: 2026-11-05 - Completed quick task 261105-mp6: 新增 13×13 演示地图 exact13
+Status: Phase 04.4 in progress（6/9 plan complete）
+Next phase: 04.4-06 — 地图管理页与共用行（改名 / 拖拽 / 删除确认）
+Last activity: 2026-11-05 - Completed 04.4-07-PLAN.md: K-01 canvas box closure + 31-stop manual acceptance
 
 Progress: [█████████░] 95%
 
@@ -205,6 +205,7 @@ Progress: [█████████░] 95%
 | Phase 04.4 P03 | 约 20 min | 2 tasks | 9 files |
 | Phase 04.4 P04 | 约 25 min | 2 tasks | 9 files |
 | Phase 04.4 P05 | 约 30 min | 3 tasks | 14 files |
+| Phase 04.4 P07 | ~3h 20m | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -564,6 +565,11 @@ Recent decisions affecting current work:
 - [Phase 04.4]: 侧栏可用宽度改为量 .emap-columns 后减 railWidth + 1；折叠或窄布局不减，仍只由 resolveMapLayout 计算
 - [Phase 04.4]: MapPanel.openPropertiesPage 以 NoTarget 为唯一触发条件，在 openMap / createMap / initialize / setRailPage(Properties) 四处按需读取，保证只读一次
 - [Phase 04.4]: MapRail 不渲染页头，页头由每个页面根提供；折叠用条件挂载并把焦点归还当前页入口
+- [Phase 04.4]: 04.4-07: K-01 的 H1 未复现——31 档全部 clientWidth === scrollWidth（DPR 1 / 1.25 / 1.5 / 2），取整只作为防御性收敛，不宣称修好已复现的缺陷
+- [Phase 04.4]: 04.4-07: 取整只落 DOM 滚动盒与占位层，resolveMapLayout 与画布本体保持精确小数
+- [Phase 04.4]: 04.4-07: 真裁切来自左侧栏 40px 图标条漏算（含 1px 边框即用户看到的 41px），由 quick task 261105-m2x（4e66c1c）在计划外修复
+- [Phase 04.4]: 04.4-07: 非 overlay 滚动条占用容器空间、画布放不下时出现滚动条均为预期行为，用户确认保持现状、不计缺陷
+- [Phase 04.4]: 04.4-07: 收起侧栏后图标条仍高亮当前页（is-current + aria-current）属 Plan 05 的范围外缺陷，转交后续独立小修
 
 ### Pending Todos
 
@@ -600,7 +606,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-05T06:31:45.827Z
-Stopped at: Completed 04.4-05-PLAN.md
+Last session: 2026-11-05T10:48:15.751Z
+Stopped at: Completed 04.4-07-PLAN.md
 Resume file: None
-Next action: 简报并执行 04.4-03（地图列表域：saveMapList / deleteMap、只排序只写清单、删除确认链路）；执行前需用户批准
+Next action: 简报并执行 04.4-06（地图管理页与共用行：改名 / 拖拽 / 删除确认）；执行前需用户批准
