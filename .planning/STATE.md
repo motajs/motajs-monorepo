@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "04.4"
 current_phase_name: map-editor-polish
-current_plan: 4
+current_plan: 5
 status: Phase 04.4 in progress
-stopped_at: Completed 04.4-04-PLAN.md
-last_updated: "2026-11-04T15:01:03.255Z"
+stopped_at: Completed 04.4-05-PLAN.md
+last_updated: "2026-11-05T06:31:46.453Z"
 last_activity: 2026-11-04
 last_activity_desc: 04.4-04 rail preferences and view state completed
-state_head: ff1d8520c6b913fc890cb32a895559789ec5b064
+state_head: 4523771afe3dc2b2f301568e330542c2487a7b7c
 progress:
   total_phases: 12
   completed_phases: 0
   total_plans: 223
-  completed_plans: 211
+  completed_plans: 212
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 04.4 (map-editor-polish) — IN PROGRESS
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 9
 Status: Phase 04.4 in progress（4/9 plan complete）
 Next phase: 04.4-05 — 左侧栏外壳与属性页（MapRail + MapPropertiesPage）
@@ -204,6 +204,7 @@ Progress: [█████████░] 95%
 | Phase 04.4 P02 | 约 30 min | 3 tasks | 15 files |
 | Phase 04.4 P03 | 约 20 min | 2 tasks | 9 files |
 | Phase 04.4 P04 | 约 25 min | 2 tasks | 9 files |
+| Phase 04.4 P05 | 约 30 min | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -560,6 +561,9 @@ Recent decisions affecting current work:
 - [Phase 04.4]: 04.4-04: parseRailPage 按计划返回 MapRailPage | undefined，由 normalizeRailPreferences 统一回退属性页
 - [Phase 04.4]: 04.4-04: 本次会话生效页与 this.railPreferences.page 分离，属性能力缺失只影响视图、不改写文件
 - [Phase 04.4]: 04.4-04: 侧栏偏好使用独立 railToken；MapPanel.setRailWidth 只预览，MapPanel.saveRailPreferences 是唯一写盘点
+- [Phase 04.4]: 侧栏可用宽度改为量 .emap-columns 后减 railWidth + 1；折叠或窄布局不减，仍只由 resolveMapLayout 计算
+- [Phase 04.4]: MapPanel.openPropertiesPage 以 NoTarget 为唯一触发条件，在 openMap / createMap / initialize / setRailPage(Properties) 四处按需读取，保证只读一次
+- [Phase 04.4]: MapRail 不渲染页头，页头由每个页面根提供；折叠用条件挂载并把焦点归还当前页入口
 
 ### Pending Todos
 
@@ -589,7 +593,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-04T15:01:02.619Z
-Stopped at: Completed 04.4-04-PLAN.md
+Last session: 2026-11-05T06:31:45.827Z
+Stopped at: Completed 04.4-05-PLAN.md
 Resume file: None
 Next action: 简报并执行 04.4-03（地图列表域：saveMapList / deleteMap、只排序只写清单、删除确认链路）；执行前需用户批准
