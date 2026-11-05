@@ -1139,3 +1139,57 @@
   min-height: 0;
 }
 
+/* 缩放手柄：可见 4px、命中 8px；只在展开时渲染 */
+.emap-rail-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 4px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.emap-rail-resize::after {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 8px;
+  height: 100%;
+  content: '';
+}
+
+.emap-rail-resize:focus-visible {
+  outline: 2px solid var(--editor-accent, #1677ff);
+  outline-offset: -2px;
+}
+
+/* 窄布局：左侧栏变成顶部横带；既有 .emap-main / .emap-side 的 40% 规则不动 */
+.emap-panel.is-narrow .emap-rail {
+  flex-direction: column;
+  width: 100%;
+  height: auto;
+}
+
+.emap-panel.is-narrow .emap-rail-bar {
+  flex: 0 0 40px;
+  flex-direction: row;
+  width: 100%;
+  height: 40px;
+  padding: 0 4px;
+  border-right: none;
+  border-bottom: 1px solid var(--editor-border, #d0d7de);
+}
+
+.emap-panel.is-narrow .emap-rail-collapse {
+  margin-top: 0;
+  margin-left: auto;
+}
+
+.emap-panel.is-narrow .emap-rail-panel {
+  width: 100% !important;
+  max-height: 40%;
+  border-right: none;
+  border-bottom: 1px solid var(--editor-border, #d0d7de);
+}
+
+

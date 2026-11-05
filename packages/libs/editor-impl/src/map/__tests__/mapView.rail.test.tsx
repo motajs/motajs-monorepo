@@ -5,12 +5,16 @@ import { buildTableTree } from '../../shared/schemaForm/model/traversal';
 import { TablePanelStatus } from '../../shared/schemaForm/components/TableGrid';
 import { ITableSchemaNode } from '../../shared/schemaForm/types';
 import { IMapPanelViewProps, MapPanelView } from '../components/MapPanelView';
+import { IMapRailProps, MapRail } from '../components/MapRail';
 import {
   MAP_RAIL_WIDTH_DEFAULT,
+  MAP_RAIL_WIDTH_MAX,
+  MAP_RAIL_WIDTH_MIN,
   MAP_VIEWPORT_DEFAULT_COLUMNS,
   MAP_VIEWPORT_DEFAULT_ROWS,
   MAP_ZOOM_DEFAULT,
 } from '../constants';
+import { resolveMapLayout } from '../model/layout';
 import {
   IMapPanelViewState,
   IMapRenderModel,
@@ -24,6 +28,7 @@ import {
   MapTileCategory,
 } from '../types';
 import { createMapDocument } from './fixtures';
+import mapCss from '../map.css?inline';
 
 vi.mock('../components/MapSurface', async () => {
   const { createElement: createMockElement } = await import('react');
@@ -120,8 +125,67 @@ function createViewProps(
   };
 }
 
+/**
+ * 造一份侧栏 props，可按用例覆盖个别字段
+ * @param overrides 覆盖的 props
+ * @returns 侧栏 props
+ */
+function createRailProps(overrides: Partial<IMapRailProps> = {}): IMapRailProps {
+  return {
+    page: MapRailPage.Properties,
+    collapsed: false,
+    width: MAP_RAIL_WIDTH_DEFAULT,
+    canOpenProperties: true,
+    content: null,
+    onSelectPage: vi.fn(),
+    onCollapse: vi.fn(),
+    onWidthChange: vi.fn(),
+    onWidthCommit: vi.fn(),
+    ...overrides,
+  };
+}
+
+/**
+ * 取 CSS 里某条规则的声明体（不含选择器与花括号）
+ * @param css 整份样式文本
+ * @param selector 选择器（含末尾空格与左花括号）
+ * @returns 声明体；找不到时为 undefined
+ */
+function ruleBody(css: string, selector: string): string | undefined {
+  const start = css.indexOf(selector);
+
+  if (start === -1) return undefined;
+
+  const open = css.indexOf('{', start);
+  const end = css.indexOf('}', open);
+
+  if (open === -1 || end === -1) return undefined;
+
+  return css.slice(open, end);
+}
+
+/**
+ * 让元素量到一个固定宽度，模拟真实外壳决定的可用宽度
+ * @param width 可用宽度（像素）
+ */
+function stubElementWidth(width: number): void {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    width,
+    height: 0,
+    top: 0,
+    left: 0,
+    right: width,
+    bottom: 0,
+    toJSON: (): Record<string, never> => ({}),
+  });
+}
+
 beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 1200 });
+  // jsdom 没有 PointerEvent：用 MouseEvent 顶上，测试才能带 clientX 触发拖动
+  Object.defineProperty(window, 'PointerEvent', { configurable: true, writable: true, value: MouseEvent });
 });
 
 afterEach(() => {
@@ -256,3 +320,137 @@ describe('属性页四态', () => {
     expect(screen.getByTestId('table-input-level')).not.toBeNull();
   });
 });
+
+describe('左侧栏折叠与缩放', () => {
+  // 折叠后焦点回到当前页入口，不落到 document.body
+  it('折叠后焦点回到当前页入口', () => {
+    const store = new Store<IMapPanelViewState>(createViewState());
+    const onCollapseRail = (): void => {
+      store.setState({ ...store.state, railCollapsed: true });
+    };
+
+    render(<MapPanelView {...createViewProps(store, { onCollapseRail })} />);
+
+    act(() => {
+      fireEvent.click(screen.getByTestId('map-rail-collapse'));
+    });
+
+    expect(screen.queryByTestId('map-rail-panel')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('map-rail-tab-properties'));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  // 展开时可用宽度扣掉侧栏，折叠时恢复整块宽度
+  it('展开时可用宽度扣除侧栏而折叠时不扣', () => {
+    stubElementWidth(1200);
+
+    const expandedStore = new Store<IMapPanelViewState>(createViewState());
+    const expanded = render(<MapPanelView {...createViewProps(expandedStore)} />);
+    const expandedExpected = resolveMapLayout({
+      zoom: 1,
+      availableWidth: 1200 - MAP_RAIL_WIDTH_DEFAULT - 1,
+    }).paletteWidth;
+
+    expect(screen.getByTestId('map-sidebar').style.width).toBe(`${expandedExpected}px`);
+
+    expanded.unmount();
+
+    const collapsedStore = new Store<IMapPanelViewState>(createViewState({ railCollapsed: true }));
+
+    render(<MapPanelView {...createViewProps(collapsedStore)} />);
+
+    const collapsedExpected = resolveMapLayout({ zoom: 1, availableWidth: 1200 }).paletteWidth;
+
+    expect(screen.getByTestId('map-sidebar').style.width).toBe(`${collapsedExpected}px`);
+  });
+
+  // 手柄是真实可聚焦元素，带分隔条语义与 240–480 的数值范围
+  it('缩放手柄带分隔条语义与数值范围', () => {
+    render(<MapRail {...createRailProps({ width: 320 })} />);
+
+    const handle = screen.getByTestId('map-rail-resize');
+
+    expect(handle.getAttribute('role')).toBe('separator');
+    expect(handle.getAttribute('aria-orientation')).toBe('vertical');
+    expect(handle.getAttribute('aria-label')).toBe('调整侧栏宽度');
+    expect(handle.getAttribute('aria-valuenow')).toBe('320');
+    expect(handle.getAttribute('aria-valuemin')).toBe(String(MAP_RAIL_WIDTH_MIN));
+    expect(handle.getAttribute('aria-valuemax')).toBe(String(MAP_RAIL_WIDTH_MAX));
+    expect(handle.getAttribute('tabindex')).toBe('0');
+  });
+
+  // 键盘左右方向键每次 ±8px，并在每次调整时提交一次
+  it('键盘左右方向键每次步进 8px 并提交', () => {
+    const onWidthCommit = vi.fn();
+
+    render(<MapRail {...createRailProps({ width: 320, onWidthCommit })} />);
+
+    const handle = screen.getByTestId('map-rail-resize');
+
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+
+    expect(onWidthCommit).toHaveBeenLastCalledWith(328);
+
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+
+    expect(onWidthCommit).toHaveBeenLastCalledWith(312);
+  });
+
+  // 键盘到边界后保持 240 / 480，不越界
+  it('键盘调整在边界处夹取', () => {
+    const onWidthCommit = vi.fn();
+    const { rerender } = render(<MapRail {...createRailProps({ width: MAP_RAIL_WIDTH_MAX, onWidthCommit })} />);
+
+    fireEvent.keyDown(screen.getByTestId('map-rail-resize'), { key: 'ArrowRight' });
+
+    expect(onWidthCommit).toHaveBeenLastCalledWith(MAP_RAIL_WIDTH_MAX);
+
+    rerender(<MapRail {...createRailProps({ width: MAP_RAIL_WIDTH_MIN, onWidthCommit })} />);
+
+    fireEvent.keyDown(screen.getByTestId('map-rail-resize'), { key: 'ArrowLeft' });
+
+    expect(onWidthCommit).toHaveBeenLastCalledWith(MAP_RAIL_WIDTH_MIN);
+  });
+
+  // 指针拖动实时预览，松手只写一次偏好
+  it('指针拖动实时预览且松手只提交一次', () => {
+    const onWidthChange = vi.fn();
+    const onWidthCommit = vi.fn();
+
+    render(<MapRail {...createRailProps({ width: 320, onWidthChange, onWidthCommit })} />);
+
+    const handle = screen.getByTestId('map-rail-resize');
+
+    fireEvent.pointerDown(handle, { clientX: 320, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 350, pointerId: 1 });
+
+    expect(onWidthChange).toHaveBeenCalledTimes(1);
+    expect(onWidthChange).toHaveBeenLastCalledWith(350);
+    expect(onWidthCommit).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(handle, { clientX: 360, pointerId: 1 });
+
+    expect(onWidthCommit).toHaveBeenCalledTimes(1);
+    expect(onWidthCommit).toHaveBeenLastCalledWith(360);
+  });
+
+  // 折叠时手柄不存在
+  it('折叠时缩放手柄不存在', () => {
+    render(<MapRail {...createRailProps({ collapsed: true })} />);
+
+    expect(screen.queryByTestId('map-rail-resize')).toBeNull();
+  });
+
+  // 窄布局：图标条转横排、面板通栏限高；既有素材区 40% 规则不动
+  it('窄布局规则把图标条转成 40px 横排且不改素材区规则', () => {
+    const rail = ruleBody(mapCss, '.emap-panel.is-narrow .emap-rail {');
+    const bar = ruleBody(mapCss, '.emap-panel.is-narrow .emap-rail-bar {');
+    const side = ruleBody(mapCss, '.emap-panel.is-narrow .emap-side {');
+
+    expect(rail).toContain('flex-direction: column');
+    expect(bar).toContain('flex-direction: row');
+    expect(bar).toContain('height: 40px');
+    expect(side).toContain('max-height: 40%');
+  });
+});
+

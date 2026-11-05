@@ -1,8 +1,21 @@
-import { ReactElement } from 'react';
+import { KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
+import { MAP_RAIL_WIDTH_MAX, MAP_RAIL_WIDTH_MIN } from '../constants';
 import { MapRailPage } from '../types';
 
 // 左侧栏外壳：最左 40px 图标条 + 可折叠内容面板；状态全部来自 props，组件自己不读文件、不持文档。
 // 页头不属于外壳：每个页面根自己提供 32px 页头，保证一页恰好一个。
+
+/** 键盘调整侧栏宽度时每次的步长（像素） */
+const RAIL_WIDTH_STEP = 8;
+
+/**
+ * 把宽度夹到侧栏允许的范围
+ * @param value 目标宽度（像素）
+ * @returns 夹取到 240–480 的宽度
+ */
+function clampWidth(value: number): number {
+  return Math.min(MAP_RAIL_WIDTH_MAX, Math.max(MAP_RAIL_WIDTH_MIN, value));
+}
 
 export interface IMapRailProps {
   /** 当前选中的页面 */
@@ -41,11 +54,84 @@ export interface IMapRailProps {
  */
 export function MapRail(props: IMapRailProps): ReactElement {
   const propertiesTitle = props.canOpenProperties ? '属性' : '当前项目未提供地图属性配置。';
+  const currentTabRef = useRef<HTMLButtonElement>(null);
+  const previousCollapsed = useRef(props.collapsed);
+  const dragStartX = useRef(0);
+  const dragStartWidth = useRef(props.width);
+  const dragWidth = useRef(props.width);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect((): void => {
+    if (!previousCollapsed.current && props.collapsed) currentTabRef.current?.focus();
+
+    previousCollapsed.current = props.collapsed;
+  }, [props.collapsed]);
+
+  /**
+   * 按下缩放手柄：记下起点并尝试捕获指针
+   * @param event 指针按下事件
+   */
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
+    dragStartX.current = event.clientX;
+    dragStartWidth.current = props.width;
+    dragWidth.current = props.width;
+    setDragging(true);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  /**
+   * 拖动缩放手柄：实时预览夹取后的宽度
+   * @param event 指针移动事件
+   */
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
+    if (!dragging) return;
+
+    const next = clampWidth(dragStartWidth.current + event.clientX - dragStartX.current);
+
+    dragWidth.current = next;
+    props.onWidthChange(next);
+  };
+
+  /**
+   * 松开缩放手柄：按松手位置提交一次最终宽度
+   * @param event 指针松开事件
+   */
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>): void => {
+    if (!dragging) return;
+
+    const next = clampWidth(dragStartWidth.current + event.clientX - dragStartX.current);
+
+    setDragging(false);
+    props.onWidthCommit(next);
+  };
+
+  /** 指针被取消：按最后一次预览宽度提交，不把拖动停在半路 */
+  const handlePointerCancel = (): void => {
+    if (!dragging) return;
+
+    setDragging(false);
+    props.onWidthCommit(dragWidth.current);
+  };
+
+  /**
+   * 缩放手柄的键盘调整：左右方向键每次 ±8px，每次调整立即写回
+   * @param event 键盘事件
+   */
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+
+    event.preventDefault();
+
+    const delta = event.key === 'ArrowLeft' ? -RAIL_WIDTH_STEP : RAIL_WIDTH_STEP;
+
+    props.onWidthCommit(clampWidth(props.width + delta));
+  };
 
   return (
     <nav className="emap-rail" data-test-id="map-rail" aria-label="地图侧栏">
       <div className="emap-rail-bar" data-test-id="map-rail-bar">
         <button
+          ref={props.page === MapRailPage.Properties ? currentTabRef : undefined}
           type="button"
           className={props.page === MapRailPage.Properties ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
           data-test-id="map-rail-tab-properties"
@@ -71,6 +157,7 @@ export function MapRail(props: IMapRailProps): ReactElement {
           </svg>
         </button>
         <button
+          ref={props.page === MapRailPage.Maps ? currentTabRef : undefined}
           type="button"
           className={props.page === MapRailPage.Maps ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
           data-test-id="map-rail-tab-maps"
@@ -93,6 +180,7 @@ export function MapRail(props: IMapRailProps): ReactElement {
           </svg>
         </button>
         <button
+          ref={props.page === MapRailPage.Layers ? currentTabRef : undefined}
           type="button"
           className={props.page === MapRailPage.Layers ? 'emap-rail-tab is-current' : 'emap-rail-tab'}
           data-test-id="map-rail-tab-layers"
@@ -141,6 +229,23 @@ export function MapRail(props: IMapRailProps): ReactElement {
       {props.collapsed ? null : (
         <div className="emap-rail-panel" data-test-id="map-rail-panel" style={{ width: props.width }}>
           {props.content}
+          <div
+            className="emap-rail-resize"
+            data-test-id="map-rail-resize"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="调整侧栏宽度"
+            aria-valuenow={props.width}
+            aria-valuemin={MAP_RAIL_WIDTH_MIN}
+            aria-valuemax={MAP_RAIL_WIDTH_MAX}
+            title="调整侧栏宽度"
+            tabIndex={0}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            onKeyDown={handleKeyDown}
+          />
         </div>
       )}
     </nav>
