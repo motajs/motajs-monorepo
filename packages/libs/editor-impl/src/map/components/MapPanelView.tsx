@@ -602,7 +602,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
     view.status === MapPanelStatus.Error;
   const currentMapId = document?.id;
   const layers = document?.layers ?? [];
-  const layerNames = layers.map((layer, index) => resolveLayerName(layer, index));
+  const layerNames = document?.layers.map((layer) => layer.name) ?? [];
   const tileGroups = document?.tileGroups;
   const groupImages = view.tileGroupUrls ?? EMPTY_GROUP_URLS;
   const railOffset = narrow ? 0 : RAIL_BAR_WIDTH + (view.railCollapsed ? 0 : view.railWidth + 1);

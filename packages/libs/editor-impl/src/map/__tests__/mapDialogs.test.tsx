@@ -440,6 +440,7 @@ describe('面板：新建地图与新增图层', () => {
     const saveMapData = vi.fn(async (_data: IMapDataSection): Promise<void> => {});
     const { system, panel } = await openMapPanel(createCapabilities({ saveMapData }));
     const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
+    const previousLayerId = viewState(panel).currentLayerId;
 
     panel.openDialog(MapDialogKind.Layer);
     await panel.addLayer('新图层');
@@ -454,6 +455,18 @@ describe('面板：新建地图与新增图层', () => {
     expect(addUndo).toHaveBeenCalledTimes(1);
     expect(addUndo.mock.calls[0][1]).toMatchObject({ type: MapUndoType.Layers });
     expect(saveMapData).not.toHaveBeenCalled();
+
+    const addedLayerId = document?.layers[2].id;
+
+    await system.undoSystem.undo();
+
+    expect(viewState(panel).document?.layers.map((layer) => layer.name)).toEqual(['基础层', '上层']);
+    expect(viewState(panel).currentLayerId).toBe(previousLayerId);
+
+    await system.undoSystem.redo();
+
+    expect(viewState(panel).document?.layers.map((layer) => layer.name)).toEqual(['基础层', '上层', '新图层']);
+    expect(viewState(panel).currentLayerId).toBe(addedLayerId);
   });
 
   // 面板侧再校验一次，绕过弹窗也拒绝空名称且不调用宿主

@@ -321,6 +321,66 @@ describe('图层页结构与顺序', () => {
 
     expect(onRequestDeleteLayer).toHaveBeenCalledWith('layer-base');
   });
+
+  // 页头「新增图层」只请求打开弹窗，不在页面里直接插层
+  it('点新增图层只请求打开弹窗', () => {
+    const onStartAddLayer = vi.fn();
+
+    render(<MapLayerListPage {...createLayerProps({ onStartAddLayer })} />);
+
+    fireEvent.click(screen.getByTestId('map-layer-list-add'));
+
+    expect(onStartAddLayer).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('图层页新增图层接线', () => {
+  // 端到端：页头新增 → 弹窗提交「图层 3」→ 末尾追加、成为当前层、整列 zIndex、一条撤销可往返
+  it('新增图层追加末尾并成为当前层且撤销重做可往返', async () => {
+    const saveMapData = vi.fn(async (): Promise<void> => {});
+    const harness = await openMapPanel(createCapabilities({ saveMapData }));
+    const previousLayerId = harness.panel['store'].state.currentLayerId;
+
+    render(createElement(harness.panel['component']));
+
+    fireEvent.click(screen.getByTestId('map-rail-tab-layers'));
+    await waitFor(() => expect(screen.getByTestId('map-layer-list-add')).not.toBeNull());
+
+    fireEvent.click(screen.getByTestId('map-layer-list-add'));
+
+    const input = await screen.findByTestId<HTMLInputElement>('map-layer-name');
+
+    fireEvent.change(input, { target: { value: '图层 3' } });
+    fireEvent.click(screen.getByTestId('map-layer-submit'));
+
+    await waitFor(() =>
+      expect(harness.panel['store'].state.document?.layers.map((layer) => layer.name)).toEqual([
+        '基础层',
+        '上层',
+        '图层 3',
+      ]),
+    );
+
+    const added = harness.panel['store'].state.document!.layers[2];
+
+    expect(harness.panel['store'].state.document?.layers.map((layer) => layer.zIndex)).toEqual([0, 10, 20]);
+    expect(harness.panel['store'].state.currentLayerId).toBe(added.id);
+    expect(saveMapData).not.toHaveBeenCalled();
+
+    await harness.system.undoSystem.undo();
+
+    expect(harness.panel['store'].state.document?.layers.map((layer) => layer.name)).toEqual(['基础层', '上层']);
+    expect(harness.panel['store'].state.currentLayerId).toBe(previousLayerId);
+
+    await harness.system.undoSystem.redo();
+
+    expect(harness.panel['store'].state.document?.layers.map((layer) => layer.name)).toEqual([
+      '基础层',
+      '上层',
+      '图层 3',
+    ]);
+    expect(harness.panel['store'].state.currentLayerId).toBe(added.id);
+  });
 });
 
 describe('图层页至少一层与事件层', () => {
