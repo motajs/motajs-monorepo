@@ -97,12 +97,10 @@ function createToolbarProps(overrides: Partial<IMapToolbarProps> = {}): IMapTool
     ],
     currentMapId: 'm1',
     canCreateMap: true,
-    canOpenProperties: true,
     unsaved: false,
     saving: false,
     onSelectMap: vi.fn(),
     onOpenCreate: vi.fn(),
-    onOpenProperties: vi.fn(),
     onSave: vi.fn(),
     onRetry: vi.fn(),
     showEditRow: true,
@@ -148,7 +146,6 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
     dialog: MapDialogKind.None,
     deleting: false,
     paletteVersion: 0,
-    propertiesOpen: false,
     propertiesStatus: TablePanelStatus.NoTarget,
     propertyRows: [],
     passMarks: [],
@@ -255,16 +252,6 @@ describe('地图工具栏', () => {
     expect(screen.getByTestId('map-unsaved').textContent).toBe('未保存');
   });
 
-  // 无属性 Schema：属性入口禁用并给出固定 tooltip 文案
-  it('无属性配置时属性入口禁用并给出 tooltip 文案', () => {
-    render(<MapToolbar {...createToolbarProps({ canOpenProperties: false })} />);
-
-    const button = screen.getByTestId<HTMLButtonElement>('map-properties');
-
-    expect(button.disabled).toBe(true);
-    expect(button.title).toBe('当前项目未提供地图属性配置。');
-  });
-
   // 窄于 900px 时出现「视图」下拉，宽屏时不出现
   it('窄宽度出现视图下拉而宽屏不出现', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 800 });
@@ -323,16 +310,6 @@ describe('地图工具栏', () => {
 
     expect(button.disabled).toBe(true);
     expect(button.title).toBe('当前项目不支持新建地图。');
-  });
-
-  // 属性入口可点时只上报 onOpenProperties，工具栏自己不判断是否开抽屉
-  it('点属性入口只上报一次打开意图', () => {
-    const onOpenProperties = vi.fn();
-
-    render(<MapToolbar {...createToolbarProps({ onOpenProperties })} />);
-    fireEvent.click(screen.getByTestId('map-properties'));
-
-    expect(onOpenProperties).toHaveBeenCalledTimes(1);
   });
 
   // 当前层不是最上层时滑块可用并显示传入值；当前层是最上层时禁用
@@ -700,40 +677,26 @@ describe('地图面板视图装配', () => {
     await waitFor(() => expect(screen.getByTestId('map-layer-dialog')).not.toBeNull());
   });
 
-  // 抽屉由视图状态打开，正文容器带 emap-properties-body，关闭只上报一次
-  it('属性抽屉按视图状态打开并带正文容器', () => {
-    const onCloseProperties = vi.fn();
+  // 属性页由视图状态渲染，正文容器带 emap-properties-body
+  it('属性页按视图状态渲染并带正文容器', () => {
     const rows = buildTableTree(PROPERTY_SCHEMA, { name: 'a' });
     const store = new Store<IMapPanelViewState>(
       createViewState({
-        propertiesOpen: true,
+        railPage: MapRailPage.Properties,
         propertiesStatus: TablePanelStatus.Ready,
         propertyRows: rows,
       }),
     );
 
-    render(
-      <MapPanelView
-        {...createViewProps(store, {
-          canOpenProperties: true,
-          onCloseProperties,
-        })}
-      />,
-    );
+    render(<MapPanelView {...createViewProps(store, { canOpenProperties: true })} />);
 
-    const drawer = screen.getByTestId('map-properties-drawer');
+    const page = screen.getByTestId('map-rail-page-properties');
 
-    expect(drawer.querySelector('.emap-properties-body')).not.toBeNull();
-
-    const wrapper = drawer.closest('.ant-drawer-content-wrapper');
-
-    fireEvent.click(wrapper?.querySelector('.ant-drawer-close') as Element);
-
-    expect(onCloseProperties).toHaveBeenCalledTimes(1);
+    expect(page.querySelector('.emap-properties-body')).not.toBeNull();
   });
 
-  // 端到端入口：真实面板实例 + 视图，属性按钮 → 打开抽屉 → 第一次才读宿主
-  it('属性入口经真实面板只读一次宿主属性', async () => {
+  // 端到端：真实面板实例 + 视图，打开地图即自动读一次宿主属性；点已激活标签页不重读
+  it('打开地图后属性页自动读一次宿主属性', async () => {
     const readProperties = vi.fn(async (): Promise<Record<string, unknown>> => ({ name: 'a' }));
     const capabilities: IMapEditorCapabilities = {
       listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }],
@@ -745,34 +708,12 @@ describe('地图面板视图装配', () => {
     const harness = await openMapPanel(capabilities);
     const store = harness.panel['store'];
 
-    render(
-      <MapPanelView
-        store={store}
-        onPaintCell={vi.fn()}
-        onSave={vi.fn()}
-        onRetry={vi.fn()}
-        canOpenProperties
-        onOpenProperties={(): void => {
-          void harness.panel.openProperties();
-        }}
-        onCloseProperties={(): void => harness.panel.closeProperties()}
-      />,
-    );
+    render(<MapPanelView store={store} onPaintCell={vi.fn()} onSave={vi.fn()} onRetry={vi.fn()} canOpenProperties />);
 
-    fireEvent.click(screen.getByTestId('map-properties'));
+    await vi.waitFor(() => expect(readProperties).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('map-rail-page-properties')).not.toBeNull());
 
-    await waitFor(() => expect(screen.getByTestId('map-properties-drawer')).not.toBeNull());
-    await waitFor(() => expect(readProperties).toHaveBeenCalledTimes(1));
-
-    const wrapper = screen.getByTestId('map-properties-drawer').closest('.ant-drawer-content-wrapper');
-
-    fireEvent.click(wrapper?.querySelector('.ant-drawer-close') as Element);
-
-    await waitFor(() => expect(screen.queryByTestId('map-properties-drawer')).toBeNull());
-
-    fireEvent.click(screen.getByTestId('map-properties'));
-
-    await waitFor(() => expect(screen.getByTestId('map-properties-drawer')).not.toBeNull());
+    fireEvent.click(screen.getByTestId('map-rail-tab-properties'));
 
     expect(readProperties).toHaveBeenCalledTimes(1);
   });

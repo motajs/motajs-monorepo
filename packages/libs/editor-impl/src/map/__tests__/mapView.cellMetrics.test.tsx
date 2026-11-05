@@ -98,7 +98,6 @@ function createViewState(document: IMapDocument, overrides: Partial<IMapPanelVie
     dialog: MapDialogKind.None,
     deleting: false,
     paletteVersion: 0,
-    propertiesOpen: false,
     propertiesStatus: TablePanelStatus.NoTarget,
     propertyRows: [],
     passMarks: [],

@@ -307,12 +307,9 @@ describe('开发宿主地图端到端', () => {
 
     clickCell(queryCanvas(container), 2, 3);
 
-    // 打开地图属性抽屉，改数字字段
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('map-properties'));
-    });
+    // 属性页在打开地图后自动读取；等页面根出现即可，无需点工具栏
     await waitFor(() => {
-      expect(screen.getByTestId('map-properties-drawer')).not.toBeNull();
+      expect(screen.getByTestId('map-rail-page-properties')).not.toBeNull();
     });
 
     // 等属性读取真的完成，再让外壳重渲染一次面板：属性行是面板 props，只有外壳重渲染才会刷新

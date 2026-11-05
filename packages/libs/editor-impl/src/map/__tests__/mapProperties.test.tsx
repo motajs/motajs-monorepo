@@ -4,11 +4,18 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMapPanelType, MAP_PANEL_TYPE_ID, MapPanel } from '..';
 import mapCss from '../map.css?inline';
-import { MapPropertiesDrawer, IMapPropertiesDrawerProps } from '../components/MapPropertiesDrawer';
+import { MapPropertiesPage, IMapPropertiesPageProps } from '../components/MapPropertiesPage';
 import { TablePanelStatus } from '../../shared/schemaForm/components/TableGrid';
 import { buildTableTree } from '../../shared/schemaForm/model/traversal';
 import { ITableRowNode, ITableSchemaNode, TableExternalEditor } from '../../shared/schemaForm/types';
-import { IMapDataSection, IMapDocument, IMapEditorCapabilities, IMapPanelViewState, IMapSummary } from '../types';
+import {
+  IMapDataSection,
+  IMapDocument,
+  IMapEditorCapabilities,
+  IMapPanelViewState,
+  IMapSummary,
+  MapRailPage,
+} from '../types';
 import { createMapDocument, createMapHarness, FakeFileSystem } from './fixtures';
 
 vi.mock('../components/MapSurface', async () => {
@@ -23,7 +30,7 @@ vi.mock('../components/MapSurface', async () => {
 configure({ testIdAttribute: 'data-test-id' });
 
 // 地图属性域测试：读整表、一个字段一条撤销、保存整表；属性是宿主的 schema 决定的，面板不写死字段。
-// 面板经真实 EditorCore 装配，撤销路径与生产一致；属性抽屉本身在别的用例里按受控组件渲染。
+// 面板经真实 EditorCore 装配，撤销路径与生产一致；属性页本身在别的用例里按受控组件渲染。
 
 interface IHarness {
   /** 已初始化的编辑器核心 */
@@ -118,7 +125,7 @@ async function openMapPanel(capabilities: IMapEditorCapabilities): Promise<IHarn
 }
 
 /**
- * 读取面板发布出去的视图状态；测试借此观察开 / 关与未保存，不改任何私有字段
+ * 读取面板发布出去的视图状态；测试借此观察当前页与未保存，不改任何私有字段
  * @param panel 地图面板实例
  * @returns 当前视图状态
  */
@@ -173,49 +180,40 @@ function ruleBody(css: string, selector: string): string | undefined {
 }
 
 describe('地图面板：属性域', () => {
-  // 宿主没注入属性 schema：不打开抽屉、不发读取请求，属性域保持「尚未读取」
-  it('无 Schema 时属性域保持 Idle 且不打开抽屉', async () => {
+  // 宿主没注入属性 schema：属性域保持「尚未读取」，不发读取请求
+  it('无 Schema 时属性域保持 NoTarget', async () => {
     const readProperties = vi.fn(async (): Promise<Record<string, unknown>> => ({ name: 'a' }));
     const { panel } = await openMapPanel(createCapabilities({ readProperties }));
 
-    await panel.openProperties();
-
     expect(readProperties).not.toHaveBeenCalled();
     expect(panel['propertiesStatus']).toBe(TablePanelStatus.NoTarget);
-    expect(viewState(panel).propertiesOpen).toBe(false);
   });
 
   // 有 schema 但没有读取能力：同样保持「尚未读取」，绝不发一个注定失败的请求
-  it('缺读取能力时属性域保持 Idle', async () => {
+  it('缺读取能力时属性域保持 NoTarget', async () => {
     const { panel } = await openMapPanel(createCapabilities({ propertiesSchema: PROPERTY_SCHEMA }));
 
-    await panel.openProperties();
-
     expect(panel['propertiesStatus']).toBe(TablePanelStatus.NoTarget);
-    expect(viewState(panel).propertiesOpen).toBe(false);
   });
 
-  // 宿主读取失败：落错误态并记下原因，抽屉仍然打开，地图不受影响
+  // 宿主读取失败：落错误态并记下原因，地图不受影响
   it('属性读取失败落 Error 并保留失败原因', async () => {
     const readProperties = vi.fn(async (): Promise<Record<string, unknown>> => {
       throw new Error('属性文件损坏');
     });
     const { panel } = await openMapPanel(createPropertyCapabilities({ readProperties }));
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Error));
 
-    expect(panel['propertiesStatus']).toBe(TablePanelStatus.Error);
     expect(panel['propertiesError']).toContain('属性文件损坏');
-    expect(viewState(panel).propertiesOpen).toBe(true);
   });
 
   // 读取成功：按宿主 schema 生成两行，值取自宿主返回的属性表
   it('属性读取成功生成两行字段', async () => {
     const { panel } = await openMapPanel(createPropertyCapabilities());
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
 
-    expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready);
     expect(propertyRows(panel).map((row) => row.key)).toEqual(["['name']", "['level']"]);
     expect(findRow(propertyRows(panel), "['name']")?.value).toBe('a');
     expect(findRow(propertyRows(panel), "['level']")?.value).toBe(1);
@@ -225,7 +223,7 @@ describe('地图面板：属性域', () => {
   it('提交一个字段记一条撤销并置未保存', async () => {
     const { system, panel } = await openMapPanel(createPropertyCapabilities());
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
     panel.commitProperty(['name'], 'b');
 
     expect(panel['properties'].name).toBe('b');
@@ -239,7 +237,7 @@ describe('地图面板：属性域', () => {
   it('撤销与重做改回字段值并更新行树', async () => {
     const { system, panel } = await openMapPanel(createPropertyCapabilities());
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
     const beforeUndo = propertyRows(panel);
 
     panel.commitProperty(['name'], 'b');
@@ -261,7 +259,7 @@ describe('地图面板：属性域', () => {
     const saveMapProperties = vi.fn(async (_mapId: string, _properties: Record<string, unknown>): Promise<void> => {});
     const { panel } = await openMapPanel(createPropertyCapabilities({ saveMapProperties }));
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
     panel.commitProperty(['level'], 3);
 
     expect(await panel.save()).toBe(true);
@@ -276,7 +274,7 @@ describe('地图面板：属性域', () => {
     const saveMapProperties = vi.fn(async (): Promise<void> => {});
     const { panel } = await openMapPanel(createPropertyCapabilities({ saveMapData, saveMapProperties }));
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
     panel.commitProperty(['name'], 'b');
 
     expect(await panel.save()).toBe(true);
@@ -298,7 +296,7 @@ describe('地图面板：属性域', () => {
       }),
     );
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
 
     const scriptRow = findRow(propertyRows(panel), "['script']");
 
@@ -311,7 +309,7 @@ describe('地图面板：属性域', () => {
   it('属性字段路径含危险段时被拒绝', async () => {
     const { system, panel } = await openMapPanel(createPropertyCapabilities());
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
     const before = panel['properties'];
 
     for (const segment of ['__proto__', 'constructor', 'prototype']) panel.commitProperty([segment, 'polluted'], 'yes');
@@ -325,7 +323,7 @@ describe('地图面板：属性域', () => {
   it('地图数据改动后属性行树不被重置', async () => {
     const { panel } = await openMapPanel(createPropertyCapabilities());
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
     const rowsBefore = propertyRows(panel);
 
     panel.commitCells('layer-base', [{ x: 0, y: 0, value: 1 }]);
@@ -334,87 +332,97 @@ describe('地图面板：属性域', () => {
     expect(findRow(propertyRows(panel), "['name']")?.value).toBe('a');
   });
 
-  // 关掉再打开不重读宿主、不丢内存改动：只有第一次打开才读
-  it('关闭再打开只读一次宿主并保留内存改动', async () => {
+  // 打开地图即自动读一次；切到地图页再切回属性页不重读，也不丢内存改动
+  it('打开地图即自动读一次，切走再切回不重读', async () => {
     const readProperties = vi.fn(async (): Promise<Record<string, unknown>> => ({ name: 'a', level: 1 }));
     const { panel } = await openMapPanel(createPropertyCapabilities({ readProperties }));
 
-    await panel.openProperties();
-    expect(readProperties).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(readProperties).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
 
     panel.commitProperty(['name'], 'b');
-    panel.closeProperties();
-    expect(viewState(panel).propertiesOpen).toBe(false);
-
-    await panel.openProperties();
+    panel.setRailPage(MapRailPage.Maps);
+    panel.setRailPage(MapRailPage.Properties);
 
     expect(readProperties).toHaveBeenCalledTimes(1);
-    expect(viewState(panel).propertiesOpen).toBe(true);
+    expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready);
     expect(panel['properties'].name).toBe('b');
     expect(findRow(propertyRows(panel), "['name']")?.value).toBe('b');
   });
 
-  // 面板级回归：只渲染面板自己的组件、点一次「地图属性」，字段就该出现——不经过外壳重渲染
-  it('属性抽屉首次打开即显示字段（不依赖外壳重渲染）', async () => {
+  // 面板级回归：只渲染面板自己的组件，打开地图后字段就该出现——不经过外壳重渲染
+  it('属性页首次显示字段不依赖外壳重渲染', async () => {
     const { system, panel } = await openMapPanel(createPropertyCapabilities());
     const activateTab = vi.spyOn(system.shellSystem, 'activateTab');
 
     render(createElement(panel.render()));
 
-    act(() => {
-      fireEvent.click(screen.getByTestId('map-properties'));
-    });
-
-    await waitFor(() => expect(screen.getByTestId('map-properties-drawer')).not.toBeNull());
     await waitFor(() => expect(screen.getByTestId('table-input-name')).not.toBeNull());
 
+    expect(screen.getByTestId('map-rail-page-properties')).not.toBeNull();
     expect(screen.getByTestId('table-input-level')).not.toBeNull();
-    expect(screen.queryByTestId('map-properties-error')).toBeNull();
+    expect(screen.queryByTestId('map-rail-properties-error')).toBeNull();
     expect(activateTab).toHaveBeenCalledTimes(0);
+  });
+
+  // 打开地图即自动读取并显示字段；点已激活的属性标签页不会触发第二次读取（B3）
+  it('打开地图即显示属性且点已激活标签页不重读', async () => {
+    const readProperties = vi.fn(async (): Promise<Record<string, unknown>> => ({ name: 'a', level: 1 }));
+    const { panel } = await openMapPanel(createPropertyCapabilities({ readProperties }));
+
+    await vi.waitFor(() => expect(readProperties).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
+
+    render(createElement(panel.render()));
+
+    await waitFor(() => expect(screen.getByTestId('table-input-name')).not.toBeNull());
+
+    fireEvent.click(screen.getByTestId('map-rail-tab-properties'));
+
+    expect(readProperties).toHaveBeenCalledTimes(1);
   });
 });
 
 /**
- * 造一份属性抽屉的完整 props，可按用例覆盖个别字段
+ * 造一份属性页的完整 props，可按用例覆盖个别字段
  * @param overrides 覆盖的 props
- * @returns 抽屉 props
+ * @returns 属性页 props
  */
-function createDrawerProps(overrides: Partial<IMapPropertiesDrawerProps> = {}): IMapPropertiesDrawerProps {
+function createPropertiesPageProps(overrides: Partial<IMapPropertiesPageProps> = {}): IMapPropertiesPageProps {
   return {
-    open: true,
     status: TablePanelStatus.Ready,
     rows: buildTableTree(PROPERTY_SCHEMA, { name: 'a', level: 1 }),
     onChange: (): void => {},
     onRetry: (): void => {},
-    onClose: (): void => {},
     ...overrides,
   };
 }
 
 /**
- * 按受控组件渲染属性抽屉
+ * 按受控组件渲染属性页
  * @param overrides 覆盖的 props
  * @returns 渲染结果
  */
-function renderDrawer(overrides: Partial<IMapPropertiesDrawerProps> = {}): ReturnType<typeof render> {
-  return render(<MapPropertiesDrawer {...createDrawerProps(overrides)} />);
+function renderPropertiesPage(overrides: Partial<IMapPropertiesPageProps> = {}): ReturnType<typeof render> {
+  return render(<MapPropertiesPage {...createPropertiesPageProps(overrides)} />);
 }
 
-describe('地图属性抽屉', () => {
-  // 打开时出现抽屉与正文容器，两行字段真的渲染在 DOM 里
-  it('打开时渲染抽屉、正文容器与两行字段', () => {
-    renderDrawer();
-    const drawer = screen.getByTestId('map-properties-drawer');
+describe('地图属性页', () => {
+  // 渲染时出现页面根、正文容器与两行字段，页头只有一个「属性」
+  it('渲染属性页、正文容器与两行字段', () => {
+    renderPropertiesPage();
 
-    expect(drawer.querySelector('.emap-properties-body')).not.toBeNull();
-    expect(screen.getByText('地图属性')).not.toBeNull();
+    const page = screen.getByTestId('map-rail-page-properties');
+
+    expect(page.querySelector('.emap-properties-body')).not.toBeNull();
+    expect(screen.getByText('属性')).not.toBeNull();
     expect(screen.getByText('name')).not.toBeNull();
     expect(screen.getByText('level')).not.toBeNull();
   });
 
-  // 抽屉里没有第二个保存入口，也没有表格专属动作
-  it('抽屉内没有保存按钮与表格专属动作', () => {
-    renderDrawer();
+  // 属性页没有第二个保存入口，也没有表格专属动作
+  it('属性页内没有保存按钮与表格专属动作', () => {
+    renderPropertiesPage();
 
     expect(screen.queryByText('保存')).toBeNull();
     expect(screen.queryByTestId('table-more')).toBeNull();
@@ -425,39 +433,46 @@ describe('地图属性抽屉', () => {
 
   // 加载中：转圈 + 「正在加载地图属性…」
   it('加载中显示正在加载地图属性…', () => {
-    renderDrawer({ status: TablePanelStatus.Loading, rows: [] });
+    renderPropertiesPage({ status: TablePanelStatus.Loading, rows: [] });
 
+    expect(screen.getByTestId('map-rail-properties-loading')).not.toBeNull();
     expect(screen.getByText('正在加载地图属性…')).not.toBeNull();
   });
 
-  // 失败：破坏性标题 + 说明 + 重试，抽屉不关闭，重试交回面板
-  it('加载失败显示两句错误且抽屉仍在', () => {
+  // 失败：破坏性标题 + 说明 + 重试，页面不消失，重试交回面板
+  it('加载失败显示两句错误且重试可用', () => {
     const onRetry = vi.fn();
 
-    renderDrawer({ status: TablePanelStatus.Error, rows: [], error: '属性文件损坏', onRetry });
+    renderPropertiesPage({ status: TablePanelStatus.Error, rows: [], error: '属性文件损坏', onRetry });
 
+    expect(screen.getByTestId('map-rail-properties-error')).not.toBeNull();
     expect(screen.getByText('地图属性加载失败')).not.toBeNull();
     expect(screen.getByText('请稍后重试。')).not.toBeNull();
-    expect(screen.getByTestId('map-properties-drawer')).not.toBeNull();
 
     fireEvent.click(screen.getByText('重试'));
 
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  // 改一个字段后关掉再打开：值仍是内存里的新值（抽屉只是视图）
-  it('关闭再打开后显示内存里的新值', async () => {
+  // 未打开地图：整块空态，不是空白表单
+  it('未打开地图时显示整块空态', () => {
+    renderPropertiesPage({ status: TablePanelStatus.NoTarget, rows: [] });
+
+    expect(screen.getByText('尚未打开地图')).not.toBeNull();
+    expect(screen.getByText('打开一张地图后，这里会显示它的属性。')).not.toBeNull();
+    expect(screen.queryByTestId('table-input-name')).toBeNull();
+  });
+
+  // 切到地图页再切回属性页：值仍是内存里的新值（属性页只是视图）
+  it('切到地图页再切回属性页仍显示内存新值', async () => {
     const { panel } = await openMapPanel(createPropertyCapabilities());
 
-    await panel.openProperties();
+    await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
 
-    const props = (): IMapPropertiesDrawerProps =>
-      createDrawerProps({
-        status: panel['propertiesStatus'],
-        rows: propertyRows(panel),
-        onChange: (path: readonly (string | number)[], value: unknown): void => panel.commitProperty(path, value),
-      });
-    const { rerender } = render(<MapPropertiesDrawer {...props()} />);
+    render(createElement(panel.render()));
+
+    await waitFor(() => expect(screen.getByTestId('table-input-name')).not.toBeNull());
+
     const textarea = screen.getByTestId('table-input-name').querySelector('textarea');
 
     fireEvent.change(textarea as HTMLTextAreaElement, { target: { value: '"b"' } });
@@ -465,32 +480,21 @@ describe('地图属性抽屉', () => {
 
     expect(panel['properties'].name).toBe('b');
 
-    rerender(<MapPropertiesDrawer {...props()} open={false} />);
+    act(() => {
+      panel.setRailPage(MapRailPage.Maps);
+    });
 
-    expect(screen.queryByTestId('map-properties-drawer')).toBeNull();
+    expect(screen.queryByTestId('map-rail-page-properties')).toBeNull();
 
-    rerender(<MapPropertiesDrawer {...props()} open />);
+    act(() => {
+      panel.setRailPage(MapRailPage.Properties);
+    });
 
     expect(screen.getByDisplayValue('"b"')).not.toBeNull();
   });
 
-  // 关闭按钮只上报 onClose 一次；open 为假时正文容器不在 DOM
-  it('关闭按钮上报 onClose 且关闭后正文容器消失', () => {
-    const onClose = vi.fn();
-    const { rerender } = renderDrawer({ onClose });
-    const wrapper = screen.getByTestId('map-properties-drawer').closest('.ant-drawer-content-wrapper');
-
-    fireEvent.click(wrapper?.querySelector('.ant-drawer-close') as Element);
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    rerender(<MapPropertiesDrawer {...createDrawerProps({ open: false, onClose })} />);
-
-    expect(screen.queryByTestId('map-properties-drawer')).toBeNull();
-  });
-
-  // 抽屉外层撑满高度并纵向排列，正文拿剩余高度——否则复用的绝对定位表单会塌成一条灰线
-  it('抽屉外层与正文容器带撑满高度与纵向 flex 规则', () => {
+  // 属性页外层撑满高度并纵向排列，正文拿剩余高度——否则复用的绝对定位表单会塌成一条灰线
+  it('属性页外层与正文容器带撑满高度与纵向 flex 规则', () => {
     const outer = ruleBody(mapCss, '.emap-properties {');
     const body = ruleBody(mapCss, '.emap-properties-body {');
 
@@ -500,29 +504,5 @@ describe('地图属性抽屉', () => {
     expect(body).toContain('position: relative');
     expect(body).toContain('flex: 1 1 auto');
     expect(body).toContain('min-height: 0');
-  });
-
-  // 遮罩不可点关：点抽屉外面不会误关
-  it('点击遮罩不触发关闭', () => {
-    const onClose = vi.fn();
-    const { container } = renderDrawer({ onClose });
-    const mask = container.ownerDocument.querySelector('.ant-drawer-mask');
-
-    expect(mask).not.toBeNull();
-
-    fireEvent.click(mask as Element);
-
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
-  // 遮罩禁用不影响键盘：Esc 仍上报一次 onClose
-  it('按 Esc 上报一次 onClose', () => {
-    const onClose = vi.fn();
-
-    renderDrawer({ onClose });
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

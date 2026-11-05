@@ -1,12 +1,16 @@
-import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Store } from '@tanstack/store';
+import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/editor-core';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMapPanelType, MAP_PANEL_TYPE_ID, MapPanel } from '..';
 import { buildTableTree } from '../../shared/schemaForm/model/traversal';
 import { TablePanelStatus } from '../../shared/schemaForm/components/TableGrid';
 import { ITableSchemaNode } from '../../shared/schemaForm/types';
 import { IMapPanelViewProps, MapPanelView } from '../components/MapPanelView';
 import { IMapRailProps, MapRail } from '../components/MapRail';
 import {
+  MAP_LAYOUT_PREFS_PATH,
   MAP_RAIL_WIDTH_DEFAULT,
   MAP_RAIL_WIDTH_MAX,
   MAP_RAIL_WIDTH_MIN,
@@ -27,7 +31,7 @@ import {
   MapRailPage,
   MapTileCategory,
 } from '../types';
-import { createMapDocument } from './fixtures';
+import { createMapDocument, createMapHarness, FakeFileSystem } from './fixtures';
 import mapCss from '../map.css?inline';
 
 vi.mock('../components/MapSurface', async () => {
@@ -80,7 +84,6 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
     dialog: MapDialogKind.None,
     deleting: false,
     paletteVersion: 0,
-    propertiesOpen: false,
     propertiesStatus: TablePanelStatus.NoTarget,
     propertyRows: [],
     passMarks: [],
@@ -265,9 +268,7 @@ describe('左侧栏外壳', () => {
 describe('属性页四态', () => {
   // 加载中：转圈 + 「正在加载地图属性…」
   it('加载中显示正在加载地图属性…', () => {
-    const store = new Store<IMapPanelViewState>(
-      createViewState({ propertiesStatus: TablePanelStatus.Loading }),
-    );
+    const store = new Store<IMapPanelViewState>(createViewState({ propertiesStatus: TablePanelStatus.Loading }));
 
     render(<MapPanelView {...createViewProps(store)} />);
 
@@ -295,9 +296,7 @@ describe('属性页四态', () => {
 
   // 未打开地图：整块空态，不是空白表单
   it('未打开地图时显示整块空态', () => {
-    const store = new Store<IMapPanelViewState>(
-      createViewState({ propertiesStatus: TablePanelStatus.NoTarget }),
-    );
+    const store = new Store<IMapPanelViewState>(createViewState({ propertiesStatus: TablePanelStatus.NoTarget }));
 
     render(<MapPanelView {...createViewProps(store)} />);
 
@@ -454,3 +453,52 @@ describe('左侧栏折叠与缩放', () => {
   });
 });
 
+describe('��??�^�^?�ʔ�?', () => {
+  // ��??�_���������F�ʔW?��ؓ�����?�i�ʔ�?�C�s�������{�n store�j
+  it('��??�_���������W?������?', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(MAP_LAYOUT_PREFS_PATH, '{"railCollapsed":true}');
+
+    const system = await createMapHarness(fs);
+    const panels: MapPanel[] = [];
+    const type = createMapPanelType({
+      listMaps: async () => [{ id: 'm1', name: '�n?��' }],
+      openMap: async (mapId: string) => createMapDocument({ id: mapId, name: mapId }),
+      saveMapData: async (): Promise<void> => {},
+      propertiesSchema: PROPERTY_SCHEMA,
+      readProperties: async (): Promise<Record<string, unknown>> => ({ name: 'a', level: 1 }),
+    });
+
+    system.shellSystem.registerPanelType({
+      id: type.id,
+      name: type.name,
+      icon: type.icon,
+      create: (param: IEditorPanelFactoryParam): IEditorPanel => {
+        const panel = type.create(param);
+
+        if (panel instanceof MapPanel) panels.push(panel);
+        return panel;
+      },
+    });
+
+    const tabId = system.shellSystem.listTabs()[0].id;
+
+    await system.shellSystem.openPanelInTab(tabId, MAP_PANEL_TYPE_ID, { target: { mapId: 'm1' } });
+
+    const panel = panels[0];
+
+    await vi.waitFor(() => expect(panel['store'].state.status).toBe(MapPanelStatus.Ready));
+
+    render(createElement(panel.render()));
+
+    expect(screen.queryByTestId('map-rail-panel')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('map-rail-tab-properties'));
+
+    await waitFor(() => expect(screen.getByTestId('map-rail-panel')).not.toBeNull());
+
+    expect(screen.getByTestId('map-rail-page-properties')).not.toBeNull();
+    expect(panel['store'].state.railCollapsed).toBe(false);
+  });
+});

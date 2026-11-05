@@ -40,7 +40,6 @@ import { MapFavoriteBar } from './MapFavoriteBar';
 import { MapLayerDialog, MapNewDialog } from './dialogs';
 import { MapEmptyState } from './MapEmptyState';
 import { MapMaterialPanel } from './MapMaterialPanel';
-import { MapPropertiesDrawer } from './MapPropertiesDrawer';
 import { MapPropertiesPage } from './MapPropertiesPage';
 import { MapRail } from './MapRail';
 import { MapToolbar } from './MapToolbar';
@@ -128,10 +127,6 @@ export interface IMapPanelViewProps {
   onOpenDialog?(kind: MapDialogKind): void;
   /** 关闭受控弹窗 */
   onCloseDialog?(): void;
-  /** 打开地图属性抽屉 */
-  onOpenProperties?(): void;
-  /** 关闭地图属性抽屉 */
-  onCloseProperties?(): void;
   /**
    * 点左侧栏图标条入口
    * @param page 目标页面
@@ -628,12 +623,10 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         mapSummaries={view.summaries}
         currentMapId={currentMapId}
         canCreateMap={props.canCreateMap ?? false}
-        canOpenProperties={props.canOpenProperties ?? false}
         unsaved={view.unsaved}
         saving={view.saving}
         onSelectMap={(mapId): void => props.onSelectMap?.(mapId)}
         onOpenCreate={(): void => props.onOpenDialog?.(MapDialogKind.New)}
-        onOpenProperties={(): void => props.onOpenProperties?.()}
         onSave={props.onSave}
         onRetry={props.onRetry}
         showEditRow={showEditRow}
@@ -821,15 +814,6 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
           onChoose={props.onCloseChoice ?? noop}
         />
       ) : null}
-      <MapPropertiesDrawer
-        open={view.propertiesOpen}
-        status={view.propertiesStatus}
-        rows={view.propertyRows}
-        error={view.propertiesError}
-        onChange={props.onPropertyChange ?? noop}
-        onRetry={props.onPropertiesRetry ?? noop}
-        onClose={props.onCloseProperties ?? noop}
-      />
     </div>
   );
 }

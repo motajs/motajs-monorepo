@@ -456,7 +456,6 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       dialog: MapDialogKind.None,
       deleting: false,
       paletteVersion: 0,
-      propertiesOpen: false,
       propertiesStatus: TablePanelStatus.NoTarget,
       propertyRows: [],
       propertiesError: undefined,
@@ -536,10 +535,13 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         },
         onOpenDialog: (kind): void => this.openDialog(kind),
         onCloseDialog: (): void => this.closeDialog(),
-        onOpenProperties: (): void => {
-          void this.openProperties();
+        onSelectRailPage: (page): void => this.setRailPage(page),
+        onCollapseRail: (): void => this.setRailCollapsed(true),
+        onRailWidthChange: (width): void => this.setRailWidth(width),
+        onRailWidthCommit: (width): void => {
+          this.setRailWidth(width);
+          void this.saveRailPreferences();
         },
-        onCloseProperties: (): void => this.closeProperties(),
         onAboveLayerOpacityChange: (value): void => this.setAboveLayerOpacity(value),
         onCommitCells: (writes): void => {
           const layerId = this.currentLayerId;
@@ -1057,6 +1059,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         pendingConflict: undefined,
       });
       this.refreshPassMarks();
+      void this.openPropertiesPage();
       void this.loadTilePreferences();
       await this.refreshTileImageSources();
       await this.loadSummaries();
@@ -1451,6 +1454,8 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     this.railPreferences = { ...this.railPreferences, page, collapsed: false };
     this.publish({ railPage: page, railCollapsed: false });
     void this.saveRailPreferences();
+
+    if (page === MapRailPage.Properties) void this.openPropertiesPage();
   }
 
   /**
@@ -2084,6 +2089,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         notice: undefined,
       });
       this.refreshPassMarks();
+      void this.openPropertiesPage();
       void this.loadTilePreferences();
       await this.refreshTileImageSources();
 
@@ -2295,27 +2301,16 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   }
 
   /**
-   * 「地图属性」入口的承接方法：打开抽屉，并在属性域尚未读取时读一次宿主
+   * 属性页按需读取：当前页是属性、且属性域尚未读取时读一次宿主
    *
-   * 已经读过就只开抽屉、不重读，保住用户还没保存的属性改动；没有 schema 或读取能力时不开抽屉。
+   * 已读 / 读取中 / 失败都不重读，避免覆盖用户还没保存的字段改动；没有 schema 或读取能力时
+   * `MapPanel.loadProperties` 自己会保持「尚未读取」。它不改当前页，切页由 `MapPanel.setRailPage` 负责。
    */
-  async openProperties(): Promise<void> {
-    const document = this.document;
+  async openPropertiesPage(): Promise<void> {
+    if (this.store.state.railPage !== MapRailPage.Properties) return;
+    if (this.propertiesStatus !== TablePanelStatus.NoTarget) return;
 
-    if (document === undefined) return;
-    if (this.capabilities.propertiesSchema === undefined) return;
-    if (this.capabilities.readProperties === undefined) return;
-
-    this.publish({ propertiesOpen: true });
-
-    if (this.propertiesStatus === TablePanelStatus.NoTarget) await this.loadProperties();
-  }
-
-  /**
-   * 关闭属性抽屉：只关抽屉，不写盘、不丢内存改动、不登记撤销
-   */
-  closeProperties(): void {
-    this.publish({ propertiesOpen: false });
+    await this.loadProperties();
   }
 
   /**
@@ -2387,6 +2382,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
   async initialize(): Promise<void> {
     await this.loadRailPreferences();
+    await this.openPropertiesPage();
   }
 
   async dispose(): Promise<void> {

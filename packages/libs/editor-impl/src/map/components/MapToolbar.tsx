@@ -23,8 +23,6 @@ export interface IMapToolbarProps {
   readonly currentMapId?: string;
   /** 宿主是否注入新建地图能力 */
   readonly canCreateMap: boolean;
-  /** 宿主是否注入地图属性能力；为 false 时属性入口禁用 */
-  readonly canOpenProperties: boolean;
   /** 是否存在尚未保存的改动 */
   readonly unsaved: boolean;
   /** 是否正在保存 */
@@ -36,8 +34,6 @@ export interface IMapToolbarProps {
   onSelectMap(mapId: string): void;
   /** 打开新建地图弹窗 */
   onOpenCreate(): void;
-  /** 打开地图属性抽屉 */
-  onOpenProperties(): void;
   /** 手动保存当前地图 */
   onSave(): void;
   /** 重新读取当前地图或地图清单 */
@@ -360,7 +356,6 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
     props.status === MapPanelStatus.Error ||
     props.status === MapPanelStatus.ListError ||
     props.status === MapPanelStatus.ListLoading;
-  const canUseProperties = props.canOpenProperties && editing;
   const canSave = editing && props.unsaved && !props.saving;
   const layerDisabled = !editing || props.layers.length === 0;
   const canAddLayer = props.canAddLayer && editing;
@@ -416,20 +411,6 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
             未保存
           </span>
         ) : null}
-        <Tooltip title={props.canOpenProperties ? undefined : '当前项目未提供地图属性配置。'}>
-          <span className="emap-tooltip-wrap">
-            <Button
-              size="small"
-              autoInsertSpace={false}
-              disabled={!canUseProperties}
-              title={props.canOpenProperties ? undefined : '当前项目未提供地图属性配置。'}
-              data-test-id="map-properties"
-              onClick={props.onOpenProperties}
-            >
-              地图属性
-            </Button>
-          </span>
-        </Tooltip>
         <Button
           type="primary"
           size="small"

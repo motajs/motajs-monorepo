@@ -866,9 +866,7 @@ export interface IMapPanelViewState {
   readonly pendingConflict?: IMapPendingConflict;
   /** 关闭三态的展示态；没有等待中的关闭询问时为 undefined */
   readonly closeDialog?: IMapCloseDialogState;
-  /** 地图属性抽屉是否打开 */
-  readonly propertiesOpen: boolean;
-  /** 属性域的加载状态；`TablePanelStatus.NoTarget` 表示尚未读取 */
+  /** 地图属性页的加载状态；`TablePanelStatus.NoTarget` 表示尚未读取 */
   readonly propertiesStatus: TablePanelStatus;
   /** 属性表单的行树；尚未读取、读取失败或没有字段时为空数组 */
   readonly propertyRows: readonly ITableRowNode[];
