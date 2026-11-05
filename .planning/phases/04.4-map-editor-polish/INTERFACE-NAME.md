@@ -91,8 +91,8 @@
 |------|------|----------|------|
 | `IMapEditorCapabilities.saveMapList` | 可选接口方法，`(summaries: readonly IMapSummary[]) => Promise<void>` | `packages/libs/editor-impl/src/map/types.ts` | 把整份地图清单（顺序 + 显示名）写回宿主自己的清单文件；只写清单，不碰任何地图数据文件。 |
 | `IMapEditorCapabilities.deleteMap` | 可选接口方法，`(mapId: string) => Promise<void>` | 同上 | 删除一张地图（宿主自己解析文件路径并删文件、从清单移除）；不可撤销，失败整体抛错。 |
-| `MapPanel.persistMapList` | 方法，`(summaries: readonly IMapSummary[]) => Promise<void>` | `packages/libs/editor-impl/src/map/mapPanel.ts` | 列表写回的唯一入口：先乐观更新 `summaries`，再串行调用 `IMapEditorCapabilities.saveMapList`；失败时保留乐观顺序并发布错误，等用户重试。 |
-| `MapPanel.writeMapList` | 私有方法，`(summaries: readonly IMapSummary[]) => Promise<void>` | 同上 | 真正执行一次清单写回并处理失败发布；由 `MapPanel.persistMapList` 的写链调用，不对外暴露。 |
+| `MapPanel.persistMapList` | 方法，`(summaries: readonly IMapSummary[]) => Promise<boolean>` | `packages/libs/editor-impl/src/map/mapPanel.ts` | 列表写回的唯一入口：先乐观更新 `summaries`，再串行调用 `IMapEditorCapabilities.saveMapList`；失败时保留乐观顺序并发布错误，等用户重试；返回本次写回是否成功（写链需要该结果）。名称未变，仅返回类型由 `Promise<void>` 收紧为 `Promise<boolean>`。 |
+| `MapPanel.writeMapList` | 私有方法，`(summaries: readonly IMapSummary[], token: number) => Promise<boolean>` | 同上 | 真正执行一次清单写回并处理失败发布；由 `MapPanel.persistMapList` 的写链调用，不对外暴露。名称未变，仅返回类型由 `Promise<void>` 收紧为 `Promise<boolean>` 并新增 `token` 参数（旧写回晚兑现时不覆盖新状态）。 |
 | `mapListWriteChain` | 私有实例字段，`Promise<void>` | 同上 | 列表写回的串行链：后一次写回挂在前一次之后，保证快速连续排序按序落盘。 |
 | `mapListWriteToken` | 私有实例字段，`number` | 同上 | 列表写回的「最新一次」令牌：旧写回完成时若令牌已过期，不覆盖更新的内存状态。 |
 | `MapPanel.reorderMaps` | 方法，`(from: number, to: number) => void` | 同上 | 地图排序：用 `moveItem` 重排 `summaries`，再经 `MapPanel.persistMapList` 写回；原地不动时不写盘。 |
@@ -146,7 +146,7 @@
 | `normalizeRailPreferences` | 自由函数，`(raw: unknown) => IRailPreferences` | 同上 | 任意输入 → 合法偏好，绝不抛错：数值型越界夹到 240–480，缺失 / 非数 / 非法页面值回退默认（320 / 属性 / 展开）。 |
 | `serializeRailPreferences` | 自由函数，`(preferences: IRailPreferences) => Record<string, unknown>` | 同上 | 只按白名单字段序列化，用 `Object.create(null)` 防原型污染；字段名取三个 `MAP_LAYOUT_PREFS_*_KEY` 常量。 |
 | `toRailPageText` | 自由函数，`(page: MapRailPage) => string` | 同上 | 把内存枚举映射成偏好文件里的字符串（`'properties'` / `'maps'` / `'layers'`）。 |
-| `parseRailPage` | 自由函数，`(text: unknown) => MapRailPage` | 同上 | 把偏好文件里的字符串解析回枚举；无法识别时回退 `MapRailPage.Properties`。 |
+| `parseRailPage` | 自由函数，`(text: unknown) => MapRailPage 或 undefined` | 同上 | 把偏好文件里的字符串解析回枚举；无法识别时返回 `undefined`，由 `normalizeRailPreferences` 统一回退到属性页。名称未变，仅返回类型比原表描述更明确（回退动作不在本函数内）。 |
 | `IMapPanelViewState.railWidth` | 视图状态字段，`readonly number`（必填） | `packages/libs/editor-impl/src/map/types.ts` | 左侧栏内容面板宽度（像素）；拖动中实时变化，`pointerup` 才写回偏好。 |
 | `IMapPanelViewState.railPage` | 视图状态字段，`readonly MapRailPage`（必填） | 同上 | 当前选中的左侧栏页；切换页时同步写回偏好。 |
 | `IMapPanelViewState.railCollapsed` | 视图状态字段，`readonly boolean`（必填） | 同上 | 左侧栏是否折叠；折叠时面板不挂载，图标条常驻。 |
@@ -260,7 +260,8 @@
 | `IMapListRowProps.current` | props 成员，`boolean` | 同上 | 是否当前行；当前行加浅蓝底 + 2px accent 左侧条，点击无操作。 |
 | `IMapListRowProps.editing` | props 成员，`boolean` | 同上 | 是否处于内联改名态；为真时标题位置换成 `Input`，行高可增至 48px。 |
 | `IMapListRowProps.disabled` | props 成员，`boolean` | 同上 | 整行是否禁用（如拖拽期间其它行不可点、未打开地图时的禁用态）。 |
-| `IMapListRowProps.nameTestId` | props 成员，`'name'` 或 `'title'` | 同上 | 名称元素的 id 后缀用哪一个：地图页用 `title`（`map-list-title-{id}`），图层页用 `name`（`map-layer-name-{id}`）。 |
+| `IMapListRowProps.dragging` | props 成员，`boolean`（可选，缺省 `false`） | 同上 | 该行是否正被拖动；为真时行加 `.is-dragging`（`opacity: 0.4`）并把视觉隐藏的拖动说明挂到 `aria-describedby`。Plan 06 为拖拽视觉与无障碍补的字段，Plan 08 不传。名称未变。 |
+| `IMapListRowProps.nameTestId` | props 成员，`boolean`（可选，缺省 `false`） | 同上 | 名称元素的 id 后缀用哪一个：为真（图层页）用 `name`（`map-layer-name-{id}`），为假或缺省（地图页）用 `title`（`map-list-title-{id}`）。名称未变，仅类型由初稿的 `'name' \| 'title'` 字面量联合收敛为布尔。 |
 | `IMapListRowProps.testIdPrefix` | props 成员，`string`（默认 `'map-list'`） | 同上 | 测试 id 前缀：地图页 `map-list`，图层页 `map-layer`；`{prefix}-row-{id}` / `{prefix}-rename-input` / `{prefix}-rename-error` 都随它变。 |
 | `IMapListRowProps.renameDisabled` | props 成员，`boolean` | 同上 | 改名按钮是否禁用（宿主未注入 `saveMapList` 时）。 |
 | `IMapListRowProps.renameDisabledTitle` | props 成员，`string` | 同上 | 改名禁用时的 `title` / tooltip 文案。 |
