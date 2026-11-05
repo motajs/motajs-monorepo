@@ -784,7 +784,7 @@ Plans:
 **Goal**: 把地图编辑器遗留的细节问题收口并完成阶段收尾。**具体范围在 discuss-phase 中确定**；已知线索见 `04.1-UAT.md` 末尾的未验收项、`04.1-31-SUMMARY.md` 的「未验收」表与 `04.1-map-render-layout/deferred-items.md`。
 **Requirements**: TBD（讨论后确认）
 **Depends on**: Phase 04.1（地图渲染与布局）、Phase 04.3（资源写缓冲）
-**Plans:** 7/9 plans executed
+**Plans:** 8/9 plans executed
 
 Plans:
 **Wave 1**
@@ -814,7 +814,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 04.4-08-PLAN.md — 图层管理页与工具栏显示（至少一层、底层在前、title + floorId）
+- [x] 04.4-08-PLAN.md — 图层管理页与工具栏显示（至少一层、底层在前、title + floorId）
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
@@ -836,6 +836,6 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.1. 地图渲染与布局重做 (INSERTED) | 40/40 | Complete | 2026-10-27 |
 | 4.2. 面板内容解耦与文件资源管理器 (INSERTED) | 20/21 | In Progress|  |
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
-| 4.4. 地图编辑器细节收尾 (INSERTED) | 7/9 | In Progress|  |
+| 4.4. 地图编辑器细节收尾 (INSERTED) | 8/9 | In Progress|  |
 | 5. 代码编辑 | 0/TBD | Not started | - |
 | 6. 事件编辑器 | 0/TBD | Not started | - |
