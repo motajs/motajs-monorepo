@@ -36,7 +36,7 @@ Current Plan: 8
 Total Plans in Phase: 9
 Status: Phase 04.4 in progress（6/9 plan complete）
 Next phase: 04.4-06 — 地图管理页与共用行（改名 / 拖拽 / 删除确认）
-Last activity: 2026-11-05 - Completed quick task 261105-sqg: 修复 04.4 遗留 lint 报错
+Last activity: 2026-11-05 - Completed quick task 261105-uf3: editor-dev 测试超时提到 15 秒
 
 Progress: [█████████░] 95%
 
@@ -596,6 +596,7 @@ None yet.
 | 261105-mp6 | 在开发宿主演示数据中新增一张 13×13 地图（`exact13` / 十三格观察图），用于观察地图区比例与滚动条 | 2026-11-05 | 30f4ff1 | [261105-mp6-13x13](./quick/261105-mp6-13x13/) |
 | 261105-q63 | 修复收起侧栏后图标条仍高亮当前页导致的误导 | 2026-11-05 | 5c0227d | [261105-q63-rail-highlight](./quick/261105-q63-rail-highlight/) |
 | 261105-sqg | 修复 04.4 遗留的 12 条 lint 报错（测试中的 `document` 全局与 `MapToolbar` 多行三元） | 2026-11-05 | e426afa | [261105-sqg-04-4-lint-document-lint-fix](./quick/261105-sqg-04-4-lint-document-lint-fix/) |
+| 261105-uf3 | 把 `@motajs/editor-dev` 的 vitest `testTimeout` 提到 15 秒 | 2026-11-05 | 42bfa36 | [261105-uf3-editor-dev-vitest-testtimeout-15-test-ti](./quick/261105-uf3-editor-dev-vitest-testtimeout-15-test-ti/) |
 
 ### Roadmap Evolution
 
