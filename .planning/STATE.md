@@ -36,7 +36,7 @@ Current Plan: 5
 Total Plans in Phase: 9
 Status: Phase 04.4 in progress（4/9 plan complete）
 Next phase: 04.4-05 — 左侧栏外壳与属性页（MapRail + MapPropertiesPage）
-Last activity: 2026-11-05 - Completed quick task 261105-m2x: 修复左侧栏可用宽度漏算 40px 图标条，导致地图右侧被裁 41px
+Last activity: 2026-11-05 - Completed quick task 261105-mp6: 新增 13×13 演示地图 exact13
 
 Progress: [█████████░] 95%
 
@@ -579,6 +579,7 @@ None yet.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 261105-m2x | 修复左侧栏可用宽度漏算 40px 图标条，导致地图右侧被裁 41px | 2026-11-05 | 4e66c1c | [261105-m2x-40px-41px](./quick/261105-m2x-40px-41px/) |
+| 261105-mp6 | 在开发宿主演示数据中新增一张 13×13 地图（`exact13` / 十三格观察图），用于观察地图区比例与滚动条 | 2026-11-05 | 30f4ff1 | [261105-mp6-13x13](./quick/261105-mp6-13x13/) |
 
 ### Roadmap Evolution
 
