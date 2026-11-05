@@ -215,7 +215,7 @@ describe('左侧栏外壳', () => {
   it('默认展开且默认页是属性页', () => {
     const store = new Store<IMapPanelViewState>(createViewState());
 
-    render(<MapPanelView {...createViewProps(store)} />);
+    const { container } = render(<MapPanelView {...createViewProps(store)} />);
 
     expect(screen.getByTestId('map-rail')).not.toBeNull();
     expect(screen.getByTestId('map-rail-bar')).not.toBeNull();
@@ -231,7 +231,7 @@ describe('左侧栏外壳', () => {
     expect(screen.getByTestId('map-rail-bar').querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(1);
     expect(screen.getByTestId('map-rail-page-properties')).not.toBeNull();
     expect(screen.getByText('属性')).not.toBeNull();
-    expect(document.querySelectorAll('.emap-rail-header')).toHaveLength(1);
+    expect(container.ownerDocument.querySelectorAll('.emap-rail-header')).toHaveLength(1);
   });
 
   // 点入口只上报；当前页标记由外部 page 决定，组件不持本地状态
@@ -369,7 +369,7 @@ describe('属性页四态', () => {
 });
 
 describe('左侧栏折叠与缩放', () => {
-  // 折叠后焦点回到当前页入口，不落到 document.body
+  // 折叠后焦点回到当前页入口，不落到 body
   it('折叠后焦点回到当前页入口', () => {
     const store = new Store<IMapPanelViewState>(createViewState());
     const onCollapseRail = (): void => {
@@ -383,8 +383,9 @@ describe('左侧栏折叠与缩放', () => {
     });
 
     expect(screen.queryByTestId('map-rail-panel')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId('map-rail-tab-properties'));
-    expect(document.activeElement).not.toBe(document.body);
+    const propertiesTab = screen.getByTestId('map-rail-tab-properties');
+    expect(propertiesTab.ownerDocument.activeElement).toBe(propertiesTab);
+    expect(propertiesTab.ownerDocument.activeElement).not.toBe(propertiesTab.ownerDocument.body);
     // 折叠后按钮不再高亮，但焦点仍回到记住的那一页入口
     expect(screen.getByTestId('map-rail-tab-properties').classList.contains('is-current')).toBe(false);
     expect(screen.getByTestId('map-rail-bar').querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(0);

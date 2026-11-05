@@ -48,7 +48,7 @@ async function openRenameInput(mapId: string): Promise<HTMLInputElement> {
 
   const input = screen.getByTestId<HTMLInputElement>('map-list-rename-input');
 
-  await waitFor(() => expect(document.activeElement).toBe(input));
+  await waitFor(() => expect(input.ownerDocument.activeElement).toBe(input));
 
   return input;
 }
@@ -82,7 +82,7 @@ describe('内联改名', () => {
 
     expect(onRenameMap).toHaveBeenCalledWith('m1', '新名字');
     expect(screen.queryByTestId('map-list-rename-input')).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('map-list-title-m1')));
+    await waitFor(() => expect(input.ownerDocument.activeElement).toBe(screen.getByTestId('map-list-title-m1')));
   });
 
   // Esc 取消：不提交、退出编辑态、焦点回到标题按钮
@@ -98,7 +98,7 @@ describe('内联改名', () => {
 
     expect(onRenameMap).not.toHaveBeenCalled();
     expect(screen.queryByTestId('map-list-rename-input')).toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('map-list-title-m1')));
+    await waitFor(() => expect(input.ownerDocument.activeElement).toBe(screen.getByTestId('map-list-title-m1')));
   });
 
   // 空名：行内错误、保持编辑态、不提交

@@ -449,7 +449,9 @@ describe('删除地图弹窗', () => {
 
     render(<MapPanelView {...createViewProps(store)} />);
 
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('map-list-delete-cancel')));
+    const cancelButton = screen.getByTestId('map-list-delete-cancel');
+
+    await waitFor(() => expect(cancelButton.ownerDocument.activeElement).toBe(cancelButton));
   });
 
   // 删除中：两个按钮禁用、主按钮文字变「删除中…」、弹窗不关闭

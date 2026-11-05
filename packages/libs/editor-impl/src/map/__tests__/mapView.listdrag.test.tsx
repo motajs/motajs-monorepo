@@ -120,10 +120,11 @@ function createProps(overrides: Partial<IMapListPageProps> = {}): IMapListPagePr
 
 /**
  * 取插入线元素
+ * @param scope 查询范围元素（取它的 ownerDocument）
  * @returns 插入线；不存在时为 null
  */
-function insertLine(): Element | null {
-  return document.querySelector('.emap-map-list-insert');
+function insertLine(scope: Element): Element | null {
+  return scope.ownerDocument.querySelector('.emap-map-list-insert');
 }
 
 beforeEach(() => {
@@ -150,7 +151,7 @@ describe('拖拽排序', () => {
     expect(row.classList.contains('is-dragging')).toBe(true);
     expect(screen.getByTestId('map-list').getAttribute('aria-grabbed')).toBe('true');
     expect(describedBy).not.toBeNull();
-    expect(document.getElementById(describedBy ?? '')).not.toBeNull();
+    expect(row.ownerDocument.getElementById(describedBy ?? '')).not.toBeNull();
   });
 
   // 移到第二行下方 → 插入线出现；松手上报归一后的目标下标并清掉视觉状态
@@ -164,13 +165,13 @@ describe('拖拽排序', () => {
     fireEvent.pointerDown(handle, { clientY: 10, pointerId: 1 });
     fireEvent.pointerMove(handle, { clientY: 50, pointerId: 1 });
 
-    expect(insertLine()).not.toBeNull();
+    expect(insertLine(screen.getByTestId('map-list'))).not.toBeNull();
 
     fireEvent.pointerUp(handle, { clientY: 50, pointerId: 1 });
 
     expect(onReorderMaps).toHaveBeenCalledWith(0, 1);
     expect(screen.getByTestId('map-list-row-m1').classList.contains('is-dragging')).toBe(false);
-    expect(insertLine()).toBeNull();
+    expect(insertLine(screen.getByTestId('map-list'))).toBeNull();
     expect(screen.getByTestId('map-list').getAttribute('aria-grabbed')).toBeNull();
   });
 
@@ -200,7 +201,7 @@ describe('拖拽排序', () => {
     fireEvent.pointerMove(handle, { clientY: -10, pointerId: 1 });
 
     expect(screen.getByTestId('map-list-row-m1').classList.contains('is-dragging')).toBe(false);
-    expect(insertLine()).toBeNull();
+    expect(insertLine(screen.getByTestId('map-list'))).toBeNull();
 
     fireEvent.pointerUp(handle, { clientY: -10, pointerId: 1 });
 
@@ -221,7 +222,7 @@ describe('拖拽排序', () => {
     fireEvent.pointerUp(handle, { clientY: 40, pointerId: 1 });
 
     expect(onReorderMaps).not.toHaveBeenCalled();
-    expect(insertLine()).toBeNull();
+    expect(insertLine(screen.getByTestId('map-list'))).toBeNull();
   });
 
   // 指针被取消同样不重排
