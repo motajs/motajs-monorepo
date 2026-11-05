@@ -643,6 +643,38 @@ describe('地图画布视口化', () => {
     expect(screen.getByTestId('map-canvas-spacer').style.height).toBe('1248px');
   });
 
+  // 小数档只给滚动视口与占位层取整：1.1 / 1.3 / 1.35 的内联尺寸是 458 / 541 / 562，画布本体仍是小数
+  it('小数档的视口与占位层取整，画布本体保持小数', () => {
+    const document = createMapDocument();
+    const zoomValues = [1.1, 1.3, 1.35];
+    const expectedViewportWidths = ['458px', '541px', '562px'];
+    const expectedCanvasNumbers = [457.6, 540.8, 561.6];
+
+    for (let index = 0; index < zoomValues.length; index += 1) {
+      const layout = resolveMapLayout({ zoom: zoomValues[index], viewportColumns: 13, viewportRows: 13 });
+      const model = createModel(document, {
+        width: layout.canvasWidth,
+        height: layout.canvasHeight,
+        zoom: zoomValues[index],
+      });
+      const rendered = render(<MapCanvas {...createCanvasProps({ document, model })} />);
+      const viewport = screen.getByTestId('map-canvas-viewport');
+      const spacer = screen.getByTestId('map-canvas-spacer');
+      const canvas = screen.getByTestId('map-canvas');
+
+      expect(viewport.style.width).toBe(expectedViewportWidths[index]);
+      expect(viewport.style.height).toBe(expectedViewportWidths[index]);
+      expect(spacer.style.width).toBe(expectedViewportWidths[index]);
+      expect(spacer.style.height).toBe(expectedViewportWidths[index]);
+      expect(canvas.style.width).toBe(`${layout.canvasWidth}px`);
+      expect(canvas.style.height).toBe(`${layout.canvasHeight}px`);
+      expect(Number.parseFloat(canvas.style.width)).toBeCloseTo(expectedCanvasNumbers[index], 5);
+      expect(canvas.style.width).not.toBe(expectedViewportWidths[index]);
+
+      rendered.unmount();
+    }
+  });
+
   // 15 × 9 的布局给出 480 × 288 的模型，画布照模型尺寸铺开而不是永远 13 × 13
   it('画布尺寸跟随布局给出的模型宽高', () => {
     const document = createWideMapDocument(40, 26);

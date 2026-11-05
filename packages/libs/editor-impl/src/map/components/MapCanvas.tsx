@@ -1,6 +1,7 @@
 import { KeyboardEvent, PointerEvent, ReactElement, useEffect, useId, useRef, useState } from 'react';
 import { MAP_CELL_SIZE, MAP_RULER_SIZE } from '../constants';
 import { buildFillWrites, buildRectWrites, buildStrokeWrites } from '../model/brush';
+import { resolveCanvasBox } from '../model/canvasBox';
 import { resolveCellMetrics, resolvePointerCell } from '../model/cellMetrics';
 import { IPaintWrite } from '../model/document';
 import { fillConnectedPositions } from '../model/fill';
@@ -273,9 +274,11 @@ export function MapCanvas(props: IMapCanvasProps): ReactElement {
   const contentWidth = props.bigMap ? canvasWidth : Math.max(canvasWidth, document.width * cellWidth);
   const contentHeight = props.bigMap ? canvasHeight : Math.max(canvasHeight, document.height * cellHeight);
   // 地图区外框 = 标尺 + 画布；大地图没有标尺，外框等于画布（D-43）
+  // 外框 / 滚动视口 / 占位层只取整成整数像素；画布本体仍是「32 × 缩放」的精确小数，避免改变可见列数与渲染尺寸
   const ruler = props.bigMap ? 0 : MAP_RULER_SIZE;
-  const regionWidth = canvasWidth + ruler;
-  const regionHeight = canvasHeight + ruler;
+  const box = resolveCanvasBox(canvasWidth, canvasHeight, contentWidth, contentHeight);
+  const regionWidth = box.viewportWidth + ruler;
+  const regionHeight = box.viewportHeight + ruler;
 
   useEffect((): (() => void) => {
     return (): void => {
@@ -662,8 +665,8 @@ export function MapCanvas(props: IMapCanvasProps): ReactElement {
             position: 'absolute',
             top: ruler,
             left: ruler,
-            width: canvasWidth,
-            height: canvasHeight,
+            width: box.viewportWidth,
+            height: box.viewportHeight,
             overflow: 'auto',
           }}
           onScroll={handleScroll}
@@ -671,7 +674,7 @@ export function MapCanvas(props: IMapCanvasProps): ReactElement {
           <div
             className="emap-canvas-spacer"
             data-test-id="map-canvas-spacer"
-            style={{ position: 'relative', width: contentWidth, height: contentHeight }}
+            style={{ position: 'relative', width: box.spacerWidth, height: box.spacerHeight }}
           >
             <div
               className={canvasClass}
