@@ -39,6 +39,7 @@ import { MapBottomTabs } from './MapBottomTabs';
 import { MapFavoriteBar } from './MapFavoriteBar';
 import { MapLayerDialog, MapNewDialog } from './dialogs';
 import { MapEmptyState } from './MapEmptyState';
+import { MapLayerListPage } from './MapLayerListPage';
 import { MapListDeleteDialog } from './MapListDeleteDialog';
 import { MapListPage } from './MapListPage';
 import { MapMaterialPanel } from './MapMaterialPanel';
@@ -107,8 +108,6 @@ export interface IMapPanelViewProps {
   onClearRecent?(): void;
   /** 宿主是否注入新建地图能力；缺省视为没有 */
   readonly canCreateMap?: boolean;
-  /** 宿主是否注入新增图层能力；缺省视为没有 */
-  readonly canAddLayer?: boolean;
   /** 宿主是否注入地图列表写回能力；缺省视为没有 */
   readonly canSaveMapList?: boolean;
   /** 宿主是否注入删除地图能力；缺省视为没有 */
@@ -170,6 +169,26 @@ export interface IMapPanelViewProps {
   onConfirmDeleteMap?(): void;
   /** 删除弹窗取消：关闭弹窗、不改任何数据 */
   onCancelDeleteMap?(): void;
+  /**
+   * 提交图层改名
+   * @param layerId 要改名的图层标识
+   * @param name 用户输入的新名字
+   * @returns 行内错误文案；成功时为 null
+   */
+  onRenameLayer?(layerId: string, name: string): string | null;
+  /**
+   * 提交图层排序
+   * @param from 起始下标
+   * @param to 目标下标
+   */
+  onReorderLayers?(from: number, to: number): void;
+  /**
+   * 请求删除图层：直接删除，可撤销
+   * @param layerId 要删除的图层标识
+   */
+  onRequestDeleteLayer?(layerId: string): void;
+  /** 请求打开「新增图层」弹窗 */
+  onStartAddLayer?(): void;
   /**
    * 切换当前图层
    * @param layerId 目标图层标识
@@ -623,6 +642,18 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         onRetryList={(): void => props.onRetryList?.()}
       />
     );
+  } else if (view.railPage === MapRailPage.Layers) {
+    railContent = (
+      <MapLayerListPage
+        document={document}
+        currentLayerId={view.currentLayerId}
+        onRenameLayer={(layerId, name): string | null => props.onRenameLayer?.(layerId, name) ?? null}
+        onSelectLayer={(layerId): void => props.onSelectLayer?.(layerId)}
+        onReorderLayers={(from, to): void => props.onReorderLayers?.(from, to)}
+        onRequestDeleteLayer={(layerId): void => props.onRequestDeleteLayer?.(layerId)}
+        onStartAddLayer={(): void => props.onStartAddLayer?.()}
+      />
+    );
   }
 
   /**
@@ -685,7 +716,6 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         showEditRow={showEditRow}
         layers={layers}
         currentLayerId={view.currentLayerId}
-        canAddLayer={props.canAddLayer ?? false}
         brushMode={view.brushMode}
         passabilityVisible={view.passabilityVisible}
         bigMap={view.bigMap}

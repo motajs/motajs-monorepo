@@ -516,7 +516,6 @@ export class MapPanel implements IEditorPanel, IMapPanel {
           void this.answerCloseDialog(choice);
         },
         canCreateMap: this.capabilities.createMap !== undefined,
-        canAddLayer: true,
         canSaveMapList: this.capabilities.saveMapList !== undefined,
         canDeleteMap: this.capabilities.deleteMap !== undefined,
         canOpenProperties:
@@ -552,6 +551,16 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         onRetryList: (): void => {
           void this.loadSummaries();
         },
+        onRenameLayer: (layerId, name): string | null => this.renameLayer(layerId, name),
+        onReorderLayers: (from, to): void => {
+          const layer = this.document?.layers[from];
+
+          if (layer === undefined) return;
+
+          this.moveLayer(layer.id, to);
+        },
+        onRequestDeleteLayer: (layerId): void => this.removeLayer(layerId),
+        onStartAddLayer: (): void => this.openDialog(MapDialogKind.Layer),
         onAboveLayerOpacityChange: (value): void => this.setAboveLayerOpacity(value),
         onCommitCells: (writes): void => {
           const layerId = this.currentLayerId;

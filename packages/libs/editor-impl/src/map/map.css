@@ -1391,3 +1391,35 @@
   font-size: 12px;
   line-height: 1.4;
 }
+
+/* ==================== 图层管理页（页面容器与列表主体） ==================== */
+/* 行级类名复用 .emap-map-list-*：两页渲染同一个 MapListRow，只有一套行级 DOM 样式 */
+
+.emap-layer-list-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 列表是唯一滚动区；页头固定 32px，行与插入线都以它为定位上下文 */
+.emap-layer-list-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 拖拽落点指示线：2px accent 横线，不占行高、不加占位块 */
+.emap-layer-list-insert {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--editor-accent, #1677ff);
+  pointer-events: none;
+}

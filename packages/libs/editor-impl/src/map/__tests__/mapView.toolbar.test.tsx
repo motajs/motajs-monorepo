@@ -106,7 +106,6 @@ function createToolbarProps(overrides: Partial<IMapToolbarProps> = {}): IMapTool
     showEditRow: true,
     layers: document.layers,
     currentLayerId: 'layer-base',
-    canAddLayer: true,
     brushMode: MapBrushMode.Line,
     passabilityVisible: false,
     bigMap: false,
@@ -666,7 +665,6 @@ describe('地图面板视图装配', () => {
     render(
       <MapPanelView
         {...createViewProps(store, {
-          canAddLayer: true,
           onOpenDialog: (kind): void => setDialog(store, kind),
         })}
       />,

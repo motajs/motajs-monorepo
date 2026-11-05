@@ -44,8 +44,6 @@ export interface IMapToolbarProps {
   readonly layers: readonly IMapLayer[];
   /** 当前图层标识 */
   readonly currentLayerId?: string;
-  /** 宿主是否注入新增图层能力 */
-  readonly canAddLayer: boolean;
   /** 当前画笔模式 */
   readonly brushMode: MapBrushMode;
   /** 是否显示只读通行度叠加层 */
@@ -358,7 +356,8 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
     props.status === MapPanelStatus.ListLoading;
   const canSave = editing && props.unsaved && !props.saving;
   const layerDisabled = !editing || props.layers.length === 0;
-  const canAddLayer = props.canAddLayer && editing;
+  const addLayerDisabled = !editing;
+  const addLayerTitle = addLayerDisabled ? '打开一张地图后才能新增图层。' : undefined;
   const currentLayer = props.layers.find((layer) => layer.id === props.currentLayerId);
   const currentIndex = props.layers.findIndex((layer) => layer.id === props.currentLayerId);
   const hasLayerAbove = currentIndex >= 0 && currentIndex < props.layers.length - 1;
@@ -444,13 +443,14 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
               />
             )}
           </div>
-          <Tooltip title={props.canAddLayer ? undefined : '当前项目不支持新增图层。'}>
+          <Tooltip title={addLayerTitle}>
             <span className="emap-tooltip-wrap">
               <Button
                 size="small"
                 autoInsertSpace={false}
-                disabled={!canAddLayer}
-                title={props.canAddLayer ? undefined : '当前项目不支持新增图层。'}
+                disabled={addLayerDisabled}
+                title={addLayerTitle}
+                aria-label={addLayerTitle}
                 data-test-id="map-layer-add"
                 onClick={props.onOpenAddLayer}
               >
