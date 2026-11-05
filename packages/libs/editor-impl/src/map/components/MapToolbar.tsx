@@ -102,6 +102,11 @@ export interface IMapToolbarProps {
   readonly cellHeight?: number;
 }
 
+interface IMapToolbarSelectOption {
+  /** 选项的值：地图标识 */
+  readonly value?: string | number | null;
+}
+
 interface IMapViewControlsProps {
   /** 当前是否允许编辑 */
   readonly disabled: boolean;
@@ -146,6 +151,25 @@ interface IMapViewControlsProps {
  */
 function resolveLayerName(layer: IMapLayer, index: number): string {
   return layer.name.length === 0 ? `图层 ${index + 1}` : layer.name;
+}
+
+/**
+ * 渲染地图选择器的一段名称：title 主名 + 小字灰色 floorId
+ *
+ * 外层 `title` 与可访问名是「{title}（{floorId}）」，避免两段文字被读成两个无关项。
+ * @param summary 地图清单项
+ * @param testId 外层容器的 data-test-id
+ * @returns 两段文本
+ */
+function renderMapLabel(summary: IMapSummary, testId: string): ReactElement {
+  const label = `${summary.name}（${summary.id}）`;
+
+  return (
+    <span className="emap-toolbar-option" data-test-id={testId} title={label}>
+      <span className="emap-toolbar-option-title">{summary.name}</span>
+      <span className="emap-toolbar-option-floorid">{summary.id}</span>
+    </span>
+  );
 }
 
 /**
@@ -363,6 +387,25 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
   const hasLayerAbove = currentIndex >= 0 && currentIndex < props.layers.length - 1;
   const opacityDisabled = !editing || currentLayer === undefined || !hasLayerAbove;
   const currentName = props.mapSummaries.find((summary) => summary.id === props.currentMapId)?.name ?? '';
+  const currentSummary = props.mapSummaries.find((summary) => summary.id === props.currentMapId);
+
+  /**
+   * 地图选择器的搜索：输入串同时匹配显示名与 floorId（大小写不敏感）
+   * @param input 搜索输入
+   * @param option 当前候选选项
+   * @returns 该选项是否应保留
+   */
+  const filterMapOption = (input: string, option?: IMapToolbarSelectOption): boolean => {
+    const keyword = input.trim().toLowerCase();
+
+    if (keyword.length === 0) return true;
+
+    const summary = props.mapSummaries.find((item) => item.id === option?.value);
+
+    if (summary === undefined) return false;
+
+    return summary.name.toLowerCase().includes(keyword) || summary.id.toLowerCase().includes(keyword);
+  };
 
   return (
     <div className="emap-toolbar" data-test-id="map-toolbar">
@@ -372,16 +415,21 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
           <Select
             size="small"
             style={{ width: '100%' }}
-            showSearch={{ optionFilterProp: 'label' }}
+            showSearch={{ filterOption: filterMapOption }}
             disabled={selectDisabled}
             value={props.currentMapId}
             placeholder="暂无地图"
-            options={props.mapSummaries.map((summary) => ({ value: summary.id, label: summary.name }))}
-            labelRender={(): ReactElement => (
-              <span className="emap-toolbar-map-name" title={currentName}>
-                {currentName}
-              </span>
-            )}
+            options={props.mapSummaries.map((summary) => ({
+              value: summary.id,
+              label: renderMapLabel(summary, `map-toolbar-option-${summary.id}`),
+            }))}
+            labelRender={(): ReactElement =>
+              currentSummary === undefined ? (
+                <span className="emap-toolbar-option" data-test-id="map-toolbar-select-label" title={currentName} />
+              ) : (
+                renderMapLabel(currentSummary, 'map-toolbar-select-label')
+              )
+            }
             onChange={(value): void => props.onSelectMap(value)}
           />
         </span>

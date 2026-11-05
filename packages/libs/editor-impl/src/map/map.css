@@ -194,13 +194,34 @@
   max-width: 240px;
 }
 
-.emap-toolbar-map-name {
-  display: inline-block;
+/* 地图选择器的两段文本：title 13/400 + floorId 12/400 灰色，同排基线对齐、各自单行省略 */
+.emap-toolbar-option {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.emap-toolbar-option-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
   white-space: nowrap;
-  vertical-align: bottom;
+  text-overflow: ellipsis;
+}
+
+.emap-toolbar-option-floorid {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--editor-muted, #656d76);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: none;
 }
 
 .emap-toolbar-spacer {

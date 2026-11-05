@@ -266,8 +266,8 @@ describe('地图工具栏', () => {
     expect(screen.queryByTestId('map-bigmap')).not.toBeNull();
   });
 
-  // 地图名过长时通过 title 暴露全名
-  it('当前地图名过长时 title 等于全名', () => {
+  // 选中值显示 title + floorId，title 属性是完整串（旧 .emap-toolbar-map-name 断言已迁到新锚点）
+  it('选中值同时显示 title 与 floorId，title 等于完整串', () => {
     const longName = '这是一张名字非常非常长以至于必须省略显示的地图';
 
     render(
@@ -279,9 +279,95 @@ describe('地图工具栏', () => {
       />,
     );
 
-    const name = screen.getByTestId('map-select').querySelector('.emap-toolbar-map-name');
+    const label = screen.getByTestId('map-toolbar-select-label');
 
-    expect(name?.getAttribute('title')).toBe(longName);
+    expect(label.textContent).toContain(longName);
+    expect(label.textContent).toContain('m-long');
+    expect(label.getAttribute('title')).toBe(`${longName}（m-long）`);
+  });
+
+  // 下拉选项同样显示两段文本，title 为「{title}（{floorId}）」；选项只在展开时渲染
+  it('展开下拉后选项同时显示 title 与 floorId', async () => {
+    render(<MapToolbar {...createToolbarProps()} />);
+
+    fireEvent.mouseDown(screen.getByTestId('map-select').querySelector('.ant-select-content') as Element);
+
+    const option = await screen.findByTestId('map-toolbar-option-m1');
+
+    expect(option.textContent).toContain('地图一');
+    expect(option.textContent).toContain('m1');
+    expect(option.getAttribute('title')).toBe('地图一（m1）');
+    expect(screen.getByTestId('map-toolbar-option-m2').getAttribute('title')).toBe('地图二（m2）');
+  });
+
+  // 搜索同时匹配显示名与 floorId
+  it('搜索同时匹配 title 与 floorId', async () => {
+    render(<MapToolbar {...createToolbarProps()} />);
+
+    const select = screen.getByTestId('map-select');
+
+    fireEvent.mouseDown(select.querySelector('.ant-select-content') as Element);
+
+    const input = select.querySelector('input') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'm2' } });
+
+    await waitFor(() => expect(screen.queryByTestId('map-toolbar-option-m1')).toBeNull());
+    expect(screen.getByTestId('map-toolbar-option-m2')).not.toBeNull();
+
+    fireEvent.change(input, { target: { value: '地图一' } });
+
+    await waitFor(() => expect(screen.queryByTestId('map-toolbar-option-m2')).toBeNull());
+    expect(screen.getByTestId('map-toolbar-option-m1')).not.toBeNull();
+  });
+
+  // 图层切换条顺序 = 数组顺序（底层在前），不排序、不反转
+  it('图层切换条按数组顺序排列', () => {
+    render(<MapToolbar {...createToolbarProps()} />);
+
+    const labels = Array.from(screen.getByTestId('map-layer-mode').querySelectorAll('.ant-segmented-item-label')).map(
+      (element) => element.textContent,
+    );
+
+    expect(labels).toEqual(['基础层', '上层']);
+  });
+
+  // 「高于当前层」按数组下标判定：当前层是最上层时禁用，即使 zIndex 被故意写反
+  it('高于当前层按数组下标判定而不看 zIndex', () => {
+    const document = createMapDocument();
+    const reversed = [
+      { ...document.layers[0], zIndex: 10 },
+      { ...document.layers[1], zIndex: 0 },
+    ];
+
+    render(<MapToolbar {...createToolbarProps({ layers: reversed, currentLayerId: 'layer-base' })} />);
+
+    expect(screen.getByTestId('map-layer-opacity').querySelector('.ant-slider')?.className).not.toContain(
+      'ant-slider-disabled',
+    );
+
+    cleanup();
+    render(<MapToolbar {...createToolbarProps({ layers: reversed, currentLayerId: 'layer-upper' })} />);
+
+    expect(screen.getByTestId('map-layer-opacity').querySelector('.ant-slider')?.className).toContain(
+      'ant-slider-disabled',
+    );
+  });
+
+  // 新增图层只看有没有打开地图：没有文档时禁用并给出固定文案，有文档时可用
+  it('新增图层只在没有打开地图时禁用', () => {
+    render(<MapToolbar {...createToolbarProps({ status: MapPanelStatus.NotOpened, showEditRow: true })} />);
+
+    const disabledButton = screen.getByTestId<HTMLButtonElement>('map-layer-add');
+
+    expect(disabledButton.disabled).toBe(true);
+    expect(disabledButton.title).toBe('打开一张地图后才能新增图层。');
+    expect(disabledButton.getAttribute('aria-label')).toBe('打开一张地图后才能新增图层。');
+
+    cleanup();
+    render(<MapToolbar {...createToolbarProps()} />);
+
+    expect(screen.getByTestId<HTMLButtonElement>('map-layer-add').disabled).toBe(false);
   });
 
   // 未打开地图时第二行整行不渲染，第一行仍在
@@ -673,6 +759,54 @@ describe('地图面板视图装配', () => {
     fireEvent.click(screen.getByTestId('map-layer-add'));
 
     await waitFor(() => expect(screen.getByTestId('map-layer-dialog')).not.toBeNull());
+  });
+
+  // 工具栏加层按钮与图层面板页头是两个不同 id，同一面板里各只出现一次
+  it('工具栏加层与图层面板页头 id 各只出现一次', () => {
+    const store = new Store<IMapPanelViewState>(createViewState({ railPage: MapRailPage.Layers }));
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    expect(screen.getAllByTestId('map-layer-add')).toHaveLength(1);
+    expect(screen.getAllByTestId('map-layer-list-add')).toHaveLength(1);
+  });
+
+  // 回归闸门：本阶段不得删除或改名这些既有 test id
+  it('回归闸门的既有 test id 全部仍在', () => {
+    render(
+      <MapToolbar
+        {...createToolbarProps({
+          unsaved: true,
+          cellWidth: 32,
+          cellHeight: 32,
+          viewportColumns: 13,
+          viewportRows: 13,
+          onSetViewportSize: vi.fn(),
+        })}
+      />,
+    );
+
+    const ids = [
+      'map-select',
+      'map-new',
+      'map-save',
+      'map-unsaved',
+      'map-cell-size',
+      'map-layer-mode',
+      'map-layer-opacity',
+      'map-brush-mode',
+      'map-passability',
+      'map-bigmap',
+      'map-viewport-size',
+    ];
+
+    for (const id of ids) expect(screen.getByTestId(id), id).not.toBeNull();
+
+    cleanup();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 800 });
+    render(<MapToolbar {...createToolbarProps()} />);
+
+    expect(screen.getByTestId('map-view-menu')).not.toBeNull();
   });
 
   // 属性页由视图状态渲染，正文容器带 emap-properties-body
