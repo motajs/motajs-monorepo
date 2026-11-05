@@ -11,7 +11,7 @@ import {
   resolveGroupAtlasRect,
 } from '@motajs/editor-impl/map';
 import { describe, expect, it } from 'vitest';
-import { IMapFileRecord, toMapDocument } from '../backend/mapFiles';
+import { createMapCapabilities, IMapFileRecord, toMapDocument } from '../backend/mapFiles';
 import { MemoryBackend } from '../backend/memoryBackend';
 import {
   buildDemoTileCatalog,
@@ -552,5 +552,32 @@ describe('开发宿主演示地图记录', () => {
     ]) {
       expect(cells[y * 8 + x]).toBe(91);
     }
+  });
+
+  // 十三格观察图与默认视口等大：记录尺寸、推导高度、种子文件读回与清单条目四件事一次对上
+  it('13×13 地图存在且已进清单', async () => {
+    const record = findRecord('exact13');
+
+    expect(record.width).toBe(13);
+    expect(record.layers[0]).toHaveLength(13 * 13);
+
+    const document = toMapDocument(record, []);
+
+    expect(document.width).toBe(13);
+    expect(document.height).toBe(13);
+
+    const backend = new MemoryBackend();
+
+    await seedMapDemo(backend);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: buildDemoTileCatalog() });
+    const seeded = await capabilities.openMap('exact13');
+
+    expect(seeded.width).toBe(13);
+    expect(seeded.height).toBe(13);
+
+    const summaries = await capabilities.listMaps();
+
+    expect(summaries).toContainEqual({ id: 'exact13', name: '十三格观察图' });
   });
 });
