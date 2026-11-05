@@ -225,6 +225,10 @@ describe('左侧栏外壳', () => {
     expect(screen.getByTestId('map-rail-tab-layers').getAttribute('aria-label')).toBe('图层');
     expect(screen.getByTestId('map-rail-tab-properties').getAttribute('aria-current')).toBe('page');
     expect(screen.getByTestId('map-rail-tab-maps').getAttribute('aria-current')).toBeNull();
+    expect(screen.getByTestId('map-rail-tab-properties').classList.contains('is-current')).toBe(true);
+    expect(screen.getByTestId('map-rail-tab-maps').classList.contains('is-current')).toBe(false);
+    expect(screen.getByTestId('map-rail-tab-layers').classList.contains('is-current')).toBe(false);
+    expect(document.querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(1);
     expect(screen.getByTestId('map-rail-page-properties')).not.toBeNull();
     expect(screen.getByText('属性')).not.toBeNull();
     expect(document.querySelectorAll('.emap-rail-header')).toHaveLength(1);
@@ -264,6 +268,36 @@ describe('左侧栏外壳', () => {
     expect(screen.getByTestId('map-rail-tab-properties')).not.toBeNull();
     expect(screen.getByTestId('map-rail-tab-maps')).not.toBeNull();
     expect(screen.getByTestId('map-rail-tab-layers')).not.toBeNull();
+  });
+
+  // 折叠时没有页面在显示，图标条不得伪装当前页
+  it('折叠时三个入口都不标记当前页', () => {
+    const store = new Store<IMapPanelViewState>(createViewState({ railCollapsed: true }));
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    for (const testId of ['map-rail-tab-properties', 'map-rail-tab-maps', 'map-rail-tab-layers']) {
+      expect(screen.getByTestId(testId).getAttribute('aria-current')).toBeNull();
+      expect(screen.getByTestId(testId).classList.contains('is-current')).toBe(false);
+    }
+
+    expect(document.querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(0);
+  });
+
+  // 折叠时点入口会展开并切到该页：记住的页面不被折叠清空
+  it('折叠时点入口会展开并切到该页', () => {
+    const store = new Store<IMapPanelViewState>(createViewState({ railCollapsed: true }));
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    fireEvent.click(screen.getByTestId('map-rail-tab-maps'));
+
+    expect(store.state.railCollapsed).toBe(false);
+    expect(store.state.railPage).toBe(MapRailPage.Maps);
+    expect(screen.getByTestId('map-rail-panel')).not.toBeNull();
+    expect(screen.getByTestId('map-rail-tab-maps').getAttribute('aria-current')).toBe('page');
+    expect(screen.getByTestId('map-rail-tab-maps').classList.contains('is-current')).toBe(true);
+    expect(screen.getByTestId('map-rail-tab-properties').getAttribute('aria-current')).toBeNull();
   });
 
   // 属性能力未注入：属性入口禁用并给出固定原因
@@ -351,6 +385,9 @@ describe('左侧栏折叠与缩放', () => {
     expect(screen.queryByTestId('map-rail-panel')).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('map-rail-tab-properties'));
     expect(document.activeElement).not.toBe(document.body);
+    // 折叠后按钮不再高亮，但焦点仍回到记住的那一页入口
+    expect(screen.getByTestId('map-rail-tab-properties').classList.contains('is-current')).toBe(false);
+    expect(document.querySelectorAll('.emap-rail-tab.is-current')).toHaveLength(0);
   });
 
   // 展开时可用宽度扣掉图标条 + 面板 + 面板边框，折叠时只扣图标条
