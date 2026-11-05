@@ -616,7 +616,13 @@ const DEMO_DETAIL_CELL_SIZE = 48;
 /** 巨型地图的边长（格子数）：256×256，用来验收大地图缩略 */
 const DEMO_HUGE_SIZE = 256;
 
-/** 演示地图记录：小图、大图、细节图与巨型地图，都带非空格子与要保留的事件 / 额外字段 */
+/** 与默认视口等大的地图宽度（格子数）：默认视口 13×13，等宽等高最容易暴露多余滚动条或裁边 */
+const DEMO_EXACT_WIDTH = 13;
+
+/** 与默认视口等大的地图高度（格子数） */
+const DEMO_EXACT_HEIGHT = 13;
+
+/** 演示地图记录：小图、大图、细节图、巨型地图与十三格观察图，都带非空格子与要保留的事件 / 额外字段 */
 export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
   {
     id: 'small',
@@ -704,6 +710,33 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
     properties: { name: '巨型地图', initialGold: 0 },
     events: {},
     extra: { note: '256×256：验收大地图缩略与一屏看全', order: 4 },
+    cellWidth: DEMO_MAP_CELL_SIZE,
+    cellHeight: DEMO_MAP_CELL_SIZE,
+  },
+  {
+    id: 'exact13',
+    name: '十三格观察图',
+    width: DEMO_EXACT_WIDTH,
+    layers: {
+      0: createLayer(DEMO_EXACT_WIDTH, DEMO_EXACT_HEIGHT, (x, y) => {
+        const border = x === 0 || y === 0 || x === DEMO_EXACT_WIDTH - 1 || y === DEMO_EXACT_HEIGHT - 1;
+
+        if (border) return 2;
+        if ((x === 1 && y === 1) || (x === 11 && y === 11)) return 10;
+        if (x >= 4 && x <= 6 && y >= 4 && y <= 6 && !(x === 5 && y === 5)) return 90;
+        if (x >= 2 && x <= 3 && y >= 2 && y <= 3) return 91;
+        if (x === 9 && y === 2) return 20;
+        if (x === 10 && y === 2) return 21;
+        if (y === 9 && x >= 3 && x <= 10) return 30 + (x - 3);
+        if ((x === 1 && y === 6) || (x === 6 && y === 1)) return 4;
+
+        return 1;
+      }),
+    },
+    layerNames: { 0: '地面层' },
+    properties: { name: '十三格观察图', initialGold: 0 },
+    events: {},
+    extra: { note: '13×13：与默认视口 13×13 等宽等高，观察边界处的裁剪与滚动条', order: 5 },
     cellWidth: DEMO_MAP_CELL_SIZE,
     cellHeight: DEMO_MAP_CELL_SIZE,
   },
