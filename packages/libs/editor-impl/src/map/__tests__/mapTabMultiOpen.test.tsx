@@ -1,16 +1,14 @@
 import { act, cleanup, configure, waitFor } from '@testing-library/react';
 import { EditorCore, IEditorPanel, IEditorPanelFactoryParam, IEditorPanelType } from '@motajs/editor-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createMapPanelType, MAP_PANEL_TYPE_ID, MapPanel } from '..';
-import { tablePanelType } from '@motajs/editor-impl';
-import { IMapDataSection, IMapDocument, IMapEditorCapabilities, IMapSummary } from '../types';
+import { IMapDocument, IMapEditorCapabilities, IMapSummary } from '../types';
 import { createMapDocument, createMapHarness, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
 
-// 地图面板复用同一标签的守门用例：打开 A 再打开 B 只剩一个标签、A 的格子改动先交给宿主保存且只保存一次；
-// 冲突未表态时复用被拒、不保存；保存失败时保留 A 并返回假。实例一律经真实 `mapPanelType.create` 创建，
-// 确保 `MapPanel.setMap(openParam.target)` 真的执行。
+// 地图面板多开与同名跳转的守门用例：两个地图标签可以同时显示不同的图；资源管理器或面板列表再打开
+// 一张已经开着的图时跳到已有标签，而不是新建第二个编辑者；老宿主（没有反向解析能力）保持本面板换图。
 
 /** 第一张地图的标识 */
 const MAP_ONE = 'm1';
@@ -32,10 +30,9 @@ interface IMapTypeHarness {
   readonly type: IEditorPanelType;
 }
 
-// 每个用例结束后卸载已挂载的组件并还原替身，避免 DOM 与调用记录在用例之间累积
+// 每个用例结束后卸载已挂载的组件，避免 DOM 在用例之间累积
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
 });
 
 /**
@@ -147,112 +144,64 @@ function mapTabs(system: EditorCore): readonly { readonly id: string }[] {
 }
 
 /**
- * 等第一张地图真正打开
- * @param panel 地图面板实例
+ * 读取外壳当前的活动标签 id
+ * @param system 已初始化的编辑器核心
+ * @returns 活动标签 id；没有活动标签时为 null
  */
-async function waitForMapOne(panel: MapPanel): Promise<void> {
+function activeTabIdOf(system: EditorCore): string | null {
+  const tabId: unknown = Reflect.get(system.shellSystem, 'activeTabId');
+
+  return typeof tabId === 'string' ? tabId : null;
+}
+
+/**
+ * 读取某个标签已经登记的路径集合
+ * @param system 已初始化的编辑器核心
+ * @param tabId 标签 id
+ * @returns 该标签登记的路径集合；没有登记时为 undefined
+ */
+function registeredPathsOf(system: EditorCore, tabId: string): ReadonlySet<string> | undefined {
+  const tabPaths: unknown = Reflect.get(system.shellSystem, 'tabPaths');
+
+  if (!(tabPaths instanceof Map)) return undefined;
+
+  const registered: unknown = tabPaths.get(tabId);
+
+  return registered instanceof Set ? registered : undefined;
+}
+
+/**
+ * 等某个面板真正打开指定地图
+ * @param panel 地图面板实例
+ * @param mapId 期望的文档标识
+ */
+async function waitForDocument(panel: MapPanel, mapId: string): Promise<void> {
   await waitFor((): void => {
-    expect(panel['document']?.id).toBe(MAP_ONE);
+    expect(panel['document']?.id).toBe(mapId);
   });
 }
 
-describe('地图面板复用标签', () => {
-  // 打开 A → 改格子 → 打开 B：一个标签、内容为 B、A 的改动已保存且只保存一次
-  it('打开 A 再打开 B 时复用同一标签，并先保存 A 的改动', async () => {
-    const saveMapData = vi.fn(async (_data: IMapDataSection): Promise<void> => {});
-    const system = await createMapHarness(new FakeFileSystem());
-    const created: MapPanel[] = [];
-    const { base, type } = registerMapType(system, createCapabilities({ saveMapData }), created);
+/**
+ * 先后打开两张地图，得到两个同时存在的地图标签
+ * @param system 已初始化的编辑器核心
+ * @param type 注册用面板类型
+ * @param created 按创建顺序收集面板实例的数组
+ * @returns 第一个标签的 id
+ */
+async function openTwoMaps(system: EditorCore, type: IEditorPanelType, created: MapPanel[]): Promise<string> {
+  const firstTab = system.shellSystem.listTabs()[0].id;
 
-    expect(base.reuseTab).toBe(true);
-    expect(tablePanelType.reuseTab).toBeUndefined();
+  await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
+  await waitForDocument(created[0], MAP_ONE);
+  await openMapInBlankTab(system, type, MAP_TWO, MAP_TWO_PATH);
+  await waitForDocument(created[1], MAP_TWO);
 
-    const firstTab = system.shellSystem.listTabs()[0].id;
-
-    await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
-    await waitForMapOne(created[0]);
-
-    created[0].commitCells('layer-base', [{ x: 0, y: 0, value: 2 }]);
-
-    expect(created[0].isDirty()).toBe(true);
-
-    const opened = await openMapInBlankTab(system, type, MAP_TWO, MAP_TWO_PATH);
-
-    expect(opened).toBe(true);
-    expect(mapTabs(system)).toHaveLength(1);
-    expect(created).toHaveLength(2);
-    expect(saveMapData).toHaveBeenCalledTimes(1);
-
-    const payload = saveMapData.mock.calls[0][0];
-    const baseLayer = payload.layers.find((layer) => layer.id === 'layer-base');
-
-    expect(payload.id).toBe(MAP_ONE);
-    expect(baseLayer?.cells[0][0]).toBe(2);
-
-    await waitFor((): void => {
-      expect(created[1]['document']?.id).toBe(MAP_TWO);
-    });
-  });
-
-  // 冲突未表态且 owner 仍是活动标签：不保存、不复用、不切出，只把标签留在前台
-  it('存在未表态冲突时拒绝复用且不保存', async () => {
-    const saveMapData = vi.fn(async (_data: IMapDataSection): Promise<void> => {});
-    const system = await createMapHarness(new FakeFileSystem());
-    const created: MapPanel[] = [];
-    const { type } = registerMapType(system, createCapabilities({ saveMapData }), created);
-
-    const firstTab = system.shellSystem.listTabs()[0].id;
-
-    await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
-    await waitForMapOne(created[0]);
-
-    created[0].commitCells('layer-base', [{ x: 0, y: 0, value: 2 }]);
-    created[0]['publish']({ pendingConflict: { path: MAP_ONE_PATH, text: '' } });
-
-    const switchOut = vi.spyOn(created[0], 'onSwitchOut');
-
-    const opened = await openMapInBlankTab(system, type, MAP_TWO, MAP_TWO_PATH);
-
-    expect(opened).toBe(true);
-    expect(mapTabs(system)).toHaveLength(1);
-    expect(created).toHaveLength(1);
-    expect(created[0].hasPendingConflict()).toBe(true);
-    expect(saveMapData).not.toHaveBeenCalled();
-    expect(switchOut).not.toHaveBeenCalled();
-  });
-
-  // 保存失败：保留 A、不重建、返回假，面板仍报「仍有未保存改动」
-  it('保存失败时保留 A 并返回假', async () => {
-    const saveMapData = vi.fn(async (_data: IMapDataSection): Promise<void> => {
-      throw new Error('磁盘已满');
-    });
-    const system = await createMapHarness(new FakeFileSystem());
-    const created: MapPanel[] = [];
-    const { type } = registerMapType(system, createCapabilities({ saveMapData }), created);
-
-    const firstTab = system.shellSystem.listTabs()[0].id;
-
-    await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
-    await waitForMapOne(created[0]);
-
-    created[0].commitCells('layer-base', [{ x: 0, y: 0, value: 2 }]);
-
-    const dispose = vi.spyOn(created[0], 'dispose');
-
-    const opened = await openMapInBlankTab(system, type, MAP_TWO, MAP_TWO_PATH);
-
-    expect(opened).toBe(false);
-    expect(mapTabs(system)).toHaveLength(1);
-    expect(created).toHaveLength(1);
-    expect(created[0]['document']?.id).toBe(MAP_ONE);
-    expect(created[0].hasUnsavedChanges()).toBe(true);
-    expect(dispose).not.toHaveBeenCalled();
-  });
-});
+  return firstTab;
+}
 
 describe('地图面板自报当前地图路径', () => {
-  // 面板内换图后，外壳应把旧地图的登记换成新地图：再打开旧地图要重建，而不是聚焦这张显示着新地图的标签
-  it('换图后从资源管理器打开旧地图会重建旧地图', async () => {
+  // 换图后旧地图的登记被释放：再打开旧地图会新开一个标签（多开）
+  it('换图后再打开旧地图会新开一个标签', async () => {
     const system = await createMapHarness(new FakeFileSystem());
     const created: MapPanel[] = [];
     const { type } = registerMapType(system, createCapabilities(), created);
@@ -260,22 +209,20 @@ describe('地图面板自报当前地图路径', () => {
     const firstTab = system.shellSystem.listTabs()[0].id;
 
     await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
-    await waitForMapOne(created[0]);
+    await waitForDocument(created[0], MAP_ONE);
 
     await act(async () => {
       await created[0].openMap(MAP_TWO);
     });
 
-    await waitFor((): void => {
-      expect(created[0]['document']?.id).toBe(MAP_TWO);
-    });
+    await waitForDocument(created[0], MAP_TWO);
 
     const opened = await openMapInBlankTab(system, type, MAP_ONE, MAP_ONE_PATH);
 
     expect(opened).toBe(true);
-    expect(mapTabs(system)).toHaveLength(1);
+    expect(mapTabs(system)).toHaveLength(2);
     expect(created).toHaveLength(2);
-    expect(created[1]['document']?.id).toBe(MAP_ONE);
+    await waitForDocument(created[1], MAP_ONE);
   });
 
   // 换到 M2 之后，M2 已经登记在本标签名下：再从资源管理器打开 M2 只切前台，不重建实例
@@ -287,15 +234,13 @@ describe('地图面板自报当前地图路径', () => {
     const firstTab = system.shellSystem.listTabs()[0].id;
 
     await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
-    await waitForMapOne(created[0]);
+    await waitForDocument(created[0], MAP_ONE);
 
     await act(async () => {
       await created[0].openMap(MAP_TWO);
     });
 
-    await waitFor((): void => {
-      expect(created[0]['document']?.id).toBe(MAP_TWO);
-    });
+    await waitForDocument(created[0], MAP_TWO);
 
     const opened = await openMapInBlankTab(system, type, MAP_TWO, MAP_TWO_PATH);
 
@@ -304,7 +249,7 @@ describe('地图面板自报当前地图路径', () => {
     expect(created).toHaveLength(1);
   });
 
-  // 换图失败后本标签没有可见地图：旧地图的登记必须释放，否则旧地图会聚焦到这张空标签而永远打不开
+  // 换图失败后本标签没有可见地图：旧地图的登记必须释放，再开旧图必然新开标签
   it('换图失败后本标签的路径登记为空', async () => {
     const openMap = async (mapId: string): Promise<IMapDocument> => {
       if (mapId === MAP_TWO) throw new Error('打开失败');
@@ -318,23 +263,22 @@ describe('地图面板自报当前地图路径', () => {
     const firstTab = system.shellSystem.listTabs()[0].id;
 
     await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
-    await waitForMapOne(created[0]);
+    await waitForDocument(created[0], MAP_ONE);
 
     await act(async () => {
       await created[0].openMap(MAP_TWO);
     });
 
     const tabId = mapTabs(system)[0].id;
-    const tabPaths: Map<string, ReadonlySet<string>> = Reflect.get(system.shellSystem, 'tabPaths');
-    const registered = tabPaths.get(tabId);
 
-    expect(registered?.size ?? 0).toBe(0);
+    expect(registeredPathsOf(system, tabId)?.size ?? 0).toBe(0);
 
     const opened = await openMapInBlankTab(system, type, MAP_ONE, MAP_ONE_PATH);
 
     expect(opened).toBe(true);
+    expect(mapTabs(system)).toHaveLength(2);
     expect(created).toHaveLength(2);
-    expect(created[1]['document']?.id).toBe(MAP_ONE);
+    await waitForDocument(created[1], MAP_ONE);
   });
 
   // 老宿主没有注入反向解析：面板不上报路径、也不报错，换图照常工作，登记保持打开时的旧值
@@ -350,20 +294,66 @@ describe('地图面板自报当前地图路径', () => {
     const firstTab = system.shellSystem.listTabs()[0].id;
 
     await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
-    await waitForMapOne(created[0]);
+    await waitForDocument(created[0], MAP_ONE);
 
     await act(async () => {
       await created[0].openMap(MAP_TWO);
     });
 
-    await waitFor((): void => {
-      expect(created[0]['document']?.id).toBe(MAP_TWO);
-    });
+    await waitForDocument(created[0], MAP_TWO);
 
     const tabId = mapTabs(system)[0].id;
-    const tabPaths: Map<string, ReadonlySet<string>> = Reflect.get(system.shellSystem, 'tabPaths');
-    const registered = tabPaths.get(tabId);
 
-    expect([...registered!]).toEqual([MAP_ONE_PATH]);
+    expect([...(registeredPathsOf(system, tabId) ?? [])]).toEqual([MAP_ONE_PATH]);
+  });
+});
+
+describe('地图面板可多开', () => {
+  // 标签 1 显示 A、新标签显示 B：两个地图标签同时存在，各自显示不同的图
+  it('同时打开两张地图时保留两个标签', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const { type } = registerMapType(system, createCapabilities(), created);
+
+    const firstTab = system.shellSystem.listTabs()[0].id;
+
+    await openMapInTab(system, firstTab, type, MAP_ONE, MAP_ONE_PATH);
+    await waitForDocument(created[0], MAP_ONE);
+
+    const opened = await openMapInBlankTab(system, type, MAP_TWO, MAP_TWO_PATH);
+
+    expect(opened).toBe(true);
+    await waitForDocument(created[1], MAP_TWO);
+
+    expect(mapTabs(system)).toHaveLength(2);
+    expect(created).toHaveLength(2);
+    expect(created[0]['document']?.id).toBe(MAP_ONE);
+    expect(created[1]['document']?.id).toBe(MAP_TWO);
+  });
+
+  // 资源管理器再次打开 A：跳到已经显示 A 的标签，不再新建实例
+  it('资源管理器再次打开已开地图时跳到已有标签', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const { type } = registerMapType(system, createCapabilities(), created);
+
+    const firstTab = await openTwoMaps(system, type, created);
+
+    const opened = await openMapInBlankTab(system, type, MAP_ONE, MAP_ONE_PATH);
+
+    expect(opened).toBe(true);
+    expect(mapTabs(system)).toHaveLength(2);
+    expect(created).toHaveLength(2);
+
+    await waitFor((): void => {
+      expect(activeTabIdOf(system)).toBe(firstTab);
+    });
+
+    expect(created[0]['document']?.id).toBe(MAP_ONE);
+  });
+
+  // 地图面板类型不再声明复用：每次打开都是新标签
+  it('地图面板类型不再声明复用标签', () => {
+    expect(createMapPanelType(createCapabilities()).reuseTab).toBeUndefined();
   });
 });
