@@ -8,6 +8,7 @@ import {
   MAP_VIEWPORT_MIN_COUNT,
   MAP_ZOOM_DEFAULT,
 } from '../constants';
+import { resolveLayerDisplayName } from '../model';
 import { IMapLayer, IMapSummary, MapBrushMode, MapPanelStatus } from '../types';
 import { MapZoomSlider } from './MapZoomSlider';
 
@@ -144,16 +145,6 @@ interface IMapViewControlsProps {
 }
 
 /**
- * 取图层显示名：宿主没给名字时回退为「图层 {N}」
- * @param layer 图层
- * @param index 图层在文档里的顺序下标
- * @returns 可显示的图层名
- */
-function resolveLayerName(layer: IMapLayer, index: number): string {
-  return layer.name.length === 0 ? `图层 ${index + 1}` : layer.name;
-}
-
-/**
  * 渲染地图选择器的一段名称：title 主名 + 小字灰色 floorId
  *
  * 外层 `title` 与可访问名是「{title}（{floorId}）」，避免两段文字被读成两个无关项。
@@ -179,7 +170,7 @@ function renderMapLabel(summary: IMapSummary, testId: string): ReactElement {
  */
 function resolveLayerOptions(layers: readonly IMapLayer[]): { value: string; label: ReactElement }[] {
   return layers.map((layer, index) => {
-    const name = resolveLayerName(layer, index);
+    const name = layer.name.length === 0 ? `图层 ${index + 1}` : resolveLayerDisplayName(layer.name);
 
     return {
       value: layer.id,

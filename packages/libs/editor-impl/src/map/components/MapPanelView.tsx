@@ -11,6 +11,7 @@ import {
   MAP_VIEWPORT_DEFAULT_ROWS,
   MAP_ZOOM_DEFAULT,
 } from '../constants';
+import { resolveLayerDisplayName } from '../model';
 import { IPaintWrite, isTileCatalogEmpty } from '../model/document';
 import { resolveFavoriteSlotIndex } from '../model/favoriteSlot';
 import { resolveMapLayout } from '../model/layout';
@@ -19,7 +20,6 @@ import {
   IMapCellPosition,
   IMapCreateRequest,
   IMapDocument,
-  IMapLayer,
   IMapLayout,
   IMapPaletteSelection,
   IMapPanelViewState,
@@ -357,16 +357,6 @@ function ownsKeyboardFocus(target: EventTarget | null): boolean {
 }
 
 /**
- * 取图层显示名：宿主没给名字时回退为「图层 {N}」
- * @param layer 图层
- * @param index 图层在文档里的顺序下标
- * @returns 可显示的图层名
- */
-function resolveLayerName(layer: IMapLayer, index: number): string {
-  return layer.name.length === 0 ? `图层 ${index + 1}` : layer.name;
-}
-
-/**
  * 取当前图层的显示名；当前层不存在时回退到第一个图层
  * @param document 当前地图文档
  * @param currentLayerId 当前图层标识
@@ -374,10 +364,12 @@ function resolveLayerName(layer: IMapLayer, index: number): string {
  */
 function resolveCurrentLayerName(document: IMapDocument, currentLayerId: string | undefined): string {
   const index = document.layers.findIndex((layer) => layer.id === currentLayerId);
+  const targetIndex = index < 0 ? 0 : index;
+  const layer = document.layers[targetIndex];
 
-  if (index < 0) return document.layers.length === 0 ? '' : resolveLayerName(document.layers[0], 0);
+  if (layer === undefined) return '';
 
-  return resolveLayerName(document.layers[index], index);
+  return layer.name.length === 0 ? `图层 ${targetIndex + 1}` : resolveLayerDisplayName(layer.name);
 }
 
 /**

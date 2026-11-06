@@ -1021,6 +1021,29 @@ describe('地图区比例标签的右间距（U-35）', () => {
   });
 });
 
+describe('图层显示名映射（D-02）', () => {
+  // 工具栏图层切换条与画布下方状态栏都显示中文层名
+  it('工具栏与状态栏显示内置别名的中文层名', () => {
+    const base = createMapDocument();
+    const layers = [
+      { ...base.layers[0], name: 'bg' },
+      { ...base.layers[1], name: 'fg2' },
+    ];
+    const store = new Store<IMapPanelViewState>(
+      createViewState({ document: { ...base, layers }, currentLayerId: 'layer-upper' }),
+    );
+
+    render(<MapPanelView {...createViewProps(store)} />);
+
+    const labels = Array.from(screen.getByTestId('map-layer-mode').querySelectorAll('.ant-segmented-item-label')).map(
+      (element) => element.textContent,
+    );
+
+    expect(labels).toEqual(['背景层 1', '前景层 2']);
+    expect(screen.getByTestId('map-status').textContent).toContain('前景层 2');
+  });
+});
+
 interface IPanelHarness {
   /** 已初始化的编辑器核心 */
   readonly system: EditorCore;
