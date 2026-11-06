@@ -42,6 +42,11 @@ export interface IMapLayerListPageProps {
    */
   onRenameLayer(layerId: string, name: string): string | null;
   /**
+   * 点行内「设为事件层 / 取消事件层」：只上报图层标识，文档由面板负责真的改
+   * @param layerId 目标图层标识
+   */
+  onSetEventLayer(layerId: string): void;
+  /**
    * 单击行：切换当前层；当前行点击无操作
    * @param layerId 目标图层标识
    */
@@ -272,6 +277,8 @@ export function MapLayerListPage(props: IMapLayerListPageProps): ReactElement {
             dragging={drag !== undefined && drag.from === index && !drag.cancelled}
             testIdPrefix="map-layer"
             nameTestId
+            eventLayer={layer.isEventLayer}
+            onSetEventLayer={props.onSetEventLayer}
             deleteDisabled={deleteDisabled}
             deleteDisabledTitle={DELETE_DISABLED_TITLE}
             onActivate={(): void => {

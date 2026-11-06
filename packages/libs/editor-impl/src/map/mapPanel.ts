@@ -552,6 +552,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
           void this.loadSummaries();
         },
         onRenameLayer: (layerId, name): string | null => this.renameLayer(layerId, name),
+        onSetEventLayer: (layerId): void => this.setDefaultEventLayer(layerId),
         onReorderLayers: (from, to): void => {
           const layer = this.document?.layers[from];
 
@@ -1267,6 +1268,54 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         after: next.layers,
         beforeCurrentLayerId: currentBefore,
         afterCurrentLayerId: currentBefore,
+      } satisfies IMapLayersUndoData,
+    });
+    this.publish({
+      document: next,
+      unsaved: this.computeUnsaved(),
+      notice: undefined,
+      error: undefined,
+    });
+    this.refreshPassMarks();
+  }
+
+  /**
+   * 设置默认事件层：把指定图层标成事件层；传入当前事件层等于取消，因此事件层可以没有、最多一个
+   *
+   * 每次整列重建标记，只留目标层为真（取消时全假）；结果与当前数组完全一致时直接返回，不登记空撤销。
+   * 改动登记为一条可撤销的图层编辑，当前层不变；切换后立即重算通行标记，让「只允许事件层通行」当场生效。
+   * @param layerId 要标成事件层的图层标识
+   */
+  setDefaultEventLayer(layerId: string): void {
+    const document = this.document;
+
+    if (document === undefined) return;
+
+    const target = document.layers.find((layer) => layer.id === layerId);
+
+    if (target === undefined) return;
+
+    const clearing = target.isEventLayer;
+    const layers = document.layers.map((layer) => {
+      const isEventLayer = clearing ? false : layer.id === layerId;
+
+      return layer.isEventLayer === isEventLayer ? layer : { ...layer, isEventLayer };
+    });
+
+    if (isEqual(layers, document.layers)) return;
+
+    const currentLayerId = this.currentLayerId;
+    const next: IMapDocument = { ...document, layers };
+
+    this.document = next;
+    this.context.addUndoContext(this, {
+      type: MapUndoType.Layers,
+      data: {
+        mapId: next.id,
+        before: document.layers,
+        after: layers,
+        beforeCurrentLayerId: currentLayerId,
+        afterCurrentLayerId: currentLayerId,
       } satisfies IMapLayersUndoData,
     });
     this.publish({

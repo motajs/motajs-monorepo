@@ -38,6 +38,13 @@ export interface IMapListRowProps {
   readonly deleteDisabled?: boolean;
   /** 删除禁用时的 title / 可访问名 */
   readonly deleteDisabledTitle?: string;
+  /** 这一行是不是当前事件层；决定事件层按钮的选中态与文案，不传视为否 */
+  readonly eventLayer?: boolean;
+  /**
+   * 点事件层按钮：只在传了它时渲染按钮，地图页不传因此不出现
+   * @param layerId 这一行的标识
+   */
+  onSetEventLayer?(layerId: string): void;
   /** 单击标题区：地图页打开地图，图层页切换当前层 */
   onActivate(): void;
   /** 点铅笔或双击标题：请求进入内联改名 */
@@ -102,6 +109,27 @@ function renderRenameIcon(): ReactElement {
 }
 
 /**
+ * 渲染事件层小旗图形
+ * @returns 小旗 SVG
+ */
+function renderEventIcon(): ReactElement {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+    >
+      <path d="M4 2v12" strokeLinecap="round" />
+      <path d="M4 3h7l-2 2.5L11 8H4z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
  * 渲染垃圾桶图形
  * @returns 垃圾桶 SVG
  */
@@ -141,6 +169,9 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
       ? props.deleteDisabledTitle
       : `${isLayerRow ? '删除图层' : '删除地图'}「${displayTitle}」`;
   const dragTitle = props.dragDisabled === true ? props.dragDisabledTitle : '拖动调整顺序';
+  const eventLayer = props.eventLayer === true;
+  const eventTitle = eventLayer ? '取消事件层' : '设为事件层';
+  const onSetEventLayer = props.onSetEventLayer;
   const draftState = useState(props.title);
   const draft = draftState[0];
   const setDraft = draftState[1];
@@ -272,6 +303,20 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
               {props.secondary}
             </span>
           )}
+        </button>
+      )}
+      {onSetEventLayer === undefined ? null : (
+        <button
+          type="button"
+          className={eventLayer ? 'emap-map-list-action is-event' : 'emap-map-list-action'}
+          data-test-id={`${prefix}-event-${props.id}`}
+          aria-label={eventTitle}
+          aria-pressed={eventLayer}
+          title={eventTitle}
+          disabled={props.disabled === true}
+          onClick={(): void => onSetEventLayer(props.id)}
+        >
+          {renderEventIcon()}
         </button>
       )}
       <button

@@ -75,6 +75,7 @@ function createLayerProps(overrides: Partial<IMapLayerListPageProps> = {}): IMap
     document: createTwoLayerDocument(),
     currentLayerId: 'layer-base',
     onRenameLayer: vi.fn(() => null),
+    onSetEventLayer: vi.fn(),
     onSelectLayer: vi.fn(),
     onReorderLayers: vi.fn(),
     onRequestDeleteLayer: vi.fn(),
@@ -442,6 +443,36 @@ describe('图层页至少一层与事件层', () => {
     expect(screen.getByTestId('map-layer-row-layer-events')).not.toBeNull();
     expect(button.disabled).toBe(false);
     expect(button.title).toBe('删除图层「事件层」');
+  });
+});
+
+describe('图层页事件层动作', () => {
+  // 普通层行点事件层按钮：回调收到的必须是图层标识，而不是行下标
+  it('点事件层按钮把图层标识交给回调', () => {
+    const onSetEventLayer = vi.fn();
+
+    render(<MapLayerListPage {...createLayerProps({ onSetEventLayer })} />);
+
+    fireEvent.click(screen.getByTestId('map-layer-event-layer-upper'));
+
+    expect(onSetEventLayer).toHaveBeenCalledTimes(1);
+    expect(onSetEventLayer).toHaveBeenCalledWith('layer-upper');
+  });
+
+  // 当前事件层的按钮是已选态并给「取消事件层」；普通层仍是「设为事件层」且未选中
+  it('当前事件层按钮为已选态，普通层为设为事件层', () => {
+    const base = createTwoLayerDocument();
+    const layers = [base.layers[0], { ...base.layers[1], isEventLayer: true }];
+
+    render(<MapLayerListPage {...createLayerProps({ document: { ...base, layers } })} />);
+
+    const upper = screen.getByTestId<HTMLButtonElement>('map-layer-event-layer-upper');
+    const lower = screen.getByTestId<HTMLButtonElement>('map-layer-event-layer-base');
+
+    expect(upper.getAttribute('aria-pressed')).toBe('true');
+    expect(upper.getAttribute('aria-label')).toBe('取消事件层');
+    expect(lower.getAttribute('aria-pressed')).toBe('false');
+    expect(lower.getAttribute('aria-label')).toBe('设为事件层');
   });
 });
 

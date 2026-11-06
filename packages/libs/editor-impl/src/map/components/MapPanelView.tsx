@@ -177,6 +177,11 @@ export interface IMapPanelViewProps {
    */
   onRenameLayer?(layerId: string, name: string): string | null;
   /**
+   * 图层页行内动作：把某层设成事件层，传入当前事件层等于取消
+   * @param layerId 目标图层标识
+   */
+  onSetEventLayer?(layerId: string): void;
+  /**
    * 提交图层排序
    * @param from 起始下标
    * @param to 目标下标
@@ -640,6 +645,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         document={document}
         currentLayerId={view.currentLayerId}
         onRenameLayer={(layerId, name): string | null => props.onRenameLayer?.(layerId, name) ?? null}
+        onSetEventLayer={(layerId): void => props.onSetEventLayer?.(layerId)}
         onSelectLayer={(layerId): void => props.onSelectLayer?.(layerId)}
         onReorderLayers={(from, to): void => props.onReorderLayers?.(from, to)}
         onRequestDeleteLayer={(layerId): void => props.onRequestDeleteLayer?.(layerId)}

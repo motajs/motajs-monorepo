@@ -1354,6 +1354,11 @@
   color: var(--emap-danger-fg, #d00);
 }
 
+/* 当前事件层的按钮用 accent 色标记已选，与 is-danger 同层级、互不影响 */
+.emap-map-list-action.is-event {
+  color: var(--editor-accent, #1677ff);
+}
+
 .emap-map-list-action:disabled {
   cursor: not-allowed;
   opacity: 0.5;
