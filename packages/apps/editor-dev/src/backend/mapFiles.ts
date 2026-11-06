@@ -9,6 +9,7 @@ import {
   IMapSummary,
   IMapTileGroup,
   MAP_CELL_SIZE,
+  MAP_DEFAULT_LAYER_ALIASES,
 } from '@motajs/editor-impl/map';
 import { ITableSchemaNode, parseTableText, serializeTableText } from '@motajs/editor-impl/shared';
 
@@ -480,28 +481,36 @@ function createMapId(summaries: readonly IMapSummary[]): string {
 }
 
 /**
- * 造一个新地图记录：单层全 0、初始图层名写进别名表、两个不展示域为空
+ * 造一个新地图记录：按默认别名造五层全 0、别名逐个写进别名表、事件层默认落在 `event` 层、两个不展示域为空
  * @param id 新地图标识
- * @param request 名称、尺寸与初始图层名
+ * @param request 名称与尺寸
  * @returns 新地图记录
  */
 function createNewRecord(id: string, request: IMapCreateRequest): IMapFileRecord {
   if (request.width <= 0 || request.height <= 0) throw new Error('新地图的宽高必须是正整数');
 
-  const cells: number[] = [];
   const count = request.width * request.height;
+  const layers: Record<number, number[]> = {};
+  const layerNames: Record<number, string> = {};
 
-  for (let index = 0; index < count; index += 1) cells.push(0);
+  MAP_DEFAULT_LAYER_ALIASES.forEach((alias: string, index: number) => {
+    const cells: number[] = [];
+
+    for (let cell = 0; cell < count; cell += 1) cells.push(0);
+
+    layers[index] = cells;
+    layerNames[index] = alias;
+  });
 
   return {
     id,
     name: request.name,
     width: request.width,
-    layers: { 0: cells },
-    layerNames: { 0: request.layerName },
+    layers,
+    layerNames,
     properties: {},
     events: {},
-    extra: {},
+    extra: { eventLayerAlias: 'event' },
   };
 }
 

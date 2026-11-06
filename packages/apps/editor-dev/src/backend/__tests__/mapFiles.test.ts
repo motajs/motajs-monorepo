@@ -219,26 +219,53 @@ describe('演示宿主地图适配器', () => {
     expect(typeof saved.layers[0][0]).toBe('number');
   });
 
-  // 新建地图后清单多一条、新文件存在，初始图层名落进别名表
+  // 新建地图后清单多一条、文件存在，落盘即五层且别名与事件层正确
   it('新建地图后清单多一条且文件存在', async () => {
     const backend = new MemoryBackend();
 
     await seedProject(backend, [createRecord()]);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
-    const created = await capabilities.createMap!({ name: '新地图', width: 4, height: 2, layerName: '底层' });
+    const created = await capabilities.createMap!({ name: '新地图', width: 4, height: 2 });
     const summaries = await capabilities.listMaps();
 
     expect(summaries).toHaveLength(2);
     expect(summaries.some((summary) => summary.id === created.id)).toBe(true);
+    expect(created.layers.map((layer) => layer.name)).toEqual(['bg', 'bg2', 'event', 'fg', 'fg2']);
+    expect(created.layers.map((layer) => layer.zIndex)).toEqual([0, 10, 20, 30, 40]);
 
     const saved = await readRecord(backend, created.id);
 
     expect(saved.name).toBe('新地图');
     expect(saved.width).toBe(4);
-    expect(saved.layers[0]).toHaveLength(8);
-    expect(saved.layerNames[0]).toBe('底层');
-    expect(created.layers[0].name).toBe('底层');
+    expect(Object.keys(saved.layers)).toEqual(['0', '1', '2', '3', '4']);
+    for (const index of [0, 1, 2, 3, 4]) {
+      expect(saved.layers[index]).toHaveLength(8);
+      expect(saved.layers[index].every((cell) => cell === 0)).toBe(true);
+    }
+    expect(saved.layerNames).toEqual({ 0: 'bg', 1: 'bg2', 2: 'event', 3: 'fg', 4: 'fg2' });
+    expect(saved.extra.eventLayerAlias).toBe('event');
+  });
+
+  // 连建两张地图：五层数组互不共享引用，改第一张的格子不会影响第二张
+  it('连建两张地图的五层数组互不共享引用', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const first = await capabilities.createMap!({ name: '第一张', width: 3, height: 2 });
+    const second = await capabilities.createMap!({ name: '第二张', width: 3, height: 2 });
+    const firstSaved = await readRecord(backend, first.id);
+    const secondSaved = await readRecord(backend, second.id);
+
+    expect(firstSaved.layers[0]).not.toBe(firstSaved.layers[1]);
+    expect(firstSaved.layers[0]).not.toBe(secondSaved.layers[0]);
+
+    firstSaved.layers[0][0] = 7;
+
+    expect(firstSaved.layers[1][0]).toBe(0);
+    expect(secondSaved.layers[0][0]).toBe(0);
   });
 
   // 含 .. 或目录分隔符的地图标识被拒绝
@@ -312,7 +339,7 @@ describe('演示宿主地图适配器', () => {
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
     const opened = await capabilities.openMap('m1');
-    const created = await capabilities.createMap!({ name: '新地图', width: 2, height: 2, layerName: '底层' });
+    const created = await capabilities.createMap!({ name: '新地图', width: 2, height: 2 });
 
     for (const document of [opened, created]) {
       expect(document.tileGroups).toBe(TEST_TILE_GROUPS);
