@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 1
+current_plan: 2
 status: Phase 04.4.1 ????????
-stopped_at: Completed 04.4.1-01-PLAN.md
-last_updated: "2026-11-06T06:02:44.197Z"
+stopped_at: Completed 04.4.1-02-PLAN.md
+last_updated: "2026-11-06T06:49:52.065Z"
 last_activity: 2026-11-05
 last_activity_desc: 04.4-09 全量验证、零命中核对与状态回填完成，等待人工 UAT
-state_head: e0a677699b28bcf3969516971b0a3f7764b7d547
+state_head: 3e0bc00f6ff37773bf22a18afee24c902cf6a2a3
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 229
-  completed_plans: 216
+  completed_plans: 217
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 04.4.1 (uat) — READY TO EXECUTE
-Current Plan: 1
+Current Plan: 2
 Total Plans in Phase: 6
 Status: Phase 04.4.1 ????????
 Next phase: /gsd-plan-phase 04.4.1
@@ -209,6 +209,7 @@ Progress: [██████████] 97%
 | Phase 04.4 P06 | 30 min | 3 tasks | 9 files |
 | Phase 04.4 P08 | 16 min | 3 tasks | 8 files |
 | Phase 04.4.1 P01 | 4 min | 1 tasks | 1 files |
+| Phase 04.4.1 P02 | 20min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -582,6 +583,9 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 04.4.1 命名登记状态写死为 已确认（2026-11-05，对话确认），8 个新增名字来源记为用户对话确认
 - [Phase 04.4.1]: 本登记取代 04.3 D-31 中地图编辑器声明复用标签这一半；素材管理器的 reuseTab 保持不变
 - [Phase 04.4.1]: 04.4.1-01 只登记名字与删除项，packages/** 零改动
+- [Phase 04.4.1]: 04.4.1-02: 地图面板类型删掉 reuseTab，多开数量由用户点击决定，不设上限
+- [Phase 04.4.1]: 04.4.1-02: 同名跳转只在 MapPanel.openMap 顶部做一次，资源管理器 / 列表点行 / 删除后开相邻图共用同一守卫
+- [Phase 04.4.1]: 04.4.1-02: 守卫命中时只 return，不改 targetMapId / document、不保存、不发布状态
 
 ### Pending Todos
 
@@ -622,7 +626,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-06T06:02:43.419Z
-Stopped at: Completed 04.4.1-01-PLAN.md
+Last session: 2026-11-06T06:49:51.280Z
+Stopped at: Completed 04.4.1-02-PLAN.md
 Resume file: None
 Next action: 简报并执行 04.4-06（地图管理页与共用行：改名 / 拖拽 / 删除确认）；执行前需用户批准
