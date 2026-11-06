@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 6
+current_plan: 7
 status: Phase 04.4.1 执行中
-stopped_at: 04.4.1-06-PLAN.md Task 1 完成（全量验证与残留闸门），等待 Task 2 人工验收
-last_updated: "2026-11-06T11:21:52.002Z"
+stopped_at: Completed 04.4.1-07-PLAN.md（A–H 命名登记表，零源码改动）
+last_updated: "2026-11-06T13:01:58.187Z"
 last_activity: 2026-11-06
-last_activity_desc: 04.4.1-06 Task 1 完成：全量测试 / 三包类型检查 / lint / format / 残留闸门 / 23 个回归 id 全过
-state_head: 6923026282dc3a628411cac4f17950dfe84c2d6b
+last_activity_desc: 04.4.1-07 完成：A–H 命名登记表登记为 2026-11-06 对话确认，零源码改动
+state_head: 5374b7b54a934ad7e1624af2983d3c9a683fe563
 progress:
   total_phases: 13
   completed_phases: 0
-  total_plans: 229
-  completed_plans: 220
+  total_plans: 235
+  completed_plans: 221
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 06 Task 1 已完成，等待 Task 2 人工验收）
-Current Plan: 6
-Total Plans in Phase: 6
+Phase: 04.4.1 (uat) — IN PROGRESS（Plan 07 已完成；下一计划 08 待简报批准）
+Current Plan: 7
+Total Plans in Phase: 12
 Status: Phase 04.4.1 执行中
-Next phase: /gsd-plan-phase 04.4.1
-Last activity: 2026-11-06 - 04.4.1-06 Task 1：全量测试、三包类型检查、lint、format、残留闸门与 23 个回归 id 全部通过
+Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-08）
+Last activity: 2026-11-06 - 04.4.1-07：A–H 命名登记表完成，`registry complete` / `only planning docs changed` / `packages/**` 零改动
 
 Progress: [██████████] 97%
 
@@ -213,6 +213,7 @@ Progress: [██████████] 97%
 | Phase 04.4.1 P03 | 9min | 3 tasks | 11 files |
 | Phase 04.4.1 P04 | 8min | 3 tasks | 9 files |
 | Phase 04.4.1 P05 | 9 min | 3 tasks | 9 files |
+| Phase 04.4.1 P07 | 18 min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -597,6 +598,7 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 事件层切换复用 MapUndoType.Layers 与 IMapLayersUndoData，当前层前后不变，不新增撤销类型
 - [Phase 04.4.1]: 读路径只认 extra.eventLayerAlias：重复别名只保留第一个，缺失或匹配不上时不推断事件层
 - [Phase 04.4.1]: 写路径按带标记图层的保存后别名写入，没有事件层时删键并保留其它 extra 键
+- [Phase 04.4.1]: 04.4.1-07: 本批 A–H 全部名字按 2026-11-06 用户对话确认为已确认，登记表是 08–13 的唯一名字来源；批量新建按钮定在「新建地图」右侧
 
 ### Pending Todos
 
@@ -637,7 +639,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-06T11:21:52.002Z
-Stopped at: 04.4.1-06-PLAN.md Task 1 完成（全量验证与残留闸门），等待 Task 2 人工验收
+Last session: 2026-11-06T13:01:57.448Z
+Stopped at: Completed 04.4.1-07-PLAN.md（A–H 命名登记表，零源码改动）
 Resume file: None
 Next action: 向用户展示 11 项人工验收清单，等待浏览器验收结果（Task 2）；通过后才创建 04.4.1-06-SUMMARY.md 并把本阶段置 Complete
