@@ -177,14 +177,14 @@ afterEach(() => {
 });
 
 describe('新建地图弹窗', () => {
-  // 打开时名称空、宽高 32、初始图层名「图层 1」，无上限时只显示单位提示
+  // 打开时名称空、宽高 32、没有初始图层名字段，无上限时只显示单位提示
   it('打开时按默认值渲染，无上限时只显示单位提示', () => {
     render(<MapNewDialog open existingNames={[]} onSubmit={async (): Promise<void> => {}} onCancel={(): void => {}} />);
 
     expect(screen.getByTestId<HTMLInputElement>('map-new-name').value).toBe('');
     expect(screen.getByTestId<HTMLInputElement>('map-new-width').value).toBe('32');
     expect(screen.getByTestId<HTMLInputElement>('map-new-height').value).toBe('32');
-    expect(screen.getByTestId<HTMLInputElement>('map-new-layer').value).toBe('图层 1');
+    expect(screen.queryByTestId('map-new-layer')).toBeNull();
     expect(screen.getByTestId('map-new-size-hint').textContent).toContain('宽高以格子为单位。');
     expect(screen.getByTestId('map-new-size-hint').textContent).not.toContain('最大');
   });
@@ -238,7 +238,7 @@ describe('新建地图弹窗', () => {
     expect(screen.getByTestId<HTMLButtonElement>('map-new-submit').disabled).toBe(false);
   });
 
-  // 字段错误逐项行内显示，且不会调用提交
+  // 名称与尺寸错误逐项行内显示，且不会调用提交
   it('字段错误行内显示且不提交', async () => {
     const onSubmit = vi.fn(async (): Promise<void> => {});
 
@@ -248,7 +248,6 @@ describe('新建地图弹窗', () => {
 
     fireEvent.change(widthInput, { target: { value: '1.5' } });
     fireEvent.blur(widthInput);
-    fireEvent.change(screen.getByTestId('map-new-layer'), { target: { value: '  ' } });
 
     await act(async () => {
       fireEvent.click(screen.getByTestId('map-new-submit'));
@@ -256,7 +255,6 @@ describe('新建地图弹窗', () => {
 
     expect(screen.getByTestId('map-new-name-error').textContent).toContain('请输入地图名称。');
     expect(screen.getByTestId('map-new-size-error').textContent).toContain('宽度必须是正整数。');
-    expect(screen.getByTestId('map-new-layer-error').textContent).toContain('请输入图层名称。');
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -412,9 +410,9 @@ describe('面板：新建地图与新增图层', () => {
     const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
 
     panel.openDialog(MapDialogKind.New);
-    await panel.createMap({ name: '新图', width: 32, height: 32, layerName: '第一层' });
+    await panel.createMap({ name: '新图', width: 32, height: 32 });
 
-    expect(createMap).toHaveBeenCalledWith({ name: '新图', width: 32, height: 32, layerName: '第一层' });
+    expect(createMap).toHaveBeenCalledWith({ name: '新图', width: 32, height: 32 });
     expect(viewState(panel).document?.id).toBe('m-new');
     expect(viewState(panel).currentLayerId).toBe(viewState(panel).document?.layers[0].id);
     expect(viewState(panel).viewport).toEqual({ left: 0, top: 0 });
@@ -429,7 +427,7 @@ describe('面板：新建地图与新增图层', () => {
     const { panel } = await openMapPanel(createCapabilities());
 
     panel.openDialog(MapDialogKind.New);
-    await panel.createMap({ name: '新图', width: 32, height: 32, layerName: '第一层' });
+    await panel.createMap({ name: '新图', width: 32, height: 32 });
 
     expect(viewState(panel).dialogError).toBe('当前项目不支持新建地图。');
     expect(viewState(panel).document?.id).toBe('m1');
@@ -474,7 +472,7 @@ describe('面板：新建地图与新增图层', () => {
     const createMap = vi.fn(async (): Promise<IMapDocument> => createEmptyDocument('m-new'));
     const { panel } = await openMapPanel(createCapabilities({ createMap }));
 
-    await panel.createMap({ name: '  ', width: 32, height: 32, layerName: '第一层' });
+    await panel.createMap({ name: '  ', width: 32, height: 32 });
 
     expect(createMap).not.toHaveBeenCalled();
     expect(viewState(panel).dialogError).toBe('请输入地图名称。');
@@ -487,7 +485,7 @@ describe('面板：新建地图与新增图层', () => {
       createCapabilities({ createMap, maxMapSize: { maxWidth: 16, maxHeight: 16 } }),
     );
 
-    await panel.createMap({ name: '新图', width: 100, height: 32, layerName: '第一层' });
+    await panel.createMap({ name: '新图', width: 100, height: 32 });
 
     expect(createMap).not.toHaveBeenCalled();
     expect(viewState(panel).dialogError).toBe('宽度必须是 1 到 16 之间的整数。');

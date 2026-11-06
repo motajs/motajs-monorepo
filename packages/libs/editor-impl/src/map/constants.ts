@@ -22,9 +22,6 @@ export const MAP_DEFAULT_WIDTH = 32;
 /** 新建地图的默认高度（格子数） */
 export const MAP_DEFAULT_HEIGHT = 32;
 
-/** 新建地图的默认初始图层名 */
-export const MAP_DEFAULT_LAYER_NAME = '图层 1';
-
 /** 最近使用图块的项目内约定文件路径 */
 export const MAP_RECENT_TILES_PATH = '.editor/map-recent-tiles.json';
 

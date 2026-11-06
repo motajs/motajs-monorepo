@@ -1,7 +1,7 @@
 import { Button, Input, InputNumber, Modal, Spin } from 'antd';
 import { ReactElement, useEffect, useState } from 'react';
-import { MAP_DEFAULT_HEIGHT, MAP_DEFAULT_LAYER_NAME, MAP_DEFAULT_WIDTH } from '../../constants';
-import { validateLayerName, validateMapName, validateMapSize } from '../../model/validation';
+import { MAP_DEFAULT_HEIGHT, MAP_DEFAULT_WIDTH } from '../../constants';
+import { validateMapName, validateMapSize } from '../../model/validation';
 import { IMapCreateRequest, IMapSizeLimit } from '../../types';
 
 // 新建地图弹窗：字段默认值、行内校验、创建中禁用与宿主失败原因都收在本组件。
@@ -18,7 +18,7 @@ export interface IMapNewDialogProps {
   readonly error?: string;
   /**
    * 提交创建请求；失败原因由面板回填到 error
-   * @param request 名称、尺寸与初始图层名
+   * @param request 名称与尺寸
    */
   onSubmit(request: IMapCreateRequest): Promise<void>;
   /** 取消并关闭弹窗 */
@@ -26,7 +26,7 @@ export interface IMapNewDialogProps {
 }
 
 /**
- * 新建地图弹窗：名称、宽高与初始图层名，提交时做行内校验
+ * 新建地图弹窗：名称与宽高，提交时做行内校验
  * @param props 弹窗 props
  * @returns 新建地图弹窗元素
  */
@@ -34,10 +34,8 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
   const nameState = useState('');
   const widthState = useState<number | null>(MAP_DEFAULT_WIDTH);
   const heightState = useState<number | null>(MAP_DEFAULT_HEIGHT);
-  const layerNameState = useState(MAP_DEFAULT_LAYER_NAME);
   const nameErrorState = useState<string | undefined>(undefined);
   const sizeErrorState = useState<string | undefined>(undefined);
-  const layerErrorState = useState<string | undefined>(undefined);
   const submittingState = useState(false);
   const name = nameState[0];
   const setName = nameState[1];
@@ -45,14 +43,10 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
   const setWidth = widthState[1];
   const height = heightState[0];
   const setHeight = heightState[1];
-  const layerName = layerNameState[0];
-  const setLayerName = layerNameState[1];
   const nameError = nameErrorState[0];
   const setNameError = nameErrorState[1];
   const sizeError = sizeErrorState[0];
   const setSizeError = sizeErrorState[1];
-  const layerError = layerErrorState[0];
-  const setLayerError = layerErrorState[1];
   const submitting = submittingState[0];
   const setSubmitting = submittingState[1];
   const maxSize = props.maxSize;
@@ -64,40 +58,26 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
     setName('');
     setWidth(MAP_DEFAULT_WIDTH);
     setHeight(MAP_DEFAULT_HEIGHT);
-    setLayerName(MAP_DEFAULT_LAYER_NAME);
     setNameError(undefined);
     setSizeError(undefined);
-    setLayerError(undefined);
     setSubmitting(false);
-  }, [
-    props.open,
-    setName,
-    setWidth,
-    setHeight,
-    setLayerName,
-    setNameError,
-    setSizeError,
-    setLayerError,
-    setSubmitting,
-  ]);
+  }, [props.open, setName, setWidth, setHeight, setNameError, setSizeError, setSubmitting]);
 
   const submit = async (): Promise<void> => {
     if (submitting) return;
 
     const nameMessage = validateMapName(name, props.existingNames);
     const sizeMessage = validateMapSize({ width: width ?? 0, height: height ?? 0 }, maxSize);
-    const layerMessage = validateLayerName(layerName, []);
 
     setNameError(nameMessage ?? undefined);
     setSizeError(sizeMessage ?? undefined);
-    setLayerError(layerMessage ?? undefined);
 
-    if (nameMessage !== null || sizeMessage !== null || layerMessage !== null) return;
+    if (nameMessage !== null || sizeMessage !== null) return;
 
     setSubmitting(true);
 
     try {
-      await props.onSubmit({ name: name.trim(), width: width ?? 0, height: height ?? 0, layerName: layerName.trim() });
+      await props.onSubmit({ name: name.trim(), width: width ?? 0, height: height ?? 0 });
     } finally {
       setSubmitting(false);
     }
@@ -180,19 +160,6 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
             {sizeError}
           </span>
         )}
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span>初始图层名称</span>
-          <Input
-            value={layerName}
-            data-test-id="map-new-layer"
-            onChange={(event): void => setLayerName(event.target.value)}
-          />
-          {layerError === undefined ? null : (
-            <span data-test-id="map-new-layer-error" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-              {layerError}
-            </span>
-          )}
-        </label>
         {props.error === undefined ? null : (
           <span data-test-id="map-new-error" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
             {props.error}

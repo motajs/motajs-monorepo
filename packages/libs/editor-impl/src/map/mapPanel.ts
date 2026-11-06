@@ -990,7 +990,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
   /**
    * 调宿主新建地图；成功后打开新文档、把当前层设为初始图层并登记屏障
-   * @param request 名称、尺寸与初始图层名
+   * @param request 名称与尺寸
    */
   async createMap(request: IMapCreateRequest): Promise<void> {
     if (this.capabilities.createMap === undefined) {
@@ -999,7 +999,6 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     }
 
     const name = request.name.trim();
-    const layerName = request.layerName.trim();
     const nameError = validateMapName(
       name,
       this.store.state.summaries.map((summary) => summary.name),
@@ -1017,13 +1016,6 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       return;
     }
 
-    const layerError = validateLayerName(layerName, []);
-
-    if (layerError !== null) {
-      this.publish({ dialogError: layerError });
-      return;
-    }
-
     if (this.isDirty() && !(await this.save())) return;
 
     this.creating = true;
@@ -1036,7 +1028,6 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         name,
         width: request.width,
         height: request.height,
-        layerName,
       });
 
       if (token !== this.loadToken) return;

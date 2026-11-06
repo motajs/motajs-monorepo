@@ -395,8 +395,6 @@ export interface IMapCreateRequest {
   readonly width: number;
   /** 新地图的高度（格子数） */
   readonly height: number;
-  /** 第一层的图层名 */
-  readonly layerName: string;
 }
 
 export interface IMapDataSection {
@@ -452,7 +450,7 @@ export interface IMapEditorCapabilities {
 
   /**
    * 新建地图，由宿主按自己的格式建文件
-   * @param request 名称、尺寸与初始图层名
+   * @param request 名称与尺寸
    * @returns 新建好的中立文档
    */
   createMap?(request: IMapCreateRequest): Promise<IMapDocument>;
