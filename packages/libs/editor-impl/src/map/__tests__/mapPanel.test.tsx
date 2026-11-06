@@ -13,7 +13,7 @@ import {
   MapTileCategory,
   MapUndoType,
 } from '../types';
-import { createMapDocument, createMapHarness, FakeFileSystem } from './fixtures';
+import { createMapDocument, createMapHarness, createTileGroup, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
 
@@ -390,6 +390,109 @@ describe('地图面板：清单 / 打开 / 切换', () => {
     await system.undoSystem.undo();
 
     expect(viewState(panel).document?.layers[0].cells[0][0]).toBe(0);
+  });
+});
+
+describe('事件层标记', () => {
+  // 状态一：打开一张两层都不带标记的图，默认没有事件层
+  it('默认没有事件层', async () => {
+    const { panel } = await openMapPanel(createCapabilities());
+
+    expect(viewState(panel).document?.layers.every((layer) => !layer.isEventLayer)).toBe(true);
+  });
+
+  // 状态二：设上后只有目标层为真，置未保存并登记一条 Layers 撤销
+  it('设上事件层只标记目标层并登记一条图层撤销', async () => {
+    const { system, panel } = await openMapPanel(createCapabilities());
+    const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
+
+    panel.setDefaultEventLayer('layer-upper');
+
+    expect(viewState(panel).document?.layers.map((layer) => layer.isEventLayer)).toEqual([false, true]);
+    expect(viewState(panel).unsaved).toBe(true);
+    expect(addUndo).toHaveBeenCalledTimes(1);
+    expect(addUndo.mock.calls[0][1]).toMatchObject({ type: MapUndoType.Layers });
+  });
+
+  // 状态三：对当前事件层再点一次即取消；回到基线后未保存变回 false
+  it('取消事件层后两层都为假且未保存回到 false', async () => {
+    const { system, panel } = await openMapPanel(createCapabilities());
+    const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
+
+    panel.setDefaultEventLayer('layer-upper');
+    panel.setDefaultEventLayer('layer-upper');
+
+    expect(viewState(panel).document?.layers.every((layer) => !layer.isEventLayer)).toBe(true);
+    expect(viewState(panel).unsaved).toBe(false);
+    expect(addUndo).toHaveBeenCalledTimes(2);
+  });
+
+  // 状态四：先标 base 再标 upper，任意时刻为真的层数都是 1，最终落在 upper
+  it('改到另一层时旧标记被挪走且始终最多一个', async () => {
+    const { panel } = await openMapPanel(createCapabilities());
+
+    panel.setDefaultEventLayer('layer-base');
+
+    expect(viewState(panel).document?.layers.filter((layer) => layer.isEventLayer).length).toBe(1);
+
+    panel.setDefaultEventLayer('layer-upper');
+
+    const marked = viewState(panel).document?.layers.filter((layer) => layer.isEventLayer) ?? [];
+
+    expect(marked).toHaveLength(1);
+    expect(marked[0].id).toBe('layer-upper');
+  });
+
+  // 状态五：撤销恢复原标记、重做再应用；撤销 / 重做都不改当前层
+  it('撤销重做恢复标记且不改当前层', async () => {
+    const { system, panel } = await openMapPanel(createCapabilities());
+    const currentLayerId = viewState(panel).currentLayerId;
+
+    panel.setDefaultEventLayer('layer-upper');
+    await system.undoSystem.undo();
+
+    expect(viewState(panel).document?.layers.every((layer) => !layer.isEventLayer)).toBe(true);
+    expect(viewState(panel).currentLayerId).toBe(currentLayerId);
+
+    await system.undoSystem.redo();
+
+    expect(viewState(panel).document?.layers.map((layer) => layer.isEventLayer)).toEqual([false, true]);
+    expect(viewState(panel).currentLayerId).toBe(currentLayerId);
+  });
+
+  // D-07：既有「只允许事件层通行」规则开始生效，不是新增通行性编辑。
+  // 同一图块（编号 4，四方向全阻）在普通层不出标记，设为事件层后当场出标记，取消后再次消失。
+  it('只允许事件层通行的图块在设上事件层后当场出标记（D-07）', async () => {
+    const baseGroup = createTileGroup();
+    const blockedTile = baseGroup.tiles[3];
+    const eventOnlyTile = { ...blockedTile, pass: { ...blockedTile.pass, onlyEventLayer: true } };
+    const eventOnlyGroup = createTileGroup({ tiles: [eventOnlyTile] });
+    const base = createMapDocument();
+    const upperLayer = {
+      ...base.layers[1],
+      name: '上层',
+      isEventLayer: false,
+      cells: [
+        [4, 0, 0, 0],
+        [0, 3, 0, 0],
+        [0, 0, 0, 0],
+      ],
+    };
+    const document = createMapDocument({ layers: [base.layers[0], upperLayer], tileGroups: [eventOnlyGroup] });
+    const { panel } = await openMapPanel(createCapabilities({ openMap: async (): Promise<IMapDocument> => document }));
+
+    panel.selectLayer('layer-upper');
+    panel.setPassabilityVisible(true);
+
+    expect(viewState(panel).passMarks).toEqual([]);
+
+    panel.setDefaultEventLayer('layer-upper');
+
+    expect(viewState(panel).passMarks.length).toBeGreaterThan(0);
+
+    panel.setDefaultEventLayer('layer-upper');
+
+    expect(viewState(panel).passMarks).toEqual([]);
   });
 });
 
