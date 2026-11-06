@@ -167,4 +167,21 @@ describe('内联改名', () => {
     expect(screen.getByTestId('map-list-rename-error').textContent).toBe('请输入地图名称。');
     expect(screen.getByTestId<HTMLInputElement>('map-list-rename-input').value).toBe('');
   });
+
+  // 编辑态输入框带布局类；错误块带错误类并独占行尾，换行只服务它
+  it('改名输入框与错误块保持行内结构', async () => {
+    render(<MapListPage {...createProps()} />);
+
+    const input = await openRenameInput('m1');
+
+    expect(input.classList.contains('emap-map-list-edit')).toBe(true);
+
+    fireEvent.change(input, { target: { value: '   ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    const error = screen.getByTestId('map-list-rename-error');
+
+    expect(error.classList.contains('emap-map-list-error')).toBe(true);
+    expect(error.parentElement?.lastElementChild).toBe(error);
+  });
 });
