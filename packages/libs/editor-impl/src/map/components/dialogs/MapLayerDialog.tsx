@@ -1,8 +1,9 @@
 import { Button, Input, InputRef, Modal, Spin } from 'antd';
 import { ReactElement, useEffect, useRef, useState } from 'react';
+import { MAP_CUSTOM_LAYER_ALIAS_PREFIX } from '../../model';
 import { validateLayerName } from '../../model/validation';
 
-// 新增图层弹窗：默认名按「图层 {N}」生成，打开时聚焦并全选；校验与提交中的状态都收在本组件。
+// 新增图层弹窗：默认名按 `layer{N}` 生成，打开时聚焦并全选；校验与提交中的状态都收在本组件。
 // 宿主执行加层后返回整份文档，弹窗只负责收集名字，真正的落库与当前层切换由面板完成。
 
 export interface IMapLayerDialogProps {
@@ -29,7 +30,7 @@ export interface IMapLayerDialogProps {
  * @returns 新增图层弹窗元素
  */
 export function MapLayerDialog(props: IMapLayerDialogProps): ReactElement {
-  const defaultName = `图层 ${props.layerCount + 1}`;
+  const defaultName = `${MAP_CUSTOM_LAYER_ALIAS_PREFIX}${props.layerCount + 1}`;
   const nameState = useState(defaultName);
   const errorState = useState<string | undefined>(undefined);
   const submittingState = useState(false);

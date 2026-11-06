@@ -287,8 +287,8 @@ describe('新建地图弹窗', () => {
 });
 
 describe('新增图层弹窗', () => {
-  // 打开时按「现有层数 + 1」预填并聚焦全选
-  it('打开时预填「图层 N」并聚焦全选', async () => {
+  // 打开时按「现有层数 + 1」预填 layer{N} 并聚焦全选
+  it('打开时预填 layer{N} 并聚焦全选', async () => {
     render(
       <MapLayerDialog
         open
@@ -301,10 +301,25 @@ describe('新增图层弹窗', () => {
 
     const input = screen.getByTestId<HTMLInputElement>('map-layer-name');
 
-    expect(input.value).toBe('图层 3');
+    expect(input.value).toBe('layer3');
     await waitFor(() => expect(input.ownerDocument.activeElement).toBe(input));
     expect(input.selectionStart).toBe(0);
-    expect(input.selectionEnd).toBe('图层 3'.length);
+    expect(input.selectionEnd).toBe('layer3'.length);
+  });
+
+  // 五层默认地图上新加的第一层预填 layer6
+  it('五层地图新增图层预填 layer6', () => {
+    render(
+      <MapLayerDialog
+        open
+        layerCount={5}
+        existingNames={['bg', 'bg2', 'event', 'fg', 'fg2']}
+        onSubmit={async (): Promise<void> => {}}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    expect(screen.getByTestId<HTMLInputElement>('map-layer-name').value).toBe('layer6');
   });
 
   // 提交中按钮禁用并显示「正在创建…」，弹窗保持打开
@@ -376,13 +391,13 @@ describe('新增图层弹窗', () => {
       <MapLayerDialog open layerCount={2} existingNames={['', '  ']} onSubmit={onSubmit} onCancel={(): void => {}} />,
     );
 
-    expect(screen.getByTestId<HTMLInputElement>('map-layer-name').value).toBe('图层 3');
+    expect(screen.getByTestId<HTMLInputElement>('map-layer-name').value).toBe('layer3');
 
     await act(async () => {
       fireEvent.click(screen.getByTestId('map-layer-submit'));
     });
 
-    expect(onSubmit).toHaveBeenCalledWith('图层 3');
+    expect(onSubmit).toHaveBeenCalledWith('layer3');
   });
 
   // 宿主失败原因显示在弹窗内，名称错误与宿主错误互不覆盖

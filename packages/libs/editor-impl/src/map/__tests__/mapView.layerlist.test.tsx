@@ -361,7 +361,7 @@ describe('图层页结构与顺序', () => {
 });
 
 describe('图层页新增图层接线', () => {
-  // 端到端：页头新增 → 弹窗提交「图层 3」→ 末尾追加、成为当前层、整列 zIndex、一条撤销可往返
+  // 端到端：页头新增 → 弹窗提交 layer3 → 末尾追加、成为当前层、整列 zIndex、一条撤销可往返
   it('新增图层追加末尾并成为当前层且撤销重做可往返', async () => {
     const saveMapData = vi.fn(async (): Promise<void> => {});
     const harness = await openMapPanel(createCapabilities({ saveMapData }));
@@ -376,14 +376,14 @@ describe('图层页新增图层接线', () => {
 
     const input = await screen.findByTestId<HTMLInputElement>('map-layer-name');
 
-    fireEvent.change(input, { target: { value: '图层 3' } });
+    fireEvent.change(input, { target: { value: 'layer3' } });
     fireEvent.click(screen.getByTestId('map-layer-submit'));
 
     await waitFor(() =>
       expect(harness.panel['store'].state.document?.layers.map((layer) => layer.name)).toEqual([
         '基础层',
         '上层',
-        '图层 3',
+        'layer3',
       ]),
     );
 
@@ -403,7 +403,7 @@ describe('图层页新增图层接线', () => {
     expect(harness.panel['store'].state.document?.layers.map((layer) => layer.name)).toEqual([
       '基础层',
       '上层',
-      '图层 3',
+      'layer3',
     ]);
     expect(harness.panel['store'].state.currentLayerId).toBe(added.id);
   });
