@@ -849,10 +849,23 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 **Plans:** 6 plans
 
 Plans:
+**Wave 1**
 
 - [ ] 04.4.1-01-PLAN.md — 命名登记（只写文档，不碰源码）
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 04.4.1-02-PLAN.md — 地图可多开，同一张图跳到已有标签
 - [ ] 04.4.1-03-PLAN.md — 图层显示名映射与改名框布局
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 04.4.1-04-PLAN.md — 新建地图默认五层与 `layer{N}` 别名
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 04.4.1-05-PLAN.md — 事件层三态、宿主持久化与 D-07 验收
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
 - [ ] 04.4.1-06-PLAN.md — 收口：全量验证与人工验收清单

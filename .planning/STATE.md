@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: "04.4"
-current_phase_name: map-editor-polish
-current_plan: 9
-status: Phase 04.4 计划全部完成，等待 UAT
+current_phase: 04.4.1
+current_phase_name: uat
+current_plan: 0
+status: Phase 04.4.1 ????????
 stopped_at: Completed 04.4-09-PLAN.md Task 1（Task 2 人工验收待用户确认）
-last_updated: "2026-11-05T14:20:00.000Z"
+last_updated: "2026-11-06T05:29:33.605Z"
 last_activity: 2026-11-05
 last_activity_desc: 04.4-09 全量验证、零命中核对与状态回填完成，等待人工 UAT
-state_head: 8686cc87bde35a9e14a378777b20deb3e5b15736
+state_head: dbd8811b8f4ec6894e1ae5e887781fd0c5c326ff
 progress:
-  total_phases: 12
+  total_phases: 13
   completed_phases: 0
-  total_plans: 223
-  completed_plans: 216
+  total_plans: 229
+  completed_plans: 215
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -31,11 +31,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4 (map-editor-polish) — IN PROGRESS
-Current Plan: 9
-Total Plans in Phase: 9
-Status: Phase 04.4 计划全部完成，等待 UAT（机器门禁与自动化验证已全绿；Task 2 人工验收待用户确认）
-Next phase: `/gsd-verify-work 04.4`（五个界面表面 + K-01 31 档 + 窄布局 + 保存域）
+Phase: 04.4.1 (uat) — READY TO EXECUTE
+Current Plan: 0
+Total Plans in Phase: 6
+Status: Phase 04.4.1 ????????
+Next phase: /gsd-plan-phase 04.4.1
 Last activity: 2026-11-05 - 04.4-09 Task 1 完成：九条验证命令全绿、零命中 / 回归闸门 / 唯一性核对通过
 
 Progress: [██████████] 97%
@@ -606,6 +606,7 @@ None yet.
 - Phase 4.1 inserted after Phase 4: 地图渲染与布局重做 (URGENT)
 - Phase 04.2 inserted after Phase 4: 面板内容解耦与文件资源管理器（设计重构） (URGENT)
 - Phase 04.4 inserted after Phase 04.3: 地图编辑器细节收尾 (URGENT)
+- Phase 04.4.1 inserted after Phase 04.4: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (URGENT)
 
 ## Deferred Items
 
