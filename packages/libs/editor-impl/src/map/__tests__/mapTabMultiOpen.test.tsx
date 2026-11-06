@@ -393,6 +393,7 @@ describe('列表点行跳到已开标签', () => {
     expect(created).toHaveLength(2);
     expect(mapTabs(system)).toHaveLength(2);
     expect(created[0]['document']?.id).toBe(MAP_ONE);
+    expect(created[0]['targetMapId']).toBe(MAP_ONE);
     expect(created[1]['document']?.id).toBe(MAP_TWO);
   });
 
@@ -418,6 +419,7 @@ describe('列表点行跳到已开标签', () => {
     expect(mapTabs(system)).toHaveLength(2);
     expect(created[0]['document']?.id).toBe(MAP_ONE);
     expect(created[1]['document']?.id).toBe(MAP_TWO);
+    expect(created[1]['targetMapId']).toBe(MAP_TWO);
   });
 
   // 老宿主没有反向解析：守卫直接跳过，换图照常在调用面板里完成，不跳转、不抛错
