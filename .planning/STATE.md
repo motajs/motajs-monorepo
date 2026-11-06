@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 0
+current_plan: 1
 status: Phase 04.4.1 ????????
-stopped_at: Completed 04.4-09-PLAN.md Task 1（Task 2 人工验收待用户确认）
-last_updated: "2026-11-06T05:29:33.605Z"
+stopped_at: Completed 04.4.1-01-PLAN.md
+last_updated: "2026-11-06T06:02:44.197Z"
 last_activity: 2026-11-05
 last_activity_desc: 04.4-09 全量验证、零命中核对与状态回填完成，等待人工 UAT
-state_head: dbd8811b8f4ec6894e1ae5e887781fd0c5c326ff
+state_head: e0a677699b28bcf3969516971b0a3f7764b7d547
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 229
-  completed_plans: 215
+  completed_plans: 216
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 04.4.1 (uat) — READY TO EXECUTE
-Current Plan: 0
+Current Plan: 1
 Total Plans in Phase: 6
 Status: Phase 04.4.1 ????????
 Next phase: /gsd-plan-phase 04.4.1
@@ -208,6 +208,7 @@ Progress: [██████████] 97%
 | Phase 04.4 P07 | ~3h 20m | 3 tasks | 7 files |
 | Phase 04.4 P06 | 30 min | 3 tasks | 9 files |
 | Phase 04.4 P08 | 16 min | 3 tasks | 8 files |
+| Phase 04.4.1 P01 | 4 min | 1 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -578,6 +579,9 @@ Recent decisions affecting current work:
 - [Phase 04.4]: 04.4-08: 图层页顺序完全等于文档数组顺序（底层在前），与工具栏切换条同序，不反转、不按名字排序
 - [Phase 04.4]: 04.4-08: 图层页复用 MapListRow 换前缀；删除禁用唯一判据是 canRemoveLayer(document)；排序回调传下标、面板按 from 取图层再 moveLayer
 - [Phase 04.4]: 04.4-08: 工具栏选择器选项与选中值都显示 title + floorId，搜索同时匹配两者；canAddLayer 退役后新增图层只看是否已打开地图
+- [Phase 04.4.1]: 04.4.1 命名登记状态写死为 已确认（2026-11-05，对话确认），8 个新增名字来源记为用户对话确认
+- [Phase 04.4.1]: 本登记取代 04.3 D-31 中地图编辑器声明复用标签这一半；素材管理器的 reuseTab 保持不变
+- [Phase 04.4.1]: 04.4.1-01 只登记名字与删除项，packages/** 零改动
 
 ### Pending Todos
 
@@ -618,7 +622,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-05T12:04:51.654Z
-Stopped at: Completed 04.4-08-PLAN.md
+Last session: 2026-11-06T06:02:43.419Z
+Stopped at: Completed 04.4.1-01-PLAN.md
 Resume file: None
 Next action: 简报并执行 04.4-06（地图管理页与共用行：改名 / 拖拽 / 删除确认）；执行前需用户批准
