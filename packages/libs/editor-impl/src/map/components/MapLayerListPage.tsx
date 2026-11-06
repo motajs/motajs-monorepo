@@ -1,6 +1,7 @@
 import { Button, Tooltip } from 'antd';
 import { KeyboardEvent, PointerEvent, ReactElement, useRef, useState } from 'react';
 import { canRemoveLayer } from '../model/layers';
+import { resolveLayerDisplayName } from '../model';
 import { IMapDocument } from '../types';
 import { MapListRow } from './MapListRow';
 
@@ -265,6 +266,7 @@ export function MapLayerListPage(props: IMapLayerListPageProps): ReactElement {
             key={layer.id}
             id={layer.id}
             title={layer.name}
+            displayTitle={layer.name.length === 0 ? `图层 ${index + 1}` : resolveLayerDisplayName(layer.name)}
             current={props.currentLayerId === layer.id}
             editing={editingId === layer.id}
             dragging={drag !== undefined && drag.from === index && !drag.cancelled}

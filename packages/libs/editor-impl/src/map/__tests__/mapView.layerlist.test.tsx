@@ -250,6 +250,32 @@ describe('图层页结构与顺序', () => {
     expect(screen.getByTestId('map-layer-row-layer-base').getAttribute('title')).toBe('基础层');
   });
 
+  // 内置别名在行上显示中文层名，改名输入框里仍是原始别名；不改内容提交不触发回调
+  it('内置别名显示中文层名且改名编辑原始别名', async () => {
+    const base = createTwoLayerDocument();
+    const layers = [
+      { ...base.layers[0], name: 'bg' },
+      { ...base.layers[1], name: 'fg' },
+    ];
+    const onRenameLayer = vi.fn(() => null);
+
+    render(<MapLayerListPage {...createLayerProps({ document: { ...base, layers }, onRenameLayer })} />);
+
+    expect(screen.getByTestId('map-layer-name-layer-base').textContent).toContain('背景层 1');
+    expect(screen.getByTestId('map-layer-name-layer-upper').textContent).toContain('前景层 1');
+
+    fireEvent.doubleClick(screen.getByTestId('map-layer-name-layer-base'));
+
+    const input = await screen.findByTestId<HTMLInputElement>('map-layer-rename-input');
+
+    expect(input.value).toBe('bg');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onRenameLayer).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('map-layer-rename-input')).toBeNull();
+  });
+
   // 当前层高亮；点非当前行切换，点当前行无操作
   it('当前层高亮且点击当前行无操作', () => {
     const onSelectLayer = vi.fn();

@@ -10,6 +10,8 @@ export interface IMapListRowProps {
   readonly id: string;
   /** 主名称：地图页是 title，图层页是图层名 */
   readonly title: string;
+  /** 行上显示的文本；缺省等于 `title`。图层页传映射后的中文名，`title` 仍是原始别名，内联改名读写的也是它 */
+  readonly displayTitle?: string;
   /** 副名称小字：地图页传 floorId，图层页不传；为空时不渲染第二段 */
   readonly secondary?: string;
   /** 是否当前行；当前行加浅蓝底 + 2px accent 左侧条，点击无操作 */
@@ -128,7 +130,8 @@ function renderDeleteIcon(): ReactElement {
 export function MapListRow(props: IMapListRowProps): ReactElement {
   const prefix = props.testIdPrefix ?? 'map-list';
   const isLayerRow = props.nameTestId === true;
-  const rowTitle = props.secondary === undefined ? props.title : `${props.title}（${props.secondary}）`;
+  const displayTitle = props.displayTitle ?? props.title;
+  const rowTitle = props.secondary === undefined ? displayTitle : `${displayTitle}（${props.secondary}）`;
   const nameTestId = `${prefix}-${isLayerRow ? 'name' : 'title'}-${props.id}`;
   const renameLabel = props.renameDisabled === true ? (props.renameDisabledTitle ?? '重命名') : '重命名';
   const renameTitle = props.renameDisabled === true ? props.renameDisabledTitle : '重命名';
@@ -136,7 +139,7 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
   const deleteTitle =
     props.deleteDisabled === true
       ? props.deleteDisabledTitle
-      : `${isLayerRow ? '删除图层' : '删除地图'}「${props.title}」`;
+      : `${isLayerRow ? '删除图层' : '删除地图'}「${displayTitle}」`;
   const dragTitle = props.dragDisabled === true ? props.dragDisabledTitle : '拖动调整顺序';
   const draftState = useState(props.title);
   const draft = draftState[0];
@@ -263,7 +266,7 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
           }}
           onDoubleClick={props.onStartRename}
         >
-          <span className="emap-map-list-title">{props.title}</span>
+          <span className="emap-map-list-title">{displayTitle}</span>
           {props.secondary === undefined ? null : (
             <span className="emap-map-list-floorid" data-test-id={`${prefix}-floorid-${props.id}`}>
               {props.secondary}

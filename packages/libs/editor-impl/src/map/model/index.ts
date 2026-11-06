@@ -21,3 +21,4 @@ export * from './layout';
 export * from './favoriteSlot';
 export * from './mapImageSources';
 export * from './canvasBox';
+export * from './layerNames';
