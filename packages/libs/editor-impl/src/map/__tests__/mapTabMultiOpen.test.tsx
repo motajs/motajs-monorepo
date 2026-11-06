@@ -444,3 +444,73 @@ describe('列表点行跳到已开标签', () => {
     expect(created[1]['document']?.id).toBe(MAP_TWO);
   });
 });
+
+describe('同一地图不会出现两个编辑者', () => {
+  // 两个标签都在时，任意一边点已经开在另一边的图都只跳转：两张图始终各只有一份
+  it('来回点图后两个标签的文档仍互不相同', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const { type } = registerMapType(system, createCapabilities(), created);
+
+    const firstTab = await openTwoMaps(system, type, created);
+    const secondTab = mapTabs(system)[1].id;
+
+    await activateTab(system, firstTab);
+    await act(async () => {
+      await created[0].openMap(MAP_TWO);
+    });
+
+    await waitFor((): void => {
+      expect(activeTabIdOf(system)).toBe(secondTab);
+    });
+    await waitForDocument(created[0], MAP_ONE);
+
+    const firstRound = created.map((panel) => panel['document']?.id);
+
+    expect(new Set(firstRound).size).toBe(2);
+
+    await activateTab(system, secondTab);
+    await act(async () => {
+      await created[1].openMap(MAP_ONE);
+    });
+
+    await waitFor((): void => {
+      expect(activeTabIdOf(system)).toBe(firstTab);
+    });
+    await waitForDocument(created[1], MAP_TWO);
+
+    const secondRound = created.map((panel) => panel['document']?.id);
+
+    expect(new Set(secondRound).size).toBe(2);
+    expect(created).toHaveLength(2);
+  });
+});
+
+describe('删除当前地图后打开相邻地图', () => {
+  // 删除标签 1 的 A 后要打开相邻的 B：B 已开在标签 2，应跳过去而不是在刚清空的标签里再开一份
+  it('相邻地图已被另一标签打开时跳到那个标签', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const deleteMap = async (): Promise<void> => {};
+    const { type } = registerMapType(system, createCapabilities({ deleteMap }), created);
+
+    const firstTab = await openTwoMaps(system, type, created);
+    const secondTab = mapTabs(system)[1].id;
+
+    await activateTab(system, firstTab);
+    created[0].requestDeleteMap(MAP_ONE);
+
+    await act(async () => {
+      await created[0].confirmDeleteMap();
+    });
+
+    await waitFor((): void => {
+      expect(activeTabIdOf(system)).toBe(secondTab);
+    });
+
+    expect(created).toHaveLength(2);
+    expect(mapTabs(system)).toHaveLength(2);
+    expect(created[0]['document']).toBeUndefined();
+    expect(created[1]['document']?.id).toBe(MAP_TWO);
+  });
+});
