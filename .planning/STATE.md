@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 4
+current_plan: 5
 status: Phase 04.4.1 ????????
-stopped_at: Completed 04.4.1-04-PLAN.md
-last_updated: "2026-11-06T10:41:47.601Z"
+stopped_at: Completed 04.4.1-05-PLAN.md
+last_updated: "2026-11-06T10:57:00.475Z"
 last_activity: 2026-11-05
 last_activity_desc: 04.4-09 全量验证、零命中核对与状态回填完成，等待人工 UAT
-state_head: 0a916e9a1a126634e28a295f7ef5ffa3aa600147
+state_head: 87b8f93128b06c3eb717654287a3927c31694c75
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 229
-  completed_plans: 219
+  completed_plans: 220
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 04.4.1 (uat) — READY TO EXECUTE
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 6
 Status: Phase 04.4.1 ????????
 Next phase: /gsd-plan-phase 04.4.1
@@ -212,6 +212,7 @@ Progress: [██████████] 97%
 | Phase 04.4.1 P02 | 20min | 3 tasks | 4 files |
 | Phase 04.4.1 P03 | 9min | 3 tasks | 11 files |
 | Phase 04.4.1 P04 | 8min | 3 tasks | 9 files |
+| Phase 04.4.1 P05 | 9 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -593,6 +594,9 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 改名输入框 flex 基准用 0，错误块继续 flex 1 0 100% 独占第二行
 - [Phase 04.4.1]: 新建地图默认把别名 event 的那层标为事件层并写 extra.eventLayerAlias；这是 D-05 唯一允许的默认，其它路径不得从别名或层位置推断事件层
 - [Phase 04.4.1]: 宿主建默认五层时每层新建独立数组，别名清单只从 MAP_DEFAULT_LAYER_ALIASES 取；自建层默认名由 MAP_CUSTOM_LAYER_ALIAS_PREFIX 加层数 + 1 拼成
+- [Phase 04.4.1]: 事件层切换复用 MapUndoType.Layers 与 IMapLayersUndoData，当前层前后不变，不新增撤销类型
+- [Phase 04.4.1]: 读路径只认 extra.eventLayerAlias：重复别名只保留第一个，缺失或匹配不上时不推断事件层
+- [Phase 04.4.1]: 写路径按带标记图层的保存后别名写入，没有事件层时删键并保留其它 extra 键
 
 ### Pending Todos
 
@@ -633,7 +637,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-06T10:41:32.700Z
-Stopped at: Completed 04.4.1-04-PLAN.md
+Last session: 2026-11-06T10:56:59.748Z
+Stopped at: Completed 04.4.1-05-PLAN.md
 Resume file: None
 Next action: 简报并执行 04.4-06（地图管理页与共用行：改名 / 拖拽 / 删除确认）；执行前需用户批准
