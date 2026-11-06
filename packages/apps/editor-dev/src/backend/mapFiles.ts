@@ -531,6 +531,8 @@ function requireTileGroups(options: IMapCapabilityOptions): readonly IMapTileGro
  * 把演示工程记录转成中立文档
  *
  * 高度取各层完整行数的最小值；参差的层在结果里统一补 0 或截断，保证每层行数一致。
+ * 事件层只认 `extra.eventLayerAlias`：按别名匹配第一个同名层，重复别名视为无效数据只保留第一个；
+ * 别名缺失或匹配不上时没有事件层，绝不从别名（包括 `event`）或层位置推断。
  * @param record 演示工程记录
  * @param tileGroups 宿主注入的图块目录，原样带给文档
  * @returns 中立地图文档
@@ -540,14 +542,20 @@ export function toMapDocument(record: IMapFileRecord, tileGroups: readonly IMapT
 
   const indices = layerIndices(record.layers);
   const height = deriveMapHeight(record.layers, indices, record.width);
+  const eventLayerAlias = readText(record.extra.eventLayerAlias);
+  let eventLayerMatched = false;
   const layers: IMapLayer[] = indices.map((index: number, position: number) => {
     const flat = record.layers[index] ?? [];
+    const name = resolveLayerName(record.layerNames[index], position);
+    const isEventLayer = eventLayerAlias !== undefined && !eventLayerMatched && name === eventLayerAlias;
+
+    if (isEventLayer) eventLayerMatched = true;
 
     return {
       id: `layer-${index}`,
-      name: resolveLayerName(record.layerNames[index], position),
+      name,
       zIndex: position * 10,
-      isEventLayer: false,
+      isEventLayer,
       cells: toCellRows(flat, record.width, height),
     };
   });
@@ -567,8 +575,9 @@ export function toMapDocument(record: IMapFileRecord, tileGroups: readonly IMapT
 /**
  * 把中立文档的数据域写回演示工程记录
  *
- * 只替换 `width` / `layers` / `layerNames`；`name`、`properties`、`events`、`extra` 原样保留，
- * 图层名取本次保存里各层的名字（用户新起的名字因此能落进文件）。返回新记录，不修改入参。
+ * 只替换 `width` / `layers` / `layerNames` 与 `extra.eventLayerAlias`；`name`、`properties`、`events`
+ * 与其它 extra 键原样保留，图层名取本次保存里各层的名字（用户新起的名字因此能落进文件）。
+ * 有事件层时写入该层保存后的别名；没有事件层时删掉这个键，不留空值占位。返回新记录，不修改入参。
  * @param record 原记录
  * @param section 面板交回的数据域
  * @returns 写回后的新记录
@@ -578,13 +587,22 @@ export function applyMapDataSection(record: IMapFileRecord, section: IMapDataSec
 
   const layers: Record<number, number[]> = {};
   const layerNames: Record<number, string> = {};
+  const eventIndex = section.layers.findIndex((layer: IMapLayer) => layer.isEventLayer);
 
   section.layers.forEach((layer: IMapLayer, index: number) => {
     layers[index] = toFlatLayer(layer.cells, section.width, section.height);
     layerNames[index] = resolveNextLayerName(layer.name, record.layerNames[index], index);
   });
 
-  return { ...record, width: section.width, layers, layerNames };
+  const extra: Record<string, unknown> = { ...record.extra };
+
+  if (eventIndex === -1) {
+    delete extra.eventLayerAlias;
+  } else {
+    extra.eventLayerAlias = layerNames[eventIndex];
+  }
+
+  return { ...record, width: section.width, layers, layerNames, extra };
 }
 
 /**

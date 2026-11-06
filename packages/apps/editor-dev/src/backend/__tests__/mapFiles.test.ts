@@ -500,4 +500,100 @@ describe('演示宿主地图适配器', () => {
 
     await expect(capabilities.deleteMap!('m1')).rejects.toThrow(/部分失败/);
   });
+
+  // 读取：extra.eventLayerAlias 指向的层是事件层，其余不是
+  it('按 extra.eventLayerAlias 标记事件层', () => {
+    const record = createRecord({ layerNames: { 0: '底层', 1: 'fg' }, extra: { eventLayerAlias: 'fg' } });
+    const document = toMapDocument(record, TEST_TILE_GROUPS);
+
+    expect(document.layers.map((layer) => layer.isEventLayer)).toEqual([false, true]);
+  });
+
+  // 读取：别名匹配不上任何一层时没有事件层，且不抛错
+  it('别名匹配不上任何一层时没有事件层', () => {
+    const record = createRecord({ extra: { eventLayerAlias: 'missing' } });
+    const document = toMapDocument(record, TEST_TILE_GROUPS);
+
+    expect(document.layers.every((layer) => !layer.isEventLayer)).toBe(true);
+  });
+
+  // 读取：重复别名视为无效数据，只标记第一层，不抛错、不告警
+  it('重复别名只标记第一层', () => {
+    const record = createRecord({ layerNames: { 0: 'fg', 1: 'fg' }, extra: { eventLayerAlias: 'fg' } });
+    const document = toMapDocument(record, TEST_TILE_GROUPS);
+
+    expect(document.layers.map((layer) => layer.isEventLayer)).toEqual([true, false]);
+  });
+
+  // D-05：别名恰好叫 event 但没有 extra.eventLayerAlias 时不得推断事件层
+  it('别名叫 event 但没有 eventLayerAlias 时不推断事件层', () => {
+    const record = createRecord({ layerNames: { 0: 'event', 1: '其它' }, extra: { note: '无关字段' } });
+    const document = toMapDocument(record, TEST_TILE_GROUPS);
+
+    expect(document.layers.every((layer) => !layer.isEventLayer)).toBe(true);
+  });
+
+  // 写入：保存带标记的层时，记录里写的是该层保存后的别名
+  it('保存时把带标记图层的别名写进 extra', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const opened = await capabilities.openMap('m1');
+    const layers = opened.layers.map((layer, index) => (index === 1 ? { ...layer, isEventLayer: true } : layer));
+
+    await capabilities.saveMapData({ ...toSection(opened), layers });
+
+    const saved = await readRecord(backend, 'm1');
+
+    expect(saved.extra.eventLayerAlias).toBe('上层');
+    expect(saved.extra.eventLayerAlias).toBe(saved.layerNames[1]);
+  });
+
+  // 删除：取消唯一事件层后保存会删掉键，其它 extra 键原样保留（不是写 undefined 占位）
+  it('取消唯一事件层后保存会删掉 eventLayerAlias 并保留其它 extra 键', async () => {
+    const backend = new MemoryBackend();
+    const record = createRecord({ extra: { custom: '保留', order: 7, eventLayerAlias: '上层' } });
+
+    await seedProject(backend, [record]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const opened = await capabilities.openMap('m1');
+    const layers = opened.layers.map((layer) => ({ ...layer, isEventLayer: false }));
+
+    await capabilities.saveMapData({ ...toSection(opened), layers });
+
+    const saved = await readRecord(backend, 'm1');
+
+    expect('eventLayerAlias' in saved.extra).toBe(false);
+    expect(saved.extra.custom).toBe('保留');
+    expect(saved.extra.order).toBe(7);
+  });
+
+  // 往返：保存再打开标记落在同一层；改名事件层后保存再打开，标记跟着新别名走
+  it('事件层保存重开落在同一层且改名后跟着新别名走', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const opened = await capabilities.openMap('m1');
+    const marked = opened.layers.map((layer, index) => (index === 1 ? { ...layer, isEventLayer: true } : layer));
+
+    await capabilities.saveMapData({ ...toSection(opened), layers: marked });
+
+    const again = await capabilities.openMap('m1');
+
+    expect(again.layers.map((layer) => layer.isEventLayer)).toEqual([false, true]);
+
+    const renamed = again.layers.map((layer, index) => (index === 1 ? { ...layer, name: '改名层' } : layer));
+
+    await capabilities.saveMapData({ ...toSection(again), layers: renamed });
+
+    const third = await capabilities.openMap('m1');
+
+    expect(third.layers[1].name).toBe('改名层');
+    expect(third.layers.map((layer) => layer.isEventLayer)).toEqual([false, true]);
+  });
 });
