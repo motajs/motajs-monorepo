@@ -2037,11 +2037,18 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   /**
    * 读取并打开一张地图；渲染模型留给视图现算
    *
+   * 换目标前先问外壳「这张图是不是已经开在别的标签里」，是就跳过去，避免同一张图出现两个编辑者（D-01(b)）。
    * 换图前先保存：保存失败就停在原地图，当前地图与改动都保留。每次继续都递增请求序号，晚到的旧结果直接丢弃；
    * 切换地图成功后在撤销栈上留一条屏障，避免上一张图的撤销记录作用到新图上。
    * @param mapId 地图标识
    */
   async openMap(mapId: string): Promise<void> {
+    if (this.capabilities.resolveMapFilePath !== undefined) {
+      const path = this.capabilities.resolveMapFilePath(mapId);
+
+      if (path !== null && path !== '' && this.context.focusResourceTab(path)) return;
+    }
+
     const previousMapId = this.document?.id;
 
     if (mapId === previousMapId) return;

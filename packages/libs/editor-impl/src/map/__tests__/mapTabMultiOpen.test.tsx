@@ -199,6 +199,17 @@ async function openTwoMaps(system: EditorCore, type: IEditorPanelType, created: 
   return firstTab;
 }
 
+/**
+ * 把指定标签切成活动标签
+ * @param system 已初始化的编辑器核心
+ * @param tabId 目标标签 id
+ */
+async function activateTab(system: EditorCore, tabId: string): Promise<void> {
+  await act(async () => {
+    await system.shellSystem.activateTab(tabId);
+  });
+}
+
 describe('地图面板自报当前地图路径', () => {
   // 换图后旧地图的登记被释放：再打开旧地图会新开一个标签（多开）
   it('换图后再打开旧地图会新开一个标签', async () => {
@@ -355,5 +366,81 @@ describe('地图面板可多开', () => {
   // 地图面板类型不再声明复用：每次打开都是新标签
   it('地图面板类型不再声明复用标签', () => {
     expect(createMapPanelType(createCapabilities()).reuseTab).toBeUndefined();
+  });
+});
+
+describe('列表点行跳到已开标签', () => {
+  // 标签 1 显示 A 时点列表里的 B：跳到已经显示 B 的标签 2，标签 1 仍显示 A
+  it('在标签 1 点已开在标签 2 的图会跳过去', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const { type } = registerMapType(system, createCapabilities(), created);
+
+    await openTwoMaps(system, type, created);
+
+    const firstTab = mapTabs(system)[0].id;
+    const secondTab = mapTabs(system)[1].id;
+
+    await activateTab(system, firstTab);
+    await act(async () => {
+      await created[0].openMap(MAP_TWO);
+    });
+
+    await waitFor((): void => {
+      expect(activeTabIdOf(system)).toBe(secondTab);
+    });
+
+    expect(created).toHaveLength(2);
+    expect(mapTabs(system)).toHaveLength(2);
+    expect(created[0]['document']?.id).toBe(MAP_ONE);
+    expect(created[1]['document']?.id).toBe(MAP_TWO);
+  });
+
+  // 反向同理：标签 2 显示 B 时点列表里的 A，跳回标签 1，标签 2 仍显示 B
+  it('在标签 2 点已开在标签 1 的图会跳回去', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const { type } = registerMapType(system, createCapabilities(), created);
+
+    const firstTab = await openTwoMaps(system, type, created);
+    const secondTab = mapTabs(system)[1].id;
+
+    await activateTab(system, secondTab);
+    await act(async () => {
+      await created[1].openMap(MAP_ONE);
+    });
+
+    await waitFor((): void => {
+      expect(activeTabIdOf(system)).toBe(firstTab);
+    });
+
+    expect(created).toHaveLength(2);
+    expect(mapTabs(system)).toHaveLength(2);
+    expect(created[0]['document']?.id).toBe(MAP_ONE);
+    expect(created[1]['document']?.id).toBe(MAP_TWO);
+  });
+
+  // 老宿主没有反向解析：守卫直接跳过，换图照常在调用面板里完成，不跳转、不抛错
+  it('宿主未注入反向解析时在本面板换图', async () => {
+    const system = await createMapHarness(new FakeFileSystem());
+    const created: MapPanel[] = [];
+    const capabilities = createCapabilities();
+
+    delete capabilities.resolveMapFilePath;
+
+    const { type } = registerMapType(system, capabilities, created);
+
+    const firstTab = await openTwoMaps(system, type, created);
+
+    await activateTab(system, firstTab);
+    await act(async () => {
+      await created[0].openMap(MAP_TWO);
+    });
+
+    await waitForDocument(created[0], MAP_TWO);
+
+    expect(created).toHaveLength(2);
+    expect(mapTabs(system)).toHaveLength(2);
+    expect(created[1]['document']?.id).toBe(MAP_TWO);
   });
 });
