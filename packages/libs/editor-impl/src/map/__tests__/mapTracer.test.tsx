@@ -62,7 +62,7 @@ function createCapabilities(
   saveMapData: (data: IMapDataSection) => Promise<void> = async (): Promise<void> => {},
 ): IMapEditorCapabilities {
   return {
-    listMaps: async () => [{ id: document.id, title: document.title }],
+    listMaps: async () => ({ summaries: [{ id: document.id, title: document.title }], missingIds: [] }),
     openMap: async () => document,
     saveMapData,
   };

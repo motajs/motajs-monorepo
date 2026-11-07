@@ -103,6 +103,7 @@ function createProps(overrides: Partial<IMapListPageProps> = {}): IMapListPagePr
   return {
     status: MapPanelStatus.Ready,
     summaries: SUMMARIES,
+    missingIds: [],
     currentMapId: 'm1',
     canCreateMap: true,
     canRename: true,

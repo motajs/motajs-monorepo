@@ -81,6 +81,7 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
   return {
     status: MapPanelStatus.Ready,
     summaries: [{ id: 'map-sample', title: '样例地图' }],
+    missingMapIds: [],
     document: createMapDocument(),
     currentLayerId: 'layer-base',
     brushMode: MapBrushMode.Line,
@@ -168,7 +169,7 @@ async function openPanel(
   const system = await createMapHarness(new FakeFileSystem());
   const panels: MapPanel[] = [];
   const type = createMapPanelType({
-    listMaps: async () => [{ id: document.id, title: document.title }],
+    listMaps: async () => ({ summaries: [{ id: document.id, title: document.title }], missingIds: [] }),
     openMap: async () => document,
     saveMapData: async (): Promise<void> => {},
     ...overrides,

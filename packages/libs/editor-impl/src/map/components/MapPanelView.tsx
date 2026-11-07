@@ -625,6 +625,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
       <MapListPage
         status={view.status}
         summaries={view.summaries}
+        missingIds={view.missingMapIds}
         listError={view.listError}
         currentMapId={currentMapId}
         canCreateMap={props.canCreateMap ?? false}

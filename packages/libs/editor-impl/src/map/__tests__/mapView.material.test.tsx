@@ -742,7 +742,7 @@ function createMaterialDocument(): IMapDocument {
  */
 function createCapabilities(document: IMapDocument): IMapEditorCapabilities {
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: document.id, title: document.title }],
+    listMaps: async () => ({ summaries: [{ id: document.id, title: document.title }], missingIds: [] }),
     openMap: async (): Promise<IMapDocument> => document,
     saveMapData: async (_data: IMapDataSection): Promise<void> => {},
   };

@@ -46,7 +46,7 @@ function createCapabilities(
   const document = createEmptyDocument();
 
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: document.id, title: document.title }],
+    listMaps: async () => ({ summaries: [{ id: document.id, title: document.title }], missingIds: [] }),
     openMap: async (): Promise<IMapDocument> => document,
     saveMapData,
   };

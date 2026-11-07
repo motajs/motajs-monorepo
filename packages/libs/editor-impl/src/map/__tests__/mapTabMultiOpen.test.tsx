@@ -47,7 +47,7 @@ function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IM
   ];
 
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => summaries,
+    listMaps: async () => ({ summaries: summaries, missingIds: [] }),
     openMap: async (mapId: string): Promise<IMapDocument> => createMapDocument({ id: mapId, title: mapId }),
     saveMapData: async (): Promise<void> => {},
     resolveMapFilePath: (mapId: string): string | null => `content/map/${mapId}.json`,

@@ -388,6 +388,13 @@ export interface IMapSummary {
   readonly title: string;
 }
 
+export interface IMapListResult {
+  /** 成功读到标题的地图清单，数组顺序就是游戏内顺序 */
+  readonly summaries: readonly IMapSummary[];
+  /** 清单里有 id 但对应地图文件缺失（或读取失败）的地图标识；没有缺失时为空数组 */
+  readonly missingIds: readonly string[];
+}
+
 export interface IMapCreateRequest {
   /** 新地图的标题 */
   readonly title: string;
@@ -411,9 +418,9 @@ export interface IMapDataSection {
 export interface IMapEditorCapabilities {
   /**
    * 列出当前项目里的地图
-   * @returns 地图清单，面板只拿标识与名称
+   * @returns 成功读到标题的地图清单与缺失文件的标识集合
    */
-  listMaps(): Promise<readonly IMapSummary[]>;
+  listMaps(): Promise<IMapListResult>;
 
   /**
    * 打开一张地图
@@ -826,6 +833,8 @@ export interface IMapPanelViewState {
   readonly status: MapPanelStatus;
   /** 宿主地图清单 */
   readonly summaries: readonly IMapSummary[];
+  /** 清单里有 id 但对应地图文件缺失的地图标识；没有缺失时为空数组 */
+  readonly missingMapIds: readonly string[];
   /** 读取清单失败时的原因；无错误时为 undefined */
   readonly listError?: string;
   /** 列表域写回失败后仍挂起、等待重试的清单快照；没有失败时为 undefined */

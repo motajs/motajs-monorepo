@@ -576,7 +576,7 @@ describe('开发宿主演示地图记录', () => {
     expect(seeded.width).toBe(13);
     expect(seeded.height).toBe(13);
 
-    const summaries = await capabilities.listMaps();
+    const summaries = (await capabilities.listMaps()).summaries;
 
     expect(summaries).toContainEqual({ id: 'exact13', title: '十三格观察图' });
   });

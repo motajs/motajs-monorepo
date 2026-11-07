@@ -5,6 +5,7 @@ import {
   IMapDocument,
   IMapEditorCapabilities,
   IMapLayer,
+  IMapListResult,
   IMapSizeLimit,
   IMapSummary,
   IMapTileGroup,
@@ -419,48 +420,55 @@ async function writeMapRecord(backend: IEditorFileSystem, mapId: string, record:
 }
 
 /**
- * 读地图清单；文件不存在按空清单处理，损坏则把错误交给调用方
+ * 读地图清单：文件不存在按空清单处理，损坏则把错误交给调用方
+ *
+ * `maps` 是纯 id 数组；每读到一张就打开对应地图文件取顶层 `title`，成功进 `summaries`，
+ * 文件缺失或读取失败只进 `missingIds` 并继续读下一张——既不丢弃，也不拿 id 冒充标题。
  * @param backend 宿主注入的文件系统
- * @returns 地图清单
+ * @returns 成功读到标题的清单与缺失文件的标识集合
  */
-async function readSummaries(backend: IEditorFileSystem): Promise<readonly IMapSummary[]> {
+async function readSummaries(backend: IEditorFileSystem): Promise<IMapListResult> {
   let text: string;
 
   try {
     text = await backend.readFile(MAP_LIST_PATH);
   } catch (error) {
-    if (isMissingFileError(error)) return [];
+    if (isMissingFileError(error)) return { summaries: [], missingIds: [] };
     throw error;
   }
 
   const parsed = parseTableText(text);
   const value = parsed.value;
 
-  if (!isPlainRecord(value) || !Array.isArray(value.maps)) return [];
+  if (!isPlainRecord(value) || !Array.isArray(value.maps)) return { summaries: [], missingIds: [] };
 
   const summaries: IMapSummary[] = [];
+  const missingIds: string[] = [];
 
   for (const entry of value.maps) {
-    if (!isPlainRecord(entry)) continue;
+    const id = readText(entry);
 
-    const id = readText(entry.id);
-    const title = readText(entry.title);
+    if (id === undefined) continue;
 
-    if (id === undefined || title === undefined) continue;
+    try {
+      const record = await readMapRecord(backend, id);
 
-    summaries.push({ id, title });
+      summaries.push({ id, title: record.title });
+    } catch {
+      missingIds.push(id);
+    }
   }
 
-  return summaries;
+  return { summaries, missingIds };
 }
 
 /**
- * 写回地图清单
+ * 写回地图清单：`maps` 只写 id 字符串数组，数组顺序就是游戏内顺序
  * @param backend 宿主注入的文件系统
  * @param summaries 要写入的清单
  */
 async function writeSummaries(backend: IEditorFileSystem, summaries: readonly IMapSummary[]): Promise<void> {
-  const maps = summaries.map((summary) => ({ id: summary.id, title: summary.title }));
+  const maps = summaries.map((summary) => summary.id);
 
   await backend.makeDirectory(MAP_DIRECTORY_PATH);
   await backend.writeFile(MAP_LIST_PATH, serializeTableText({ maps }, ''));
@@ -631,7 +639,7 @@ export function createMapCapabilities(
   backend: IEditorFileSystem,
   options: IMapCapabilityOptions,
 ): IMapEditorCapabilities {
-  const listMaps = async (): Promise<readonly IMapSummary[]> => readSummaries(backend);
+  const listMaps = async (): Promise<IMapListResult> => readSummaries(backend);
 
   const resolveMapPath = (path: string): string | null => {
     const prefix = `${MAP_DIRECTORY_PATH}/`;
@@ -666,7 +674,7 @@ export function createMapCapabilities(
 
   const deleteMap = async (mapId: string): Promise<void> => {
     const path = mapFilePath(mapId);
-    const before = await readSummaries(backend);
+    const before = (await readSummaries(backend)).summaries;
     const next = before.filter((summary) => summary.id !== mapId);
 
     await writeSummaries(backend, next);
@@ -686,7 +694,7 @@ export function createMapCapabilities(
 
   const createMap = async (request: IMapCreateRequest): Promise<IMapDocument> => {
     const tileGroups = requireTileGroups(options);
-    const summaries = await readSummaries(backend);
+    const summaries = (await readSummaries(backend)).summaries;
     const id = createMapId(summaries);
     const record = createNewRecord(id, request);
 

@@ -746,7 +746,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
  * @param backend 开发宿主的内存后端
  */
 export async function seedMapDemo(backend: IMemoryBackend): Promise<void> {
-  const maps = MAP_DEMO_MAPS.map((record) => ({ id: record.id, title: record.title }));
+  const maps = MAP_DEMO_MAPS.map((record) => record.id);
 
   backend.seed(MAP_LIST_PATH, serializeTableText({ maps }, ''));
 

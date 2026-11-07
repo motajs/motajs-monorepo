@@ -72,7 +72,7 @@ function createCapabilities(
   saveMapData: (data: IMapDataSection) => Promise<void> = async (): Promise<void> => {},
 ): IMapEditorCapabilities {
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
+    listMaps: async () => ({ summaries: [{ id: 'm1', title: '地图一' }], missingIds: [] }),
     openMap: async (): Promise<IMapDocument> => current(),
     saveMapData,
     resolveMapPath: (path: string): string | null => (path === MAP_FILE_PATH ? 'm1' : null),

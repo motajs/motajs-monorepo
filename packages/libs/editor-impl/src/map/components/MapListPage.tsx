@@ -27,6 +27,8 @@ export interface IMapListPageProps {
   readonly status: MapPanelStatus;
   /** 宿主返回的地图清单；数组顺序就是游戏内顺序 */
   readonly summaries: readonly IMapSummary[];
+  /** 清单里有 id 但对应地图文件缺失的地图标识；没有缺失时为空数组 */
+  readonly missingIds: readonly string[];
   /** 清单读取失败原因；没有失败时为 undefined */
   readonly listError?: string;
   /** 当前打开的地图标识；未打开时不硬造高亮 */
@@ -114,6 +116,25 @@ function renderEmpty(): ReactElement {
 }
 
 /**
+ * 渲染缺失文件报告：列出清单里存在但文件缺失的地图 id；没有缺失时不渲染整行
+ * @param missingIds 缺失文件的地图标识
+ * @returns 报告元素；没有缺失时为 null
+ */
+function renderMissing(missingIds: readonly string[]): ReactElement | null {
+  if (missingIds.length === 0) return null;
+
+  return (
+    <div
+      className="emap-map-list-missing"
+      data-test-id="map-list-missing"
+      style={{ padding: '4px 8px', fontSize: 12, color: '#d4380d' }}
+    >
+      {`缺失地图文件：${missingIds.join('、')}（这些地图暂时无法打开）`}
+    </div>
+  );
+}
+
+/**
  * 地图管理页：页头「地图」+「新建地图」，主体按四种状态渲染
  * @param props 页面 props
  * @returns 地图管理页元素
@@ -128,7 +149,7 @@ export function MapListPage(props: IMapListPageProps): ReactElement {
   const listRef = useRef<HTMLDivElement | null>(null);
   const loading = props.status === MapPanelStatus.ListLoading;
   const failed = props.status === MapPanelStatus.ListError;
-  const empty = !loading && !failed && props.summaries.length === 0;
+  const empty = !loading && !failed && props.summaries.length === 0 && props.missingIds.length === 0;
   const ready = !loading && !failed && !empty;
 
   /**
@@ -331,7 +352,14 @@ export function MapListPage(props: IMapListPageProps): ReactElement {
   const renderBody = (): ReactElement => {
     if (loading) return <div className="emap-map-list-body">{renderLoading()}</div>;
     if (failed) return <div className="emap-map-list-body">{renderError(props.listError, props.onRetryList)}</div>;
-    if (ready) return renderList();
+    if (ready) {
+      return (
+        <>
+          {renderMissing(props.missingIds)}
+          {renderList()}
+        </>
+      );
+    }
 
     return <div className="emap-map-list-body">{renderEmpty()}</div>;
   };

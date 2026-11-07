@@ -111,7 +111,7 @@ function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IM
   ];
 
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => summaries,
+    listMaps: async () => ({ summaries: summaries, missingIds: [] }),
     openMap: async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId),
     saveMapData: async (): Promise<void> => {},
     ...overrides,
@@ -163,6 +163,7 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
       { id: 'm1', title: '地图一' },
       { id: 'm2', title: '地图二' },
     ],
+    missingMapIds: [],
     document: createTwoLayerDocument(),
     currentLayerId: 'layer-base',
     brushMode: MapBrushMode.Line,

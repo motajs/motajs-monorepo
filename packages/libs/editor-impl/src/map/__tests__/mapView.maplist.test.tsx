@@ -17,6 +17,7 @@ import {
 import {
   IMapDocument,
   IMapEditorCapabilities,
+  IMapListResult,
   IMapPanelViewState,
   IMapRenderModel,
   IMapSummary,
@@ -75,6 +76,7 @@ function createListProps(overrides: Partial<IMapListPageProps> = {}): IMapListPa
   return {
     status: MapPanelStatus.Ready,
     summaries: DEFAULT_SUMMARIES,
+    missingIds: [],
     currentMapId: 'm1',
     canCreateMap: true,
     canRename: true,
@@ -150,7 +152,7 @@ async function openMapPanel(capabilities: IMapEditorCapabilities, collapsed: boo
  */
 function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IMapEditorCapabilities {
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => DEFAULT_SUMMARIES,
+    listMaps: async () => ({ summaries: DEFAULT_SUMMARIES, missingIds: [] }),
     openMap: async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId),
     saveMapData: async (): Promise<void> => {},
     ...overrides,
@@ -166,6 +168,7 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
   return {
     status: MapPanelStatus.Ready,
     summaries: DEFAULT_SUMMARIES,
+    missingMapIds: [],
     document: createMapDocument({ id: 'm1', title: '地图一' }),
     currentLayerId: 'layer-base',
     brushMode: MapBrushMode.Line,
@@ -277,6 +280,38 @@ describe('地图页四态', () => {
     expect(screen.getByTestId('map-list-row-m2')).not.toBeNull();
     expect(screen.getByTestId('map-list-row-m1').classList.contains('is-current')).toBe(false);
   });
+
+  // 缺失文件：列表上方出现报告，正常行仍在，报告排在整个列表之前
+  it('缺失文件时显示报告且正常行仍在', () => {
+    render(<MapListPage {...createListProps({ missingIds: ['ghost'] })} />);
+
+    const report = screen.getByTestId('map-list-missing');
+
+    expect(report.textContent).toContain('ghost');
+    expect(screen.getByTestId('map-list-row-m1')).not.toBeNull();
+    expect(screen.getByTestId('map-list-row-m2')).not.toBeNull();
+    expect(
+      report.compareDocumentPosition(screen.getByTestId('map-list')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  // 没有缺失时整行不渲染
+  it('没有缺失时不渲染缺失报告', () => {
+    render(<MapListPage {...createListProps()} />);
+
+    expect(screen.queryByTestId('map-list-missing')).toBeNull();
+  });
+
+  // 所有 id 都缺失：显示报告与空列表，而不是「项目中还没有地图」空态
+  it('全部缺失时显示报告而不是空态', () => {
+    render(
+      <MapListPage {...createListProps({ status: MapPanelStatus.NotOpened, summaries: [], missingIds: ['ghost'] })} />,
+    );
+
+    expect(screen.getByTestId('map-list-missing').textContent).toContain('ghost');
+    expect(screen.queryByTestId('map-list-empty')).toBeNull();
+    expect(screen.queryByTestId('map-list-row-m1')).toBeNull();
+  });
 });
 
 describe('地图页行', () => {
@@ -371,12 +406,12 @@ describe('地图页面板接线', () => {
   // 清单重试只重读清单：不重开目标地图
   it('地图页重试只重读清单，不重新打开目标地图', async () => {
     let listCalls = 0;
-    const listMaps = vi.fn(async (): Promise<readonly IMapSummary[]> => {
+    const listMaps = vi.fn(async (): Promise<IMapListResult> => {
       listCalls += 1;
 
       if (listCalls === 2) throw new Error('清单不可读');
 
-      return DEFAULT_SUMMARIES;
+      return { summaries: DEFAULT_SUMMARIES, missingIds: [] };
     });
     const openMap = vi.fn(async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId));
     const { panel } = await openMapPanel(createCapabilities({ listMaps, openMap }));

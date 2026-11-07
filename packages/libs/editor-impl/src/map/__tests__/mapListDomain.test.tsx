@@ -73,7 +73,7 @@ function createEmptyDocument(mapId: string): IMapDocument {
  */
 function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IMapEditorCapabilities {
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => DEFAULT_SUMMARIES,
+    listMaps: async () => ({ summaries: DEFAULT_SUMMARIES, missingIds: [] }),
     openMap: async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId),
     saveMapData: async (): Promise<void> => {},
     ...overrides,
@@ -374,7 +374,7 @@ describe('地图列表域：删除地图', () => {
     const deleteMap = vi.fn(async (): Promise<void> => {});
     const { panel } = await openMapPanel(
       createCapabilities({
-        listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
+        listMaps: async () => ({ summaries: [{ id: 'm1', title: '地图一' }], missingIds: [] }),
         openMap,
         saveMapList,
         deleteMap,
@@ -455,7 +455,7 @@ describe('地图列表域：删除地图', () => {
     const deleteMap = vi.fn(async (): Promise<void> => {});
     const { panel } = await openMapPanel(
       createCapabilities({
-        listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
+        listMaps: async () => ({ summaries: [{ id: 'm1', title: '地图一' }], missingIds: [] }),
         saveMapList,
         saveMapData,
         deleteMap,

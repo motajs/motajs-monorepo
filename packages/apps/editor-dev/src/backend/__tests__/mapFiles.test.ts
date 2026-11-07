@@ -111,7 +111,7 @@ function toSection(document: IMapDocument): IMapDataSection {
  * @param records 要预置的记录
  */
 async function seedProject(backend: MemoryBackend, records: readonly IMapFileRecord[]): Promise<void> {
-  const maps = records.map((record) => ({ id: record.id, title: record.title }));
+  const maps = records.map((record) => record.id);
 
   await backend.writeFile(MAP_LIST_PATH, serializeTableText({ maps }, ''));
   for (const record of records) await backend.writeFile(mapFilePath(record.id), serializeTableText(record, ''));
@@ -227,7 +227,7 @@ describe('演示宿主地图适配器', () => {
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
     const created = await capabilities.createMap!({ title: '新地图', width: 4, height: 2 });
-    const summaries = await capabilities.listMaps();
+    const summaries = (await capabilities.listMaps()).summaries;
 
     expect(summaries).toHaveLength(2);
     expect(summaries.some((summary) => summary.id === created.id)).toBe(true);
@@ -424,7 +424,7 @@ describe('演示宿主地图适配器', () => {
 
     await capabilities.deleteMap!('m1');
 
-    expect((await capabilities.listMaps()).map((summary) => summary.id)).toEqual(['m2']);
+    expect((await capabilities.listMaps()).summaries.map((summary) => summary.id)).toEqual(['m2']);
     await expect(backend.readFile(mapFilePath('m1'))).rejects.toThrow();
     await expect(backend.readFile(mapFilePath('m2'))).resolves.toBeDefined();
   });
@@ -439,7 +439,7 @@ describe('演示宿主地图适配器', () => {
 
     await expect(capabilities.deleteMap!('../evil')).rejects.toThrow();
     expect(await backend.readFile(mapFilePath('m1'))).toBeDefined();
-    expect((await capabilities.listMaps()).map((summary) => summary.id)).toEqual(['m1']);
+    expect((await capabilities.listMaps()).summaries.map((summary) => summary.id)).toEqual(['m1']);
   });
 
   // 先写清单再删文件：清单写回失败时地图文件必须还在
@@ -459,7 +459,7 @@ describe('演示宿主地图适配器', () => {
 
     await expect(capabilities.deleteMap!('m1')).rejects.toThrow('清单写入失败');
     expect(await backend.readFile(mapFilePath('m1'))).toBeDefined();
-    expect((await capabilities.listMaps()).map((summary) => summary.id)).toEqual(['m1']);
+    expect((await capabilities.listMaps()).summaries.map((summary) => summary.id)).toEqual(['m1']);
   });
 
   // 文件删除失败：把清单恢复成删除前的样子，避免「清单少一张、文件还在」
@@ -473,7 +473,7 @@ describe('演示宿主地图适配器', () => {
     vi.spyOn(backend, 'deleteFile').mockRejectedValueOnce(new Error('文件删除失败'));
 
     await expect(capabilities.deleteMap!('m1')).rejects.toThrow('文件删除失败');
-    expect((await capabilities.listMaps()).map((summary) => summary.id)).toEqual(['m1', 'm2']);
+    expect((await capabilities.listMaps()).summaries.map((summary) => summary.id)).toEqual(['m1', 'm2']);
     expect(await backend.readFile(mapFilePath('m1'))).toBeDefined();
   });
 
@@ -595,5 +595,47 @@ describe('演示宿主地图适配器', () => {
 
     expect(third.layers[1].name).toBe('改名层');
     expect(third.layers.map((layer) => layer.isEventLayer)).toEqual([false, true]);
+  });
+
+  // 清单只写 id 字符串数组，顺序就是游戏内顺序
+  it('清单写回的是纯 id 数组', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', title: '第二张' })]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const listed = await capabilities.listMaps();
+
+    await capabilities.saveMapList!(listed.summaries);
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual(['m1', 'm2']);
+  });
+
+  // 缺失文件的 id 只进 missingIds，其余地图照常读到标题
+  it('清单里缺失文件只进 missingIds，其余地图照常返回', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', title: '第二张' })]);
+    await backend.writeFile(MAP_LIST_PATH, serializeTableText({ maps: ['m1', 'ghost', 'm2'] }, ''));
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const result = await capabilities.listMaps();
+
+    expect(result.summaries.map((summary) => summary.id)).toEqual(['m1', 'm2']);
+    expect(result.summaries.map((summary) => summary.title)).toEqual(['样例地图', '第二张']);
+    expect(result.missingIds).toEqual(['ghost']);
+  });
+
+  // 缺 title 的地图文件读取直接报错，不拿 id 兜底
+  it('缺少 title 的地图文件读取报错', async () => {
+    const backend = new MemoryBackend();
+
+    await backend.writeFile(mapFilePath('bad'), serializeTableText({ id: 'bad', width: 1, layers: { 0: [0] } }, ''));
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(capabilities.openMap('bad')).rejects.toThrow(/title/);
   });
 });

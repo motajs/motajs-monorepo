@@ -45,7 +45,7 @@ interface IHarness {
  */
 function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IMapEditorCapabilities {
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
+    listMaps: async () => ({ summaries: [{ id: 'm1', title: '地图一' }], missingIds: [] }),
     openMap: async (mapId: string): Promise<ReturnType<typeof createMapDocument>> =>
       createMapDocument({ id: mapId, title: mapId }),
     saveMapData: async (): Promise<void> => {},

@@ -449,6 +449,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     this.store = new Store<IMapPanelViewState>({
       status: MapPanelStatus.NotOpened,
       summaries: [],
+      missingMapIds: [],
       brushMode: MapBrushMode.Line,
       paletteSelection: this.paletteSelection,
       recentTiles: [],
@@ -1865,6 +1866,8 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
   /**
    * 读取宿主的地图清单；失败只影响清单，不丢已经打开的地图
+   *
+   * 缺失文件的地图 id 一并发布到 `missingMapIds`：列表照常显示其余地图，缺失报告由视图渲染。
    */
   async loadSummaries(): Promise<void> {
     const token = ++this.listToken;
@@ -1872,13 +1875,16 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     this.publish({ status: MapPanelStatus.ListLoading, listError: undefined, error: undefined });
 
     try {
-      const summaries = await this.capabilities.listMaps();
+      const result = await this.capabilities.listMaps();
 
       if (token !== this.listToken) return;
 
+      const noMaps = result.summaries.length === 0 && result.missingIds.length === 0;
+
       this.publish({
-        status: summaries.length === 0 ? MapPanelStatus.NoMaps : this.restingStatus(),
-        summaries,
+        status: noMaps ? MapPanelStatus.NoMaps : this.restingStatus(),
+        summaries: result.summaries,
+        missingMapIds: result.missingIds,
         listError: undefined,
       });
     } catch (error) {

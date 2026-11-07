@@ -85,6 +85,7 @@ function createViewState(document: IMapDocument, overrides: Partial<IMapPanelVie
   return {
     status: MapPanelStatus.Ready,
     summaries: [{ id: document.id, title: document.title }],
+    missingMapIds: [],
     document,
     currentLayerId: document.layers[0]?.id ?? '',
     brushMode: MapBrushMode.Line,

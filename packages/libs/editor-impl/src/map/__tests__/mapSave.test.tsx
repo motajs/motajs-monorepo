@@ -61,7 +61,7 @@ function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IM
   const summaries: readonly IMapSummary[] = [{ id: 'm1', title: '地图一' }];
 
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => summaries,
+    listMaps: async () => ({ summaries: summaries, missingIds: [] }),
     openMap: async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId),
     saveMapData: async (): Promise<void> => {},
     ...overrides,

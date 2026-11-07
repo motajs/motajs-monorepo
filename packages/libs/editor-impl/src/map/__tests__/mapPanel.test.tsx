@@ -6,6 +6,7 @@ import { MAP_SHOW_FRAME_COUNT_DEFAULT } from '../constants';
 import {
   IMapDocument,
   IMapEditorCapabilities,
+  IMapListResult,
   IMapPanelViewState,
   IMapSummary,
   MapBottomTab,
@@ -75,7 +76,7 @@ function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IM
   ];
 
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => summaries,
+    listMaps: async () => ({ summaries: summaries, missingIds: [] }),
     openMap: async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId),
     saveMapData: async (): Promise<void> => {},
     ...overrides,
@@ -139,7 +140,9 @@ afterEach(() => {
 describe('地图面板：清单 / 打开 / 切换', () => {
   // 宿主清单为空时进入「无地图」，不留在加载态
   it('清单为空时状态为无地图', async () => {
-    const { panel } = await openMapPanel(createCapabilities({ listMaps: async () => [] }));
+    const { panel } = await openMapPanel(
+      createCapabilities({ listMaps: async () => ({ summaries: [], missingIds: [] }) }),
+    );
 
     await panel.loadSummaries();
 
@@ -265,7 +268,10 @@ describe('地图面板：清单 / 打开 / 切换', () => {
   // 有未保存改动时切入面板不重读当前文档，否则会把内存改动覆盖掉
   it('有未保存改动时切入不重读当前文档', async () => {
     const openMap = vi.fn(async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId));
-    const listMaps = vi.fn(async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }]);
+    const listMaps = vi.fn(async (): Promise<IMapListResult> => ({
+      summaries: [{ id: 'm1', title: '地图一' }],
+      missingIds: [],
+    }));
     const { panel } = await openMapPanel(createCapabilities({ openMap, listMaps }));
 
     panel.commitCells('layer-base', [{ x: 0, y: 0, value: 1 }]);
