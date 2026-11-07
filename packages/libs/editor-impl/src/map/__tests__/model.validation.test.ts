@@ -1,7 +1,49 @@
 import { describe, expect, it } from 'vitest';
-import { validateLayerName, validateMapName, validateMapSize } from '../model/validation';
+import { validateLayerName, validateMapId, validateMapName, validateMapSize } from '../model/validation';
 
-// 输入校验的用例：空名、重名、大小写、宽高整数 / 越界与上限边界。
+// 输入校验的用例：空名、重名、大小写、宽高整数 / 越界与上限边界、地图 id 的字符集 / 长度 / 点开头 / 冲突。
+
+describe('validateMapId', () => {
+  // 空串与只有空白的 id 被拒绝
+  it('空 id 被拒绝', () => {
+    expect(validateMapId('', [])).toBe('请输入地图 id。');
+    expect(validateMapId('   ', [])).toBe('请输入地图 id。');
+  });
+
+  // 以点开头的 id 被拒绝，且点开头的文案优先于字符集
+  it('点开头的 id 被拒绝', () => {
+    expect(validateMapId('.hidden', [])).toBe('地图 id 不能以 . 开头。');
+    expect(validateMapId('.', [])).toBe('地图 id 不能以 . 开头。');
+  });
+
+  // 字符集外字符（空格、斜杠、反斜杠、点、中文）被拒绝
+  it('字符集外的 id 被拒绝', () => {
+    expect(validateMapId('bad id', [])).toBe('地图 id 只能包含字母、数字、下划线和短横线。');
+    expect(validateMapId('a/b', [])).toBe('地图 id 只能包含字母、数字、下划线和短横线。');
+    expect(validateMapId('a\\b', [])).toBe('地图 id 只能包含字母、数字、下划线和短横线。');
+    expect(validateMapId('a.b', [])).toBe('地图 id 只能包含字母、数字、下划线和短横线。');
+    expect(validateMapId('地图', [])).toBe('地图 id 只能包含字母、数字、下划线和短横线。');
+  });
+
+  // 长度上限是 64：等于上限通过，超过一个字符被拒绝
+  it('超过长度上限被拒绝，等于上限通过', () => {
+    expect(validateMapId('a'.repeat(64), [])).toBeNull();
+    expect(validateMapId('a'.repeat(65), [])).toBe('地图 id 不能超过 64 个字符。');
+  });
+
+  // 冲突比较忽略大小写
+  it('与现有 id 冲突时忽略大小写', () => {
+    expect(validateMapId('MT0', ['MT0'])).toBe('地图 id 已存在（不区分大小写）。');
+    expect(validateMapId('mt0', ['MT0'])).toBe('地图 id 已存在（不区分大小写）。');
+    expect(validateMapId('Mt0', ['mt0'])).toBe('地图 id 已存在（不区分大小写）。');
+  });
+
+  // 合法 id 通过
+  it('合法 id 通过', () => {
+    expect(validateMapId('MT0', ['MT1'])).toBeNull();
+    expect(validateMapId('a_b-c', [])).toBeNull();
+  });
+});
 
 describe('validateMapName', () => {
   // 空串与只有空白的名字被拒绝

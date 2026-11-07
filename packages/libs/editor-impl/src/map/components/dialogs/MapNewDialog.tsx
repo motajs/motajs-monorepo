@@ -1,7 +1,7 @@
 import { Button, Input, InputNumber, Modal, Spin } from 'antd';
 import { ReactElement, useEffect, useState } from 'react';
 import { MAP_DEFAULT_HEIGHT, MAP_DEFAULT_WIDTH, MAP_ID_DEFAULT } from '../../constants';
-import { validateMapName, validateMapSize } from '../../model/validation';
+import { validateMapId, validateMapName, validateMapSize } from '../../model/validation';
 import { IMapCreateRequest, IMapSizeLimit } from '../../types';
 
 // 新建地图弹窗：字段默认值、行内校验、创建中禁用与宿主失败原因都收在本组件。
@@ -14,6 +14,8 @@ export interface IMapNewDialogProps {
   readonly maxSize?: IMapSizeLimit;
   /** 现有地图名，用于重名校验 */
   readonly existingNames: readonly string[];
+  /** 现有地图 id，用于提交前的冲突校验（忽略大小写） */
+  readonly existingIds: readonly string[];
   /** 面板回填的宿主失败原因；没有失败时为 undefined */
   readonly error?: string;
   /**
@@ -35,6 +37,7 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
   const nameState = useState('');
   const widthState = useState<number | null>(MAP_DEFAULT_WIDTH);
   const heightState = useState<number | null>(MAP_DEFAULT_HEIGHT);
+  const idErrorState = useState<string | undefined>(undefined);
   const nameErrorState = useState<string | undefined>(undefined);
   const sizeErrorState = useState<string | undefined>(undefined);
   const submittingState = useState(false);
@@ -46,6 +49,8 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
   const setWidth = widthState[1];
   const height = heightState[0];
   const setHeight = heightState[1];
+  const idError = idErrorState[0];
+  const setIdError = idErrorState[1];
   const nameError = nameErrorState[0];
   const setNameError = nameErrorState[1];
   const sizeError = sizeErrorState[0];
@@ -62,21 +67,24 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
     setName('');
     setWidth(MAP_DEFAULT_WIDTH);
     setHeight(MAP_DEFAULT_HEIGHT);
+    setIdError(undefined);
     setNameError(undefined);
     setSizeError(undefined);
     setSubmitting(false);
-  }, [props.open, setId, setName, setWidth, setHeight, setNameError, setSizeError, setSubmitting]);
+  }, [props.open, setId, setName, setWidth, setHeight, setIdError, setNameError, setSizeError, setSubmitting]);
 
   const submit = async (): Promise<void> => {
     if (submitting) return;
 
+    const idMessage = validateMapId(id, props.existingIds);
     const nameMessage = validateMapName(name, props.existingNames);
     const sizeMessage = validateMapSize({ width: width ?? 0, height: height ?? 0 }, maxSize);
 
+    setIdError(idMessage ?? undefined);
     setNameError(nameMessage ?? undefined);
     setSizeError(sizeMessage ?? undefined);
 
-    if (nameMessage !== null || sizeMessage !== null) return;
+    if (idMessage !== null || nameMessage !== null || sizeMessage !== null) return;
 
     setSubmitting(true);
 
@@ -130,6 +138,11 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
             data-test-id="map-new-id"
             onChange={(event): void => setId(event.target.value)}
           />
+          {idError === undefined ? null : (
+            <span data-test-id="map-new-id-error" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              {idError}
+            </span>
+          )}
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span>名称</span>

@@ -274,6 +274,44 @@ describe('演示宿主地图适配器', () => {
     expect(secondSaved.layers[0][0]).toBe(0);
   });
 
+  // 字符集外的标识被宿主拒绝：不写文件、清单不变
+  it('createMap 拒绝字符集外的标识', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(capabilities.createMap!({ id: 'bad id', title: '非法', width: 3, height: 2 })).rejects.toThrow(
+      /只能包含字母/,
+    );
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual(['m1']);
+    await expect(backend.readFile('content/map/bad id.json')).rejects.toThrow();
+  });
+
+  // 点开头与超过长度上限的标识同样被宿主拒绝，清单不变
+  it('createMap 拒绝点开头与超长标识', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(capabilities.createMap!({ id: '.hidden', title: '非法', width: 3, height: 2 })).rejects.toThrow(
+      /不能以 \. 开头/,
+    );
+    await expect(
+      capabilities.createMap!({ id: 'a'.repeat(65), title: '非法', width: 3, height: 2 }),
+    ).rejects.toThrow(/64/);
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual(['m1']);
+  });
+
   // 含 .. 或目录分隔符的地图标识被拒绝
   it('含 .. 的地图标识被拒绝', async () => {
     const backend = new MemoryBackend();

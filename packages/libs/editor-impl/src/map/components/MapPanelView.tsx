@@ -868,6 +868,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
           open
           maxSize={props.maxMapSize}
           existingNames={view.summaries.map((summary) => summary.title)}
+          existingIds={view.summaries.map((summary) => summary.id)}
           error={view.dialogError}
           onSubmit={async (request): Promise<void> => {
             await props.onCreateMap?.(request);

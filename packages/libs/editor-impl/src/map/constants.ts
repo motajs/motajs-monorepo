@@ -25,6 +25,12 @@ export const MAP_DEFAULT_HEIGHT = 32;
 /** 新建地图弹窗里地图 id 的默认值；它不是保留号，冲突时按普通冲突报错 */
 export const MAP_ID_DEFAULT = 'MT0';
 
+/** 地图 id 的最大字符数；超过即报错 */
+export const MAP_ID_MAX_LENGTH = 64;
+
+/** 地图 id 允许的字符集；不允许 `/`、`\`、`..`、空格与点开头 */
+export const MAP_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+
 /** 最近使用图块的项目内约定文件路径 */
 export const MAP_RECENT_TILES_PATH = '.editor/map-recent-tiles.json';
 

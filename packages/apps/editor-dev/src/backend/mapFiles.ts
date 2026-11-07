@@ -11,6 +11,7 @@ import {
   IMapTileGroup,
   MAP_CELL_SIZE,
   MAP_DEFAULT_LAYER_ALIASES,
+  validateMapId,
 } from '@motajs/editor-impl/map';
 import { ITableSchemaNode, parseTableText, serializeTableText } from '@motajs/editor-impl/shared';
 
@@ -359,13 +360,15 @@ function assertInBounds(path: string): void {
 }
 
 /**
- * 校验地图标识能安全拼进文件名
+ * 校验地图标识能安全拼进文件名：与弹窗共用同一套非空 / 点开头 / 字符集 / 长度规则
  * @param mapId 地图标识
  */
 function assertMapId(mapId: string): void {
   assertInBounds(mapId);
 
-  if (mapId.includes('/') || mapId.includes('\\')) throw new Error(`地图标识不能包含目录分隔符：${mapId}`);
+  const message = validateMapId(mapId, []);
+
+  if (message !== null) throw new Error(message);
 }
 
 /**
@@ -681,6 +684,13 @@ export function createMapCapabilities(
   const createMap = async (request: IMapCreateRequest): Promise<IMapDocument> => {
     const tileGroups = requireTileGroups(options);
     const summaries = (await readSummaries(backend)).summaries;
+    const idMessage = validateMapId(
+      request.id,
+      summaries.map((summary) => summary.id),
+    );
+
+    if (idMessage !== null) throw new Error(idMessage);
+
     const record = createNewRecord(request.id, request);
 
     await writeMapRecord(backend, request.id, record);

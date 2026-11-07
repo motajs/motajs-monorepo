@@ -177,10 +177,19 @@ afterEach(() => {
 });
 
 describe('新建地图弹窗', () => {
-  // 打开时名称空、宽高 32、没有初始图层名字段，无上限时只显示单位提示
+  // 打开时 id 预填 MT0、名称空、宽高 32，无上限时只显示单位提示
   it('打开时按默认值渲染，无上限时只显示单位提示', () => {
-    render(<MapNewDialog open existingNames={[]} onSubmit={async (): Promise<void> => {}} onCancel={(): void => {}} />);
+    render(
+      <MapNewDialog
+        open
+        existingNames={[]}
+        existingIds={[]}
+        onSubmit={async (): Promise<void> => {}}
+        onCancel={(): void => {}}
+      />,
+    );
 
+    expect(screen.getByTestId<HTMLInputElement>('map-new-id').value).toBe('MT0');
     expect(screen.getByTestId<HTMLInputElement>('map-new-name').value).toBe('');
     expect(screen.getByTestId<HTMLInputElement>('map-new-width').value).toBe('32');
     expect(screen.getByTestId<HTMLInputElement>('map-new-height').value).toBe('32');
@@ -196,6 +205,7 @@ describe('新建地图弹窗', () => {
         open
         maxSize={{ maxWidth: 64, maxHeight: 48 }}
         existingNames={[]}
+        existingIds={[]}
         onSubmit={async (): Promise<void> => {}}
         onCancel={(): void => {}}
       />,
@@ -214,6 +224,7 @@ describe('新建地图弹窗', () => {
       <MapNewDialog
         open
         existingNames={[]}
+        existingIds={[]}
         onSubmit={(): Promise<void> => deferred.promise}
         onCancel={(): void => {}}
       />,
@@ -238,11 +249,42 @@ describe('新建地图弹窗', () => {
     expect(screen.getByTestId<HTMLButtonElement>('map-new-submit').disabled).toBe(false);
   });
 
+  // 提交时把 id、标题与尺寸一起交给面板
+  it('提交时把 id、标题与尺寸一起交给面板', async () => {
+    const onSubmit = vi.fn(async (): Promise<void> => {});
+
+    render(
+      <MapNewDialog
+        open
+        existingNames={[]}
+        existingIds={[]}
+        onSubmit={onSubmit}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-new-submit'));
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith({ id: 'MT0', title: '新图', width: 32, height: 32 });
+  });
+
   // 名称与尺寸错误逐项行内显示，且不会调用提交
   it('字段错误行内显示且不提交', async () => {
     const onSubmit = vi.fn(async (): Promise<void> => {});
 
-    render(<MapNewDialog open existingNames={['地图一']} onSubmit={onSubmit} onCancel={(): void => {}} />);
+    render(
+      <MapNewDialog
+        open
+        existingNames={['地图一']}
+        existingIds={[]}
+        onSubmit={onSubmit}
+        onCancel={(): void => {}}
+      />,
+    );
 
     const widthInput = screen.getByTestId('map-new-width');
 
@@ -264,6 +306,7 @@ describe('新建地图弹窗', () => {
       <MapNewDialog
         open
         existingNames={[]}
+        existingIds={[]}
         error="磁盘已满"
         onSubmit={async (): Promise<void> => {}}
         onCancel={(): void => {}}
@@ -278,11 +321,111 @@ describe('新建地图弹窗', () => {
   it('点取消把关闭意图交回面板', () => {
     const onCancel = vi.fn();
 
-    render(<MapNewDialog open existingNames={[]} onSubmit={async (): Promise<void> => {}} onCancel={onCancel} />);
+    render(
+      <MapNewDialog
+        open
+        existingNames={[]}
+        existingIds={[]}
+        onSubmit={async (): Promise<void> => {}}
+        onCancel={onCancel}
+      />,
+    );
 
     fireEvent.click(screen.getByTestId('map-new-cancel'));
 
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  // 默认 MT0 与现有地图冲突时停在弹窗、显示字段级错误，且不自动改成下一个可用编号
+  it('默认 id 冲突时显示字段错误且不自动改号', async () => {
+    const onSubmit = vi.fn(async (): Promise<void> => {});
+
+    render(
+      <MapNewDialog
+        open
+        existingNames={[]}
+        existingIds={['MT0']}
+        onSubmit={onSubmit}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-new-submit'));
+    });
+
+    expect(screen.getByTestId('map-new-id-error').textContent).toContain('地图 id 已存在（不区分大小写）。');
+    expect(screen.getByTestId<HTMLInputElement>('map-new-id').value).toBe('MT0');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // 大小写不同仍视为冲突，输入框保留作者原值
+  it('大小写不同仍冲突且保留作者输入', async () => {
+    const onSubmit = vi.fn(async (): Promise<void> => {});
+
+    render(
+      <MapNewDialog
+        open
+        existingNames={[]}
+        existingIds={['MT0']}
+        onSubmit={onSubmit}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
+    fireEvent.change(screen.getByTestId('map-new-id'), { target: { value: 'mt0' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-new-submit'));
+    });
+
+    expect(screen.getByTestId('map-new-id-error').textContent).toContain('地图 id 已存在（不区分大小写）。');
+    expect(screen.getByTestId<HTMLInputElement>('map-new-id').value).toBe('mt0');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // 空 / 点开头 / 字符集外的 id 都在字段下报错且不提交
+  it('非法 id 在字段下报错且不提交', async () => {
+    const onSubmit = vi.fn(async (): Promise<void> => {});
+
+    render(
+      <MapNewDialog
+        open
+        existingNames={[]}
+        existingIds={[]}
+        onSubmit={onSubmit}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
+
+    const idInput = screen.getByTestId('map-new-id');
+
+    fireEvent.change(idInput, { target: { value: '   ' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-new-submit'));
+    });
+    expect(screen.getByTestId('map-new-id-error').textContent).toContain('请输入地图 id。');
+
+    fireEvent.change(idInput, { target: { value: '.hidden' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-new-submit'));
+    });
+    expect(screen.getByTestId('map-new-id-error').textContent).toContain('地图 id 不能以 . 开头。');
+
+    fireEvent.change(idInput, { target: { value: 'bad id' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-new-submit'));
+    });
+    expect(screen.getByTestId('map-new-id-error').textContent).toContain(
+      '地图 id 只能包含字母、数字、下划线和短横线。',
+    );
+
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });
 
@@ -504,6 +647,28 @@ describe('面板：新建地图与新增图层', () => {
 
     expect(createMap).not.toHaveBeenCalled();
     expect(viewState(panel).dialogError).toBe('宽度必须是 1 到 16 之间的整数。');
+  });
+
+  // 面板侧按当前清单再校验 id：大小写不同也算冲突，不调用宿主
+  it('面板侧拒绝与现有 id 冲突的新建请求', async () => {
+    const createMap = vi.fn(async (): Promise<IMapDocument> => createEmptyDocument('m-new'));
+    const { panel } = await openMapPanel(createCapabilities({ createMap }));
+
+    await panel.createMap({ id: 'M1', title: '新图', width: 32, height: 32 });
+
+    expect(createMap).not.toHaveBeenCalled();
+    expect(viewState(panel).dialogError).toBe('地图 id 已存在（不区分大小写）。');
+  });
+
+  // 面板侧拒绝字符集外的 id，不调用宿主
+  it('面板侧拒绝非法 id 的新建请求', async () => {
+    const createMap = vi.fn(async (): Promise<IMapDocument> => createEmptyDocument('m-new'));
+    const { panel } = await openMapPanel(createCapabilities({ createMap }));
+
+    await panel.createMap({ id: 'bad id', title: '新图', width: 32, height: 32 });
+
+    expect(createMap).not.toHaveBeenCalled();
+    expect(viewState(panel).dialogError).toBe('地图 id 只能包含字母、数字、下划线和短横线。');
   });
 });
 

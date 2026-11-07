@@ -69,7 +69,7 @@ import {
   reorderFavorite,
   serializeTilePreferences,
 } from './model/tilePreferences';
-import { validateLayerName, validateMapName, validateMapSize } from './model/validation';
+import { validateLayerName, validateMapId, validateMapName, validateMapSize } from './model/validation';
 import {
   IMapCellChange,
   IMapCellPosition,
@@ -1019,6 +1019,16 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     }
 
     const title = request.title.trim();
+    const idError = validateMapId(
+      request.id,
+      this.store.state.summaries.map((summary) => summary.id),
+    );
+
+    if (idError !== null) {
+      this.publish({ dialogError: idError });
+      return;
+    }
+
     const nameError = validateMapName(
       title,
       this.store.state.summaries.map((summary) => summary.title),

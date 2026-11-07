@@ -1,3 +1,4 @@
+import { MAP_ID_MAX_LENGTH, MAP_ID_PATTERN } from '../constants';
 import { IMapSize, IMapSizeLimit } from '../types';
 
 // 输入校验：地图名 / 图层名 / 尺寸，统一返回「错误文案或 null」。
@@ -20,6 +21,21 @@ const MAP_WIDTH_POSITIVE = '宽度必须是正整数。';
 
 /** 没有尺寸上限时，高度不是正整数时的文案 */
 const MAP_HEIGHT_POSITIVE = '高度必须是正整数。';
+
+/** 地图 id 为空时的文案 */
+const MAP_ID_REQUIRED = '请输入地图 id。';
+
+/** 地图 id 以点开头时的文案 */
+const MAP_ID_DOT_START = '地图 id 不能以 . 开头。';
+
+/** 地图 id 含字符集外字符时的文案 */
+const MAP_ID_CHARSET = '地图 id 只能包含字母、数字、下划线和短横线。';
+
+/** 地图 id 超过长度上限时的文案 */
+const MAP_ID_TOO_LONG = `地图 id 不能超过 ${MAP_ID_MAX_LENGTH} 个字符。`;
+
+/** 地图 id 与现有地图冲突时的文案 */
+const MAP_ID_EXISTS = '地图 id 已存在（不区分大小写）。';
 
 /**
  * 判断一个尺寸是否合法：必须是整数、至少为 1，且不超过上限（没有上限时只看下限）
@@ -44,6 +60,27 @@ export function validateMapName(name: string, existingNames: readonly string[]):
 
   if (trimmed.length === 0) return MAP_NAME_REQUIRED;
   if (existingNames.some((existing) => existing.trim() === trimmed)) return MAP_NAME_EXISTS;
+
+  return null;
+}
+
+/**
+ * 校验地图 id：空值、点开头、字符集、长度与忽略大小写的冲突，返回首个错误文案
+ *
+ * 冲突只做比较，不改变作者输入的大小写；通过后写进文件名与文件内容的仍是原值。
+ * @param id 作者输入的地图 id
+ * @param existingIds 现有地图 id
+ * @returns 首个错误文案；通过时为 null
+ */
+export function validateMapId(id: string, existingIds: readonly string[]): string | null {
+  if (id.trim().length === 0) return MAP_ID_REQUIRED;
+  if (id.startsWith('.')) return MAP_ID_DOT_START;
+  if (!MAP_ID_PATTERN.test(id)) return MAP_ID_CHARSET;
+  if (id.length > MAP_ID_MAX_LENGTH) return MAP_ID_TOO_LONG;
+
+  const lowerId = id.toLowerCase();
+
+  if (existingIds.some((existing) => existing.toLowerCase() === lowerId)) return MAP_ID_EXISTS;
 
   return null;
 }
