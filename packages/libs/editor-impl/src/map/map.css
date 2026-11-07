@@ -1354,9 +1354,45 @@
   color: var(--emap-danger-fg, #d00);
 }
 
-/* 当前事件层的按钮用 accent 色标记已选，与 is-danger 同层级、互不影响 */
-.emap-map-list-action.is-event {
-  color: var(--editor-accent, #1677ff);
+/* 事件层文字按钮：白底描边，选中时蓝底；两种状态都走外壳变量，深色主题自动跟随 */
+.emap-map-list-event {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--editor-border, #d0d7de);
+  border-radius: 4px;
+  background: var(--editor-surface, #ffffff);
+  color: var(--editor-fg, #202124);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 未选中态悬停给一点浅底；选中态不参与这条，避免把蓝底盖成浅蓝 */
+.emap-map-list-event:hover:not(:disabled):not(.is-event) {
+  background: var(--editor-selected, #dbeafe);
+}
+
+/* 当前事件层：蓝底白字、边框同色，与未选中白底形成明显对比 */
+.emap-map-list-event.is-event {
+  border-color: var(--editor-accent, #1677ff);
+  background: var(--editor-accent, #1677ff);
+  color: #ffffff;
+}
+
+/* 行禁用时仍保留文字与边框，只把指针改成不可用 */
+.emap-map-list-event:disabled {
+  cursor: not-allowed;
+}
+
+.emap-map-list-event:focus-visible {
+  outline: 2px solid var(--editor-accent, #1677ff);
+  outline-offset: -2px;
 }
 
 .emap-map-list-action:disabled {

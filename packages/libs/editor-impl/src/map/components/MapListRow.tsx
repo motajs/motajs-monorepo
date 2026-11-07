@@ -109,27 +109,6 @@ function renderRenameIcon(): ReactElement {
 }
 
 /**
- * 渲染事件层小旗图形
- * @returns 小旗 SVG
- */
-function renderEventIcon(): ReactElement {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      aria-hidden="true"
-    >
-      <path d="M4 2v12" strokeLinecap="round" />
-      <path d="M4 3h7l-2 2.5L11 8H4z" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-/**
  * 渲染垃圾桶图形
  * @returns 垃圾桶 SVG
  */
@@ -308,7 +287,7 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
       {onSetEventLayer === undefined ? null : (
         <button
           type="button"
-          className={eventLayer ? 'emap-map-list-action is-event' : 'emap-map-list-action'}
+          className={eventLayer ? 'emap-map-list-event is-event' : 'emap-map-list-event'}
           data-test-id={`${prefix}-event-${props.id}`}
           aria-label={eventTitle}
           aria-pressed={eventLayer}
@@ -316,7 +295,7 @@ export function MapListRow(props: IMapListRowProps): ReactElement {
           disabled={props.disabled === true}
           onClick={(): void => onSetEventLayer(props.id)}
         >
-          {renderEventIcon()}
+          事件层
         </button>
       )}
       <button
