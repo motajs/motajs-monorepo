@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMapPanelType, MAP_PANEL_TYPE_ID, MapPanel } from '..';
 import { IMapPanelViewProps, MapPanelView } from '../components/MapPanelView';
 import { IMapLayerListPageProps, MapLayerListPage } from '../components/MapLayerListPage';
+import { MapListPage } from '../components/MapListPage';
+import { MapListRow } from '../components/MapListRow';
 import { TablePanelStatus } from '../../shared/schemaForm/components/TableGrid';
 import {
   MAP_RAIL_WIDTH_DEFAULT,
@@ -460,8 +462,8 @@ describe('图层页事件层动作', () => {
     expect(onSetEventLayer).toHaveBeenCalledWith('layer-upper');
   });
 
-  // 当前事件层的按钮是已选态并给「取消事件层」；普通层仍是「设为事件层」且未选中
-  it('当前事件层按钮为已选态，普通层为设为事件层', () => {
+  // 按钮可见文字逐字为「事件层」；未见选中类名是未选中，当前事件层带 is-event
+  it('按钮文字是「事件层」，选中态靠 is-event 类名区分', () => {
     const base = createTwoLayerDocument();
     const layers = [base.layers[0], { ...base.layers[1], isEventLayer: true }];
 
@@ -470,10 +472,86 @@ describe('图层页事件层动作', () => {
     const upper = screen.getByTestId<HTMLButtonElement>('map-layer-event-layer-upper');
     const lower = screen.getByTestId<HTMLButtonElement>('map-layer-event-layer-base');
 
+    expect(upper.textContent).toBe('事件层');
+    expect(lower.textContent).toBe('事件层');
+    expect(upper.classList.contains('emap-map-list-event')).toBe(true);
+    expect(upper.classList.contains('is-event')).toBe(true);
+    expect(lower.classList.contains('emap-map-list-event')).toBe(true);
+    expect(lower.classList.contains('is-event')).toBe(false);
     expect(upper.getAttribute('aria-pressed')).toBe('true');
     expect(upper.getAttribute('aria-label')).toBe('取消事件层');
     expect(lower.getAttribute('aria-pressed')).toBe('false');
     expect(lower.getAttribute('aria-label')).toBe('设为事件层');
+  });
+
+  // 行禁用时事件层按钮同步禁用，可见文字与本体类名仍在，可访问名不变
+  it('行禁用时事件层按钮同步禁用且文字保留', () => {
+    render(
+      <MapListRow
+        id="layer-base"
+        title="基础层"
+        current={false}
+        editing={false}
+        disabled
+        testIdPrefix="map-layer"
+        nameTestId
+        eventLayer={false}
+        onSetEventLayer={vi.fn()}
+        onActivate={vi.fn()}
+        onStartRename={vi.fn()}
+        onRequestDelete={vi.fn()}
+      />,
+    );
+
+    const button = screen.getByTestId<HTMLButtonElement>('map-layer-event-layer-base');
+
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toBe('事件层');
+    expect(button.classList.contains('emap-map-list-event')).toBe(true);
+    expect(button.getAttribute('aria-label')).toBe('设为事件层');
+  });
+
+  // 长图层名不让同一行的拖拽手柄、事件层、改名、删除被换成第二行
+  it('长图层名下同一行控件仍在', () => {
+    const base = createTwoLayerDocument();
+    const longName = '这是一个特别特别长的图层名称用来检查同一行控件不被挤散';
+    const layers = [{ ...base.layers[0], name: longName }, base.layers[1]];
+
+    render(<MapLayerListPage {...createLayerProps({ document: { ...base, layers } })} />);
+
+    const row = screen.getByTestId('map-layer-row-layer-base');
+
+    expect(row.querySelector('[data-test-id="map-layer-drag-layer-base"]')).not.toBeNull();
+    expect(row.querySelector('[data-test-id="map-layer-name-layer-base"]')).not.toBeNull();
+    expect(row.querySelector('[data-test-id="map-layer-event-layer-base"]')).not.toBeNull();
+    expect(row.querySelector('[data-test-id="map-layer-rename-layer-base"]')).not.toBeNull();
+    expect(row.querySelector('[data-test-id="map-layer-delete-layer-base"]')).not.toBeNull();
+  });
+});
+
+describe('地图页不显示事件层按钮', () => {
+  // 地图页从不传 onSetEventLayer，因此整行没有事件层按钮
+  it('地图页的行没有事件层按钮', () => {
+    render(
+      <MapListPage
+        status={MapPanelStatus.Ready}
+        summaries={[{ id: 'm1', title: '地图一' }]}
+        missingIds={[]}
+        currentMapId="m1"
+        canCreateMap
+        canRename
+        canReorder
+        canDelete
+        onCreate={vi.fn()}
+        onSelectMap={vi.fn()}
+        onRenameMap={vi.fn(() => null)}
+        onReorderMaps={vi.fn()}
+        onRequestDelete={vi.fn()}
+        onRetryList={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByTestId('map-list-event-m1')).toBeNull();
   });
 });
 
