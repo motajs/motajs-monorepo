@@ -232,39 +232,37 @@ describe('地图列表域：只写清单', () => {
     expect(summaryIds(viewState(panel).summaries)).toEqual(['m3', 'm2', 'm1']);
   });
 
-  // 改名只改清单的显示名：id 不变、不写地图数据、不置脏、不进撤销栈
-  it('改名只改清单显示名且不写地图数据', async () => {
+  // 改名写地图文件：id 不变、只调 saveMapTitle、不写清单也不写地图数据、不置脏、不进撤销栈
+  it('改名只调 saveMapTitle 且不写清单与地图数据', async () => {
+    const saveMapTitle = vi.fn(async (): Promise<void> => {});
     const saveMapList = vi.fn(async (_summaries: readonly IMapSummary[]): Promise<void> => {});
     const saveMapData = vi.fn(async (): Promise<void> => {});
-    const { system, panel } = await openMapPanel(createCapabilities({ saveMapList, saveMapData }));
+    const { system, panel } = await openMapPanel(createCapabilities({ saveMapTitle, saveMapList, saveMapData }));
     const addUndoContext = vi.spyOn(system.undoSystem, 'addUndoContext');
 
     expect(panel.renameMap('m1', '新名称')).toBeNull();
-    await panel['mapListWriteChain'];
+    await vi.waitFor(() => expect(saveMapTitle).toHaveBeenCalledWith('m1', '新名称'));
 
-    expect(saveMapList).toHaveBeenCalledTimes(1);
-    expect(saveMapList.mock.calls[0][0]).toEqual([
-      { id: 'm1', title: '新名称' },
-      { id: 'm2', title: '地图二' },
-      { id: 'm3', title: '地图三' },
-    ]);
     expect(viewState(panel).summaries[0].title).toBe('新名称');
     expect(viewState(panel).summaries[0].id).toBe('m1');
     expect(panel.isDirty()).toBe(false);
     expect(addUndoContext).not.toHaveBeenCalled();
+    expect(saveMapList).not.toHaveBeenCalled();
     expect(saveMapData).not.toHaveBeenCalled();
   });
 
-  // 改名校验失败：返回行内文案且不发写回
+  // 改名校验失败：返回行内文案且不发任何写回
   it('改名校验失败返回行内文案且不写回', async () => {
+    const saveMapTitle = vi.fn(async (): Promise<void> => {});
     const saveMapList = vi.fn(async (_summaries: readonly IMapSummary[]): Promise<void> => {});
-    const { panel } = await openMapPanel(createCapabilities({ saveMapList }));
+    const { panel } = await openMapPanel(createCapabilities({ saveMapTitle, saveMapList }));
 
     expect(panel.renameMap('m1', '   ')).toBe('请输入地图名称。');
     expect(panel.renameMap('m1', '地图二')).toBe('名称已存在。');
     expect(panel.renameMap('missing', '任意')).toBe('地图不存在。');
     await panel['mapListWriteChain'];
 
+    expect(saveMapTitle).not.toHaveBeenCalled();
     expect(saveMapList).not.toHaveBeenCalled();
   });
 });

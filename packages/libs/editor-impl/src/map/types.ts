@@ -407,6 +407,8 @@ export interface IMapCreateRequest {
 export interface IMapDataSection {
   /** 地图标识 */
   readonly id: string;
+  /** 保存数据域时一并交回的标题；宿主写回同一份地图文件的顶层 `title` */
+  readonly title: string;
   /** 地图宽度（格子数） */
   readonly width: number;
   /** 地图高度（格子数） */
@@ -476,6 +478,16 @@ export interface IMapEditorCapabilities {
    * @returns 写入完成的异步结果
    */
   saveMapProperties?(mapId: string, properties: Record<string, unknown>): Promise<void>;
+
+  /**
+   * 只改地图文件顶层标题：只读该地图文件、只替换顶层 `title`、写回同一份文件
+   *
+   * 不碰 `properties`、图层、事件与其它 extra 键；地图文件不存在或标题为空时 reject。
+   * @param mapId 地图标识
+   * @param title 新标题
+   * @returns 写入完成的异步结果
+   */
+  saveMapTitle?(mapId: string, title: string): Promise<void>;
 
   /** 地图属性表单的 JSON Schema；缺省时「地图属性」入口禁用 */
   readonly propertiesSchema?: ITableSchemaNode;

@@ -110,6 +110,8 @@ export interface IMapPanelViewProps {
   readonly canCreateMap?: boolean;
   /** 宿主是否注入地图列表写回能力；缺省视为没有 */
   readonly canSaveMapList?: boolean;
+  /** 宿主是否注入只改地图标题的能力；缺省视为没有 */
+  readonly canSaveMapTitle?: boolean;
   /** 宿主是否注入删除地图能力；缺省视为没有 */
   readonly canDeleteMap?: boolean;
   /** 宿主是否注入地图属性能力；缺省视为没有 */
@@ -629,7 +631,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         listError={view.listError}
         currentMapId={currentMapId}
         canCreateMap={props.canCreateMap ?? false}
-        canRename={props.canSaveMapList === true}
+        canRename={props.canSaveMapTitle === true}
         canReorder={props.canSaveMapList === true}
         canDelete={props.canDeleteMap === true}
         onCreate={(): void => props.onOpenDialog?.(MapDialogKind.New)}

@@ -208,13 +208,14 @@ describe('地图面板：属性域', () => {
     expect(panel['propertiesError']).toContain('属性文件损坏');
   });
 
-  // 读取成功：按宿主 schema 生成两行，值取自宿主返回的属性表
-  it('属性读取成功生成两行字段', async () => {
+  // 读取成功：标题行固定在第一位，其余按宿主 schema 生成两行，值取自宿主返回的属性表
+  it('属性读取成功生成标题行与两行字段', async () => {
     const { panel } = await openMapPanel(createPropertyCapabilities());
 
     await vi.waitFor(() => expect(panel['propertiesStatus']).toBe(TablePanelStatus.Ready));
 
-    expect(propertyRows(panel).map((row) => row.key)).toEqual(["['name']", "['level']"]);
+    expect(propertyRows(panel).map((row) => row.key)).toEqual(["['title']", "['name']", "['level']"]);
+    expect(findRow(propertyRows(panel), "['title']")?.value).toBe('m1');
     expect(findRow(propertyRows(panel), "['name']")?.value).toBe('a');
     expect(findRow(propertyRows(panel), "['level']")?.value).toBe(1);
   });

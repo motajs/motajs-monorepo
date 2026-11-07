@@ -61,6 +61,7 @@ import { moveItem } from './model/list';
 import { IRailPreferences, normalizeRailPreferences, serializeRailPreferences } from './model/railPreferences';
 import { updateRecentTiles } from './model/recentTiles';
 import { computePassabilityMarks } from './model/passability';
+import { MAP_TITLE_FIELD_PATH, MAP_TITLE_SCHEMA } from './model/titleField';
 import {
   migrateRecentTiles,
   normalizeTilePreferences,
@@ -518,6 +519,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         },
         canCreateMap: this.capabilities.createMap !== undefined,
         canSaveMapList: this.capabilities.saveMapList !== undefined,
+        canSaveMapTitle: this.capabilities.saveMapTitle !== undefined,
         canDeleteMap: this.capabilities.deleteMap !== undefined,
         canOpenProperties:
           this.capabilities.propertiesSchema !== undefined && this.capabilities.readProperties !== undefined,
@@ -726,6 +728,22 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     const document = this.document;
 
     if (document === undefined || data.mapId !== document.id) return;
+
+    if (data.path.length === 1 && data.path[0] === MAP_TITLE_FIELD_PATH[0]) {
+      const title = reverse ? data.before : data.after;
+
+      if (typeof title !== 'string') return;
+
+      const next: IMapDocument = { ...document, title };
+      const summaries = this.store.state.summaries.map((summary) =>
+        summary.id === document.id ? { ...summary, title } : summary,
+      );
+
+      this.document = next;
+      this.refreshPropertyRows();
+      this.publish({ document: next, summaries, unsaved: this.computeUnsaved(), notice: undefined, error: undefined });
+      return;
+    }
 
     const value = reverse ? data.before : data.after;
 
@@ -1962,10 +1980,12 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   }
 
   /**
-   * 地图改名：只改清单条目的显示标题，`id`（`floorId`）不变
+   * 地图改名：改写地图文件顶层的 `title`，`id`（`floorId`）不变
    *
-   * 地图不存在或标题为空 / 重名时返回行内错误文案；成功时写回清单并返回 null。
-   * 不改 `document.title`、不改任何地图数据文件、不进撤销栈。
+   * 先按现有清单的标题做空值与重名校验，失败返回行内错误文案、不改任何状态。
+   * 成功先乐观更新内存清单、打开中的文档标题与数据基线，再异步落盘；落盘失败由
+   * `MapPanel.persistMapTitle` 把清单与文档标题恢复成旧值并写提示行，返回 null 时界面不立刻回退。
+   * 这条路径不再改写清单（清单只存 id），也不进撤销栈。
    * @param mapId 要改名的地图标识
    * @param name 用户输入的新标题
    * @returns 校验失败时的错误文案；成功时为 null
@@ -1982,10 +2002,75 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
     if (nameError !== null) return nameError;
 
-    const next = summaries.map((summary) => (summary.id === mapId ? { ...summary, title: trimmed } : summary));
+    if (this.capabilities.saveMapTitle === undefined) return '当前项目不支持重命名地图。';
 
-    void this.persistMapList(next);
+    const previousTitle = target.title;
+    const nextSummaries = summaries.map((summary) => (summary.id === mapId ? { ...summary, title: trimmed } : summary));
+    const document = this.document;
+
+    if (document === undefined || document.id !== mapId) {
+      this.publish({ summaries: nextSummaries });
+      void this.persistMapTitle(mapId, trimmed, previousTitle, undefined);
+      return null;
+    }
+
+    const previousOpenedTitle = document.title;
+    const next: IMapDocument = { ...document, title: trimmed };
+
+    this.document = next;
+    if (this.dataBaseline !== undefined) this.dataBaseline = { ...this.dataBaseline, title: trimmed };
+    this.publish({ summaries: nextSummaries, document: next, unsaved: this.computeUnsaved() });
+    void this.persistMapTitle(mapId, trimmed, previousTitle, previousOpenedTitle);
     return null;
+  }
+
+  /**
+   * 列表改名后的异步落盘：调用宿主只改地图文件顶层的 `title`
+   *
+   * 失败时把内存清单与打开中的文档标题恢复成旧值，并通过提示行报错；
+   * 不会回写清单，也不会调用 `saveMapData`。
+   * @param mapId 要改名的地图标识
+   * @param title 新标题
+   * @param previousTitle 清单里的旧标题
+   * @param previousOpenedTitle 打开中的文档的旧标题；该地图没打开时为 undefined
+   * @returns 落盘成功时为 true；宿主报错或能力缺失时为 false
+   */
+  async persistMapTitle(
+    mapId: string,
+    title: string,
+    previousTitle: string,
+    previousOpenedTitle: string | undefined,
+  ): Promise<boolean> {
+    const saveMapTitle = this.capabilities.saveMapTitle;
+
+    if (saveMapTitle === undefined) return false;
+
+    try {
+      await saveMapTitle(mapId, title);
+      return true;
+    } catch (error) {
+      const summaries = this.store.state.summaries.map((summary) =>
+        summary.id === mapId ? { ...summary, title: previousTitle } : summary,
+      );
+      const document = this.document;
+      let restored: IMapDocument | undefined;
+
+      if (document !== undefined && document.id === mapId && previousOpenedTitle !== undefined) {
+        restored = { ...document, title: previousOpenedTitle };
+        this.document = restored;
+        if (this.dataBaseline !== undefined) this.dataBaseline = { ...this.dataBaseline, title: previousOpenedTitle };
+      }
+
+      const unsaved = this.computeUnsaved();
+
+      this.publish({
+        summaries,
+        error: toErrorMessage(error),
+        unsaved,
+        ...(restored === undefined ? {} : { document: restored }),
+      });
+      return false;
+    }
   }
 
   /**
@@ -2284,7 +2369,10 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       this.propertySchema = stripped;
       this.properties = table;
       this.propertiesBaseline = cloneProperties(table);
-      this.propertyRows = buildTableTree(stripped, table);
+      this.propertyRows = [
+        ...buildTableTree(MAP_TITLE_SCHEMA, { title: document.title }),
+        ...buildTableTree(stripped, table),
+      ];
       this.propertiesStatus = this.propertyRows.length === 0 ? TablePanelStatus.EmptySchema : TablePanelStatus.Ready;
       this.publish({
         propertiesStatus: this.propertiesStatus,
@@ -2307,9 +2395,12 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
   /**
    * 用当前属性表重建行树；字段提交、撤销 / 重做与放弃改动之后都要调用
+   *
+   * 标题行始终插在最前面，值取当前文档标题；其余行来自宿主属性表。
    */
   refreshPropertyRows(): void {
     const schema = this.propertySchema;
+    const document = this.document;
 
     if (schema === undefined) {
       this.propertyRows = [];
@@ -2317,7 +2408,9 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       return;
     }
 
-    this.propertyRows = buildTableTree(schema, this.properties);
+    const titleRows = document === undefined ? [] : buildTableTree(MAP_TITLE_SCHEMA, { title: document.title });
+
+    this.propertyRows = [...titleRows, ...buildTableTree(schema, this.properties)];
 
     if (this.propertiesStatus === TablePanelStatus.Ready || this.propertiesStatus === TablePanelStatus.EmptySchema) {
       this.propertiesStatus = this.propertyRows.length === 0 ? TablePanelStatus.EmptySchema : TablePanelStatus.Ready;
@@ -2337,6 +2430,40 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     const document = this.document;
 
     if (document === undefined) return;
+
+    if (path.length === 1 && path[0] === MAP_TITLE_FIELD_PATH[0]) {
+      if (typeof value !== 'string') return;
+
+      const title = value.trim();
+
+      if (title.length === 0) return;
+      if (title === document.title) return;
+
+      const otherTitles = this.store.state.summaries
+        .filter((summary) => summary.id !== document.id)
+        .map((summary) => summary.title);
+
+      if (validateMapName(title, otherTitles) !== null) return;
+
+      const next: IMapDocument = { ...document, title };
+      const summaries = this.store.state.summaries.map((summary) =>
+        summary.id === document.id ? { ...summary, title } : summary,
+      );
+
+      this.document = next;
+      this.context.addUndoContext(this, {
+        type: MapUndoType.Property,
+        data: {
+          mapId: document.id,
+          path: MAP_TITLE_FIELD_PATH,
+          before: document.title,
+          after: title,
+        } satisfies IMapPropertyUndoData,
+      });
+      this.refreshPropertyRows();
+      this.publish({ document: next, summaries, unsaved: this.computeUnsaved(), notice: undefined, error: undefined });
+      return;
+    }
 
     const previous = readPropertyValue(this.properties, path);
     const next = setByFieldPath(this.properties, toFieldPathText(path), value);
@@ -2414,6 +2541,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       if (dataDirty) {
         await this.capabilities.saveMapData({
           id: snapshot.id,
+          title: snapshot.title,
           width: snapshot.width,
           height: snapshot.height,
           layers: snapshot.layers,

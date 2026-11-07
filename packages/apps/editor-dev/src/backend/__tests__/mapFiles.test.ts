@@ -102,7 +102,13 @@ function createRecord(overrides: Partial<IMapFileRecord> = {}): IMapFileRecord {
  * @returns 面板会交给宿主的数据域
  */
 function toSection(document: IMapDocument): IMapDataSection {
-  return { id: document.id, width: document.width, height: document.height, layers: document.layers };
+  return {
+    id: document.id,
+    title: document.title,
+    width: document.width,
+    height: document.height,
+    layers: document.layers,
+  };
 }
 
 /**
@@ -277,7 +283,9 @@ describe('演示宿主地图适配器', () => {
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
 
     await expect(capabilities.openMap('../escape')).rejects.toThrow();
-    await expect(capabilities.saveMapData({ id: '../../escape', width: 1, height: 1, layers: [] })).rejects.toThrow();
+    await expect(
+      capabilities.saveMapData({ id: '../../escape', title: '越界', width: 1, height: 1, layers: [] }),
+    ).rejects.toThrow();
   });
 
   // 保存属性域后几何、events、extra 逐字不变（两个保存域互不覆盖）
@@ -637,5 +645,53 @@ describe('演示宿主地图适配器', () => {
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
 
     await expect(capabilities.openMap('bad')).rejects.toThrow(/title/);
+  });
+
+  // saveMapTitle 只替换顶层 title，properties / events / extra / 图层逐字保留
+  it('saveMapTitle 只改顶层 title，其余字段逐字保留', async () => {
+    const backend = new MemoryBackend();
+    const record = createRecord();
+
+    await seedProject(backend, [record]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await capabilities.saveMapTitle!('m1', '改名后');
+
+    const saved = await readRecord(backend, 'm1');
+
+    expect(saved.title).toBe('改名后');
+    expect(saved.properties).toEqual(record.properties);
+    expect(saved.events).toEqual(record.events);
+    expect(saved.extra).toEqual(record.extra);
+    expect(saved.layers).toEqual(record.layers);
+    expect(saved.layerNames).toEqual(record.layerNames);
+  });
+
+  // saveMapTitle 对缺失文件拒绝，并给出可读原因
+  it('saveMapTitle 对缺失文件给出可读错误', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(capabilities.saveMapTitle!('ghost', '新标题')).rejects.toThrow(/地图文件不存在/);
+  });
+
+  // 保存数据域时把 title 一起写回文件
+  it('保存数据域时把 title 写回文件', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const opened = await capabilities.openMap('m1');
+
+    await capabilities.saveMapData({ ...toSection(opened), title: '数据域标题' });
+
+    const saved = await readRecord(backend, 'm1');
+
+    expect(saved.title).toBe('数据域标题');
   });
 });

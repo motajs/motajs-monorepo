@@ -587,7 +587,7 @@ export function toMapDocument(record: IMapFileRecord, tileGroups: readonly IMapT
 /**
  * 把中立文档的数据域写回演示工程记录
  *
- * 只替换 `width` / `layers` / `layerNames` 与 `extra.eventLayerAlias`；`title`、`properties`、`events`
+ * 只替换顶层 `title`、`width` / `layers` / `layerNames` 与 `extra.eventLayerAlias`；`properties`、`events`
  * 与其它 extra 键原样保留，图层名取本次保存里各层的名字（用户新起的名字因此能落进文件）。
  * 有事件层时写入该层保存后的别名；没有事件层时删掉这个键，不留空值占位。返回新记录，不修改入参。
  * @param record 原记录
@@ -596,6 +596,10 @@ export function toMapDocument(record: IMapFileRecord, tileGroups: readonly IMapT
  */
 export function applyMapDataSection(record: IMapFileRecord, section: IMapDataSection): IMapFileRecord {
   if (section.width <= 0) throw new Error(`地图宽度必须为正：${section.id}`);
+
+  const title = section.title.trim();
+
+  if (title.length === 0) throw new Error(`地图标题不能为空：${section.id}`);
 
   const layers: Record<number, number[]> = {};
   const layerNames: Record<number, string> = {};
@@ -614,7 +618,7 @@ export function applyMapDataSection(record: IMapFileRecord, section: IMapDataSec
     extra.eventLayerAlias = layerNames[eventIndex];
   }
 
-  return { ...record, width: section.width, layers, layerNames, extra };
+  return { ...record, title, width: section.width, layers, layerNames, extra };
 }
 
 /**
@@ -716,11 +720,35 @@ export function createMapCapabilities(
     await writeMapRecord(backend, mapId, applyMapPropertiesSection(record, properties));
   };
 
+  const saveMapTitle = async (mapId: string, title: string): Promise<void> => {
+    const nextTitle = title.trim();
+
+    if (nextTitle.length === 0) throw new Error('地图标题不能为空。');
+
+    const path = mapFilePath(mapId);
+    let text: string;
+
+    try {
+      text = await backend.readFile(path);
+    } catch (error) {
+      if (isMissingFileError(error)) throw new Error(`地图文件不存在：${path}`);
+
+      throw error;
+    }
+
+    const parsed = parseTableText(text);
+
+    if (!isPlainRecord(parsed.value)) throw new Error(`地图文件不是对象：${path}`);
+
+    await backend.writeFile(path, serializeTableText({ ...parsed.value, title: nextTitle }, ''));
+  };
+
   return {
     listMaps,
     openMap,
     saveMapData,
     saveMapList,
+    saveMapTitle,
     deleteMap,
     createMap,
     readProperties,

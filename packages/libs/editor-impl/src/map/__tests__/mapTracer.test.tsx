@@ -179,6 +179,7 @@ describe('地图 tracer：宿主 → 面板 → 画布 → 落笔 → 宿主', (
 
     expect(payload).toEqual({
       id: expected.id,
+      title: expected.title,
       width: expected.width,
       height: expected.height,
       layers: expected.layers,

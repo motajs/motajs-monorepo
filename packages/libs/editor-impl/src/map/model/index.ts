@@ -9,6 +9,7 @@ export * from './clipboard';
 export * from './passability';
 export * from './recentTiles';
 export * from './dirty';
+export * from './titleField';
 export * from './validation';
 export * from './tileFrame';
 export * from './tileAtlas';
