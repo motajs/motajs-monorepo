@@ -1,6 +1,6 @@
 import { Button, Input, InputNumber, Modal, Spin } from 'antd';
 import { ReactElement, useEffect, useState } from 'react';
-import { MAP_DEFAULT_HEIGHT, MAP_DEFAULT_WIDTH } from '../../constants';
+import { MAP_DEFAULT_HEIGHT, MAP_DEFAULT_WIDTH, MAP_ID_DEFAULT } from '../../constants';
 import { validateMapName, validateMapSize } from '../../model/validation';
 import { IMapCreateRequest, IMapSizeLimit } from '../../types';
 
@@ -31,12 +31,15 @@ export interface IMapNewDialogProps {
  * @returns 新建地图弹窗元素
  */
 export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
+  const idState = useState(MAP_ID_DEFAULT);
   const nameState = useState('');
   const widthState = useState<number | null>(MAP_DEFAULT_WIDTH);
   const heightState = useState<number | null>(MAP_DEFAULT_HEIGHT);
   const nameErrorState = useState<string | undefined>(undefined);
   const sizeErrorState = useState<string | undefined>(undefined);
   const submittingState = useState(false);
+  const id = idState[0];
+  const setId = idState[1];
   const name = nameState[0];
   const setName = nameState[1];
   const width = widthState[0];
@@ -55,13 +58,14 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
   useEffect((): void => {
     if (!props.open) return;
 
+    setId(MAP_ID_DEFAULT);
     setName('');
     setWidth(MAP_DEFAULT_WIDTH);
     setHeight(MAP_DEFAULT_HEIGHT);
     setNameError(undefined);
     setSizeError(undefined);
     setSubmitting(false);
-  }, [props.open, setName, setWidth, setHeight, setNameError, setSizeError, setSubmitting]);
+  }, [props.open, setId, setName, setWidth, setHeight, setNameError, setSizeError, setSubmitting]);
 
   const submit = async (): Promise<void> => {
     if (submitting) return;
@@ -77,7 +81,7 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
     setSubmitting(true);
 
     try {
-      await props.onSubmit({ title: name.trim(), width: width ?? 0, height: height ?? 0 });
+      await props.onSubmit({ id, title: name.trim(), width: width ?? 0, height: height ?? 0 });
     } finally {
       setSubmitting(false);
     }
@@ -118,6 +122,15 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
       }
     >
       <div data-test-id="map-new-dialog" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <span>ID</span>
+          <Input
+            value={id}
+            placeholder="例如：MT0"
+            data-test-id="map-new-id"
+            onChange={(event): void => setId(event.target.value)}
+          />
+        </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <span>名称</span>
           <Input

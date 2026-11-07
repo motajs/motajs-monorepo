@@ -22,6 +22,9 @@ export const MAP_DEFAULT_WIDTH = 32;
 /** 新建地图的默认高度（格子数） */
 export const MAP_DEFAULT_HEIGHT = 32;
 
+/** 新建地图弹窗里地图 id 的默认值；它不是保留号，冲突时按普通冲突报错 */
+export const MAP_ID_DEFAULT = 'MT0';
+
 /** 最近使用图块的项目内约定文件路径 */
 export const MAP_RECENT_TILES_PATH = '.editor/map-recent-tiles.json';
 

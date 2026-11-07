@@ -10,7 +10,7 @@ import {
 import { parseTableText } from '@motajs/editor-impl/shared';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IMapFileRecord, mapFilePath } from '../backend/mapFiles';
+import { IMapFileRecord, mapFilePath, MAP_LIST_PATH } from '../backend/mapFiles';
 import { MemoryBackend } from '../backend/memoryBackend';
 import { buildDemoTileCatalog, MAP_DEMO_MAPS, registerMapDemo, seedMapDemo } from '../demo/mapDemo';
 
@@ -261,6 +261,37 @@ function demoRecord(mapId: string): IMapFileRecord {
 }
 
 describe('开发宿主地图端到端', () => {
+  // 新建地图按弹窗默认 id MT0 建出文件：文件路径、文件内 id 与清单里的 id 三者一致
+  it('新建地图按默认 id MT0 建出文件且路径、文件内 id 与清单一致', async () => {
+    const { core, backend } = await createHost();
+
+    await openMapTab(core, 'small');
+
+    await renderShell(core);
+    fireEvent.click(screen.getByTestId('map-new'));
+    await waitFor(() => {
+      expect(screen.getByTestId('map-new-dialog')).not.toBeNull();
+    });
+
+    expect(screen.getByTestId<HTMLInputElement>('map-new-id').value).toBe('MT0');
+
+    fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新营地' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-new-submit'));
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('map-new-dialog')).toBeNull();
+    });
+
+    const saved = await readRecord(backend, 'MT0');
+    const list = parseTableText(await backend.readFile(MAP_LIST_PATH)).value as { maps: readonly string[] };
+
+    expect(saved.id).toBe('MT0');
+    expect(saved.title).toBe('新营地');
+    expect(list.maps).toContain('MT0');
+  });
+
   // 打开 → 画格 / 切层 → 加层 → 点「地图属性」改字段 → 保存 → 关闭重开，事件与额外字段逐字未变
   it('画格切层加层改属性保存后重开，改动与图层名都在', async () => {
     const { core, backend, capabilities } = await createHost();

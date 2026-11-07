@@ -396,6 +396,8 @@ export interface IMapListResult {
 }
 
 export interface IMapCreateRequest {
+  /** 新地图的标识；同时作为文件名、打开参数和清单元素，由作者指定 */
+  readonly id: string;
   /** 新地图的标题 */
   readonly title: string;
   /** 新地图的宽度（格子数） */
@@ -459,7 +461,7 @@ export interface IMapEditorCapabilities {
 
   /**
    * 新建地图，由宿主按自己的格式建文件
-   * @param request 名称与尺寸
+   * @param request 标识、标题与尺寸
    * @returns 新建好的中立文档
    */
   createMap?(request: IMapCreateRequest): Promise<IMapDocument>;

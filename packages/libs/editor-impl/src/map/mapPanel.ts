@@ -1010,7 +1010,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
   /**
    * 调宿主新建地图；成功后打开新文档、把当前层设为初始图层并登记屏障
-   * @param request 名称与尺寸
+   * @param request 标识、标题与尺寸
    */
   async createMap(request: IMapCreateRequest): Promise<void> {
     if (this.capabilities.createMap === undefined) {
@@ -1045,6 +1045,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
     try {
       const document = await this.capabilities.createMap!({
+        id: request.id,
         title,
         width: request.width,
         height: request.height,

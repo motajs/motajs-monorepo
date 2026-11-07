@@ -475,27 +475,9 @@ async function writeSummaries(backend: IEditorFileSystem, summaries: readonly IM
 }
 
 /**
- * 在现有清单之外造一个未被占用的地图标识
- * @param summaries 现有清单
- * @returns 新地图标识
- */
-function createMapId(summaries: readonly IMapSummary[]): string {
-  const taken: Set<string> = new Set(summaries.map((summary) => summary.id));
-  let index = summaries.length + 1;
-  let id = `map-${index}`;
-
-  while (taken.has(id)) {
-    index += 1;
-    id = `map-${index}`;
-  }
-
-  return id;
-}
-
-/**
  * 造一个新地图记录：按默认别名造五层全 0、别名逐个写进别名表、事件层默认落在 `event` 层、两个不展示域为空
  * @param id 新地图标识
- * @param request 名称与尺寸
+ * @param request 标题与尺寸
  * @returns 新地图记录
  */
 function createNewRecord(id: string, request: IMapCreateRequest): IMapFileRecord {
@@ -699,11 +681,10 @@ export function createMapCapabilities(
   const createMap = async (request: IMapCreateRequest): Promise<IMapDocument> => {
     const tileGroups = requireTileGroups(options);
     const summaries = (await readSummaries(backend)).summaries;
-    const id = createMapId(summaries);
-    const record = createNewRecord(id, request);
+    const record = createNewRecord(request.id, request);
 
-    await writeMapRecord(backend, id, record);
-    await writeSummaries(backend, [...summaries, { id, title: record.title }]);
+    await writeMapRecord(backend, request.id, record);
+    await writeSummaries(backend, [...summaries, { id: request.id, title: record.title }]);
 
     return toMapDocument(record, tileGroups);
   };

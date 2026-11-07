@@ -232,7 +232,7 @@ describe('演示宿主地图适配器', () => {
     await seedProject(backend, [createRecord()]);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
-    const created = await capabilities.createMap!({ title: '新地图', width: 4, height: 2 });
+    const created = await capabilities.createMap!({ id: 'n1', title: '新地图', width: 4, height: 2 });
     const summaries = (await capabilities.listMaps()).summaries;
 
     expect(summaries).toHaveLength(2);
@@ -260,8 +260,8 @@ describe('演示宿主地图适配器', () => {
     await seedProject(backend, []);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
-    const first = await capabilities.createMap!({ title: '第一张', width: 3, height: 2 });
-    const second = await capabilities.createMap!({ title: '第二张', width: 3, height: 2 });
+    const first = await capabilities.createMap!({ id: 'first', title: '第一张', width: 3, height: 2 });
+    const second = await capabilities.createMap!({ id: 'second', title: '第二张', width: 3, height: 2 });
     const firstSaved = await readRecord(backend, first.id);
     const secondSaved = await readRecord(backend, second.id);
 
@@ -347,7 +347,7 @@ describe('演示宿主地图适配器', () => {
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
     const opened = await capabilities.openMap('m1');
-    const created = await capabilities.createMap!({ title: '新地图', width: 2, height: 2 });
+    const created = await capabilities.createMap!({ id: 'n2', title: '新地图', width: 2, height: 2 });
 
     for (const document of [opened, created]) {
       expect(document.tileGroups).toBe(TEST_TILE_GROUPS);
