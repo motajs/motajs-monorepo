@@ -312,6 +312,38 @@ describe('演示宿主地图适配器', () => {
     expect((parsed.value as { maps: readonly string[] }).maps).toEqual(['m1']);
   });
 
+  // 冲突：与现有 id 忽略大小写相同即拒绝，不写第二个文件、清单不变、不自动改号
+  it('createMap 拒绝忽略大小写冲突的标识且不写第二个文件', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(capabilities.createMap!({ id: 'M1', title: '冲突', width: 3, height: 2 })).rejects.toThrow(/已存在/);
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual(['m1']);
+    await expect(backend.readFile('content/map/M1.json')).rejects.toThrow();
+  });
+
+  // 成功后存储保留作者输入的大小写：文件内 id 与清单 id 都与输入逐字一致
+  it('createMap 保留作者输入的大小写', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const created = await capabilities.createMap!({ id: 'MyMap', title: '混合大小写', width: 3, height: 2 });
+    const saved = await readRecord(backend, 'MyMap');
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect(created.id).toBe('MyMap');
+    expect(saved.id).toBe('MyMap');
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual(['MyMap']);
+  });
+
   // 含 .. 或目录分隔符的地图标识被拒绝
   it('含 .. 的地图标识被拒绝', async () => {
     const backend = new MemoryBackend();
