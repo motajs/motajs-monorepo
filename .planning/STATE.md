@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 9
+current_plan: 10
 status: Phase 04.4.1 执行中
-stopped_at: Completed 04.4.1-12-PLAN.md
-last_updated: "2026-11-07T07:08:30.382Z"
+stopped_at: Completed 04.4.1-09-PLAN.md
+last_updated: "2026-11-07T08:26:01.312Z"
 last_activity: 2026-11-07
-last_activity_desc: 04.4.1-12 完成：事件层按钮改为文字「事件层」，选中蓝底 / 未选中白底，地图页不出现
-state_head: 1ee288d847a555541f037452777ebc3070aeebf0
+last_activity_desc: 04.4.1-09 完成：新建地图由作者输入 id（默认 MT0，三层校验，冲突不改号）
+state_head: 36dadc3ee9e7c0ac7e765a7973ef5663057bee55
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 235
-  completed_plans: 223
+  completed_plans: 224
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 08、12 已完成；下一计划 09 待简报批准）
-Current Plan: 9
+Phase: 04.4.1 (uat) — IN PROGRESS（Plan 08、09、12 已完成；下一计划 10 待简报批准）
+Current Plan: 10
 Total Plans in Phase: 12
 Status: Phase 04.4.1 执行中
-Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-09）
-Last activity: 2026-11-07 - 04.4.1-12：事件层按钮改为文字「事件层」，选中蓝底 / 未选中白底，地图页不出现
+Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-10）
+Last activity: 2026-11-07 - 04.4.1-09：新建地图由作者输入 id（默认 MT0，三层校验，冲突不改号）
 
 Progress: [██████████] 97%
 
@@ -216,6 +216,7 @@ Progress: [██████████] 97%
 | Phase 04.4.1 P07 | 18 min | 2 tasks | 1 files |
 | Phase 04.4.1 P08 | 1h 1m | 3 tasks | 41 files |
 | Phase 04.4.1 P12 | 13 min | 2 tasks | 3 files |
+| Phase 04.4.1 P09 | 25 min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -605,6 +606,9 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: .list.jsonc 只存 id 字符串数组；标题逐张读文件，缺失文件进 missingIds 并在列表显示报告
 - [Phase 04.4.1]: 列表改名与属性页改名都改写地图文件 title；失败回滚内存并写提示行
 - [Phase 04.4.1]: 04.4.1-12: 事件层按钮改为文字「事件层」，选中态蓝底、未选中白底描边；可访问名与 aria-pressed 保持不变 — 小旗图标没有文字，作者不知道它代表设为事件层；文字按钮与选中蓝底让动作与状态都不需要猜
+- [Phase 04.4.1]: 04.4.1-09: 地图 id 的唯一校验入口是 validateMapId（空 / 点开头 / 字符集 / 长度 / 忽略大小写冲突），弹窗、面板、宿主三层复用同一口径
+- [Phase 04.4.1]: 04.4.1-09: 删除宿主自动编号 createMapId；冲突比较忽略大小写，但写进文件名与文件内容的 id 始终保留作者输入的原大小写
+- [Phase 04.4.1]: 04.4.1-09: 默认 MT0 只是预填值；与现有 id 冲突时照常报错，不自动改成下一个可用编号，作者必须手动改
 
 ### Pending Todos
 
@@ -645,7 +649,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-07T07:08:02.045Z
-Stopped at: Completed 04.4.1-12-PLAN.md
+Last session: 2026-11-07T08:26:00.159Z
+Stopped at: Completed 04.4.1-09-PLAN.md
 Resume file: None
 Next action: 向用户展示 11 项人工验收清单，等待浏览器验收结果（Task 2）；通过后才创建 04.4.1-06-SUMMARY.md 并把本阶段置 Complete
