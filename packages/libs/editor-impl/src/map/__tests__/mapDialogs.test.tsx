@@ -253,15 +253,7 @@ describe('新建地图弹窗', () => {
   it('提交时把 id、标题与尺寸一起交给面板', async () => {
     const onSubmit = vi.fn(async (): Promise<void> => {});
 
-    render(
-      <MapNewDialog
-        open
-        existingNames={[]}
-        existingIds={[]}
-        onSubmit={onSubmit}
-        onCancel={(): void => {}}
-      />,
-    );
+    render(<MapNewDialog open existingNames={[]} existingIds={[]} onSubmit={onSubmit} onCancel={(): void => {}} />);
 
     fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
 
@@ -277,13 +269,7 @@ describe('新建地图弹窗', () => {
     const onSubmit = vi.fn(async (): Promise<void> => {});
 
     render(
-      <MapNewDialog
-        open
-        existingNames={['地图一']}
-        existingIds={[]}
-        onSubmit={onSubmit}
-        onCancel={(): void => {}}
-      />,
+      <MapNewDialog open existingNames={['地图一']} existingIds={[]} onSubmit={onSubmit} onCancel={(): void => {}} />,
     );
 
     const widthInput = screen.getByTestId('map-new-width');
@@ -341,13 +327,7 @@ describe('新建地图弹窗', () => {
     const onSubmit = vi.fn(async (): Promise<void> => {});
 
     render(
-      <MapNewDialog
-        open
-        existingNames={[]}
-        existingIds={['MT0']}
-        onSubmit={onSubmit}
-        onCancel={(): void => {}}
-      />,
+      <MapNewDialog open existingNames={[]} existingIds={['MT0']} onSubmit={onSubmit} onCancel={(): void => {}} />,
     );
 
     fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
@@ -366,13 +346,7 @@ describe('新建地图弹窗', () => {
     const onSubmit = vi.fn(async (): Promise<void> => {});
 
     render(
-      <MapNewDialog
-        open
-        existingNames={[]}
-        existingIds={['MT0']}
-        onSubmit={onSubmit}
-        onCancel={(): void => {}}
-      />,
+      <MapNewDialog open existingNames={[]} existingIds={['MT0']} onSubmit={onSubmit} onCancel={(): void => {}} />,
     );
 
     fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
@@ -391,15 +365,7 @@ describe('新建地图弹窗', () => {
   it('非法 id 在字段下报错且不提交', async () => {
     const onSubmit = vi.fn(async (): Promise<void> => {});
 
-    render(
-      <MapNewDialog
-        open
-        existingNames={[]}
-        existingIds={[]}
-        onSubmit={onSubmit}
-        onCancel={(): void => {}}
-      />,
-    );
+    render(<MapNewDialog open existingNames={[]} existingIds={[]} onSubmit={onSubmit} onCancel={(): void => {}} />);
 
     fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
 

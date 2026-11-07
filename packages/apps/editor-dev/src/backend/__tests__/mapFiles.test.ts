@@ -303,9 +303,9 @@ describe('演示宿主地图适配器', () => {
     await expect(capabilities.createMap!({ id: '.hidden', title: '非法', width: 3, height: 2 })).rejects.toThrow(
       /不能以 \. 开头/,
     );
-    await expect(
-      capabilities.createMap!({ id: 'a'.repeat(65), title: '非法', width: 3, height: 2 }),
-    ).rejects.toThrow(/64/);
+    await expect(capabilities.createMap!({ id: 'a'.repeat(65), title: '非法', width: 3, height: 2 })).rejects.toThrow(
+      /64/,
+    );
 
     const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
 
