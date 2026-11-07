@@ -145,7 +145,7 @@ interface IMapViewControlsProps {
 }
 
 /**
- * 渲染地图选择器的一段名称：title 主名 + 小字灰色 floorId
+ * 渲染地图选择器的一段标题：title 主名 + 小字灰色 floorId
  *
  * 外层 `title` 与可访问名是「{title}（{floorId}）」，避免两段文字被读成两个无关项。
  * @param summary 地图清单项
@@ -153,11 +153,11 @@ interface IMapViewControlsProps {
  * @returns 两段文本
  */
 function renderMapLabel(summary: IMapSummary, testId: string): ReactElement {
-  const label = `${summary.name}（${summary.id}）`;
+  const label = `${summary.title}（${summary.id}）`;
 
   return (
     <span className="emap-toolbar-option" data-test-id={testId} title={label}>
-      <span className="emap-toolbar-option-title">{summary.name}</span>
+      <span className="emap-toolbar-option-title">{summary.title}</span>
       <span className="emap-toolbar-option-floorid">{summary.id}</span>
     </span>
   );
@@ -377,7 +377,7 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
   const currentIndex = props.layers.findIndex((layer) => layer.id === props.currentLayerId);
   const hasLayerAbove = currentIndex >= 0 && currentIndex < props.layers.length - 1;
   const opacityDisabled = !editing || currentLayer === undefined || !hasLayerAbove;
-  const currentName = props.mapSummaries.find((summary) => summary.id === props.currentMapId)?.name ?? '';
+  const currentName = props.mapSummaries.find((summary) => summary.id === props.currentMapId)?.title ?? '';
   const currentSummary = props.mapSummaries.find((summary) => summary.id === props.currentMapId);
 
   /**
@@ -395,7 +395,7 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
 
     if (summary === undefined) return false;
 
-    return summary.name.toLowerCase().includes(keyword) || summary.id.toLowerCase().includes(keyword);
+    return summary.title.toLowerCase().includes(keyword) || summary.id.toLowerCase().includes(keyword);
   };
 
   return (

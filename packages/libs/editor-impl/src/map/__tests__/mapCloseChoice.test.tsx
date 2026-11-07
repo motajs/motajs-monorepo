@@ -26,7 +26,7 @@ interface IHarness {
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(): IMapDocument {
-  const base = createMapDocument({ id: 'm1', name: '地图一' });
+  const base = createMapDocument({ id: 'm1', title: '地图一' });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -46,7 +46,7 @@ function createCapabilities(
   const document = createEmptyDocument();
 
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: document.id, name: document.name }],
+    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: document.id, title: document.title }],
     openMap: async (): Promise<IMapDocument> => document,
     saveMapData,
   };

@@ -52,7 +52,7 @@ interface IHarness {
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(): IMapDocument {
-  const base = createMapDocument({ id: 'm1', name: '地图一' });
+  const base = createMapDocument({ id: 'm1', title: '地图一' });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -72,7 +72,7 @@ function createCapabilities(
   saveMapData: (data: IMapDataSection) => Promise<void> = async (): Promise<void> => {},
 ): IMapEditorCapabilities {
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }],
+    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
     openMap: async (): Promise<IMapDocument> => current(),
     saveMapData,
     resolveMapPath: (path: string): string | null => (path === MAP_FILE_PATH ? 'm1' : null),
@@ -253,7 +253,7 @@ describe('地图面板：三类外部变化', () => {
   it('地图文件变化且不脏时更新文档', async () => {
     const fs = new FakeFileSystem();
 
-    fs.seed(MAP_FILE_PATH, JSON.stringify({ name: '地图一' }));
+    fs.seed(MAP_FILE_PATH, JSON.stringify({ title: '地图一' }));
     fs.seed(MAP_IMAGE_A, Uint8Array.from([1]));
     fs.seed(MAP_IMAGE_B, Uint8Array.from([2]));
 
@@ -268,12 +268,12 @@ describe('地图面板：三类外部变化', () => {
 
     const documentBefore = harness.panel['store'].state.document;
 
-    current = { ...createEmptyDocument(), name: '外部改名' };
-    fs.seed(MAP_FILE_PATH, JSON.stringify({ name: '外部改名' }));
+    current = { ...createEmptyDocument(), title: '外部改名' };
+    fs.seed(MAP_FILE_PATH, JSON.stringify({ title: '外部改名' }));
     await dispatchChange(harness, MAP_FILE_PATH);
 
     expect(harness.panel['store'].state.document).not.toBe(documentBefore);
-    expect(harness.panel['store'].state.document?.name).toBe('外部改名');
+    expect(harness.panel['store'].state.document?.title).toBe('外部改名');
     expect(harness.panel['store'].state.unsaved).toBe(false);
     expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
   });
@@ -282,7 +282,7 @@ describe('地图面板：三类外部变化', () => {
   it('地图文件变化且脏时弹冲突框', async () => {
     const fs = new FakeFileSystem();
 
-    fs.seed(MAP_FILE_PATH, JSON.stringify({ name: '地图一' }));
+    fs.seed(MAP_FILE_PATH, JSON.stringify({ title: '地图一' }));
     fs.seed(MAP_IMAGE_A, Uint8Array.from([1]));
     fs.seed(MAP_IMAGE_B, Uint8Array.from([2]));
 
@@ -299,8 +299,8 @@ describe('地图面板：三类外部变化', () => {
 
     const documentBefore = harness.panel['store'].state.document;
 
-    current = { ...createEmptyDocument(), name: '外部改名' };
-    fs.seed(MAP_FILE_PATH, JSON.stringify({ name: '外部改名' }));
+    current = { ...createEmptyDocument(), title: '外部改名' };
+    fs.seed(MAP_FILE_PATH, JSON.stringify({ title: '外部改名' }));
     await dispatchChange(harness, MAP_FILE_PATH);
 
     expect(harness.panel['store'].state.document).toBe(documentBefore);

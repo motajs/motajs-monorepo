@@ -107,7 +107,7 @@ function renderNoMaps(props: IMapEmptyStateProps): ReactElement {
 }
 
 /**
- * 有条目但尚未打开：内联可滚动清单，每行一个全宽地图名按钮
+ * 有条目但尚未打开：内联可滚动清单，每行一个全宽地图标题按钮
  * @param props 空态 props
  * @returns 未打开态元素
  */
@@ -122,11 +122,11 @@ function renderMapList(props: IMapEmptyStateProps): ReactElement {
             key={summary.id}
             type="button"
             className="emap-empty-item"
-            title={summary.name}
+            title={summary.title}
             data-test-id={`map-empty-item-${summary.id}`}
             onClick={(): void => props.onSelectMap(summary.id)}
           >
-            {summary.name}
+            {summary.title}
           </button>
         ))}
       </div>

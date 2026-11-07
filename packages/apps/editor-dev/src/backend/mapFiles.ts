@@ -31,8 +31,8 @@ export const MAP_LIST_PATH = 'content/map/.list.jsonc';
 export interface IMapFileRecord {
   /** 地图标识；同时是文件名，不含目录分隔符 */
   readonly id: string;
-  /** 地图显示名 */
-  readonly name: string;
+  /** 地图标题；必填，缺失或去空白后为空时读取直接报错 */
+  readonly title: string;
   /** 地图宽度（格子数） */
   readonly width: number;
   /** 扁平行主序图层：层序号 → 从左上角起逐行拼接的格子数组 */
@@ -228,9 +228,13 @@ function normalizeRecord(value: unknown, path: string): IMapFileRecord {
 
   if (id === undefined) throw new Error(`地图文件缺少 id：${path}`);
 
+  const title = readText(value.title);
+
+  if (title === undefined || title.trim().length === 0) throw new Error(`地图文件缺少 title：${path}`);
+
   return {
     id,
-    name: readText(value.name) ?? id,
+    title,
     width: readCount(value.width, 'width'),
     layers: readLayers(value.layers, path),
     layerNames: readLayerNames(value.layerNames),
@@ -440,11 +444,11 @@ async function readSummaries(backend: IEditorFileSystem): Promise<readonly IMapS
     if (!isPlainRecord(entry)) continue;
 
     const id = readText(entry.id);
-    const name = readText(entry.name);
+    const title = readText(entry.title);
 
-    if (id === undefined || name === undefined) continue;
+    if (id === undefined || title === undefined) continue;
 
-    summaries.push({ id, name });
+    summaries.push({ id, title });
   }
 
   return summaries;
@@ -456,7 +460,7 @@ async function readSummaries(backend: IEditorFileSystem): Promise<readonly IMapS
  * @param summaries 要写入的清单
  */
 async function writeSummaries(backend: IEditorFileSystem, summaries: readonly IMapSummary[]): Promise<void> {
-  const maps = summaries.map((summary) => ({ id: summary.id, name: summary.name }));
+  const maps = summaries.map((summary) => ({ id: summary.id, title: summary.title }));
 
   await backend.makeDirectory(MAP_DIRECTORY_PATH);
   await backend.writeFile(MAP_LIST_PATH, serializeTableText({ maps }, ''));
@@ -504,7 +508,7 @@ function createNewRecord(id: string, request: IMapCreateRequest): IMapFileRecord
 
   return {
     id,
-    name: request.name,
+    title: request.title,
     width: request.width,
     layers,
     layerNames,
@@ -562,7 +566,7 @@ export function toMapDocument(record: IMapFileRecord, tileGroups: readonly IMapT
 
   return {
     id: record.id,
-    name: record.name,
+    title: record.title,
     width: record.width,
     height,
     layers,
@@ -575,7 +579,7 @@ export function toMapDocument(record: IMapFileRecord, tileGroups: readonly IMapT
 /**
  * 把中立文档的数据域写回演示工程记录
  *
- * 只替换 `width` / `layers` / `layerNames` 与 `extra.eventLayerAlias`；`name`、`properties`、`events`
+ * 只替换 `width` / `layers` / `layerNames` 与 `extra.eventLayerAlias`；`title`、`properties`、`events`
  * 与其它 extra 键原样保留，图层名取本次保存里各层的名字（用户新起的名字因此能落进文件）。
  * 有事件层时写入该层保存后的别名；没有事件层时删掉这个键，不留空值占位。返回新记录，不修改入参。
  * @param record 原记录
@@ -687,7 +691,7 @@ export function createMapCapabilities(
     const record = createNewRecord(id, request);
 
     await writeMapRecord(backend, id, record);
-    await writeSummaries(backend, [...summaries, { id, name: record.name }]);
+    await writeSummaries(backend, [...summaries, { id, title: record.title }]);
 
     return toMapDocument(record, tileGroups);
   };

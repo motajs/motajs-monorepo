@@ -78,7 +78,7 @@ function createLayer(id: string, cells: readonly (readonly number[])[], isEventL
 function createDocument(layers: readonly IMapLayer[], width: number = 3, height: number = 2): IMapDocument {
   return {
     id: 'map',
-    name: '地图',
+    title: '地图',
     width,
     height,
     layers: layers.map((layer, index) => ({ ...layer, zIndex: index * 10 })),

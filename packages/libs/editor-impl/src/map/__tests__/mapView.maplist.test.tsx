@@ -62,8 +62,8 @@ interface IPanelHarness {
 
 /** 默认的两张地图清单，顺序就是游戏内顺序 */
 const DEFAULT_SUMMARIES: readonly IMapSummary[] = [
-  { id: 'm1', name: '地图一' },
-  { id: 'm2', name: '地图二' },
+  { id: 'm1', title: '地图一' },
+  { id: 'm2', title: '地图二' },
 ];
 
 /**
@@ -96,7 +96,7 @@ function createListProps(overrides: Partial<IMapListPageProps> = {}): IMapListPa
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(mapId: string): IMapDocument {
-  const base = createMapDocument({ id: mapId, name: mapId });
+  const base = createMapDocument({ id: mapId, title: mapId });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -166,7 +166,7 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
   return {
     status: MapPanelStatus.Ready,
     summaries: DEFAULT_SUMMARIES,
-    document: createMapDocument({ id: 'm1', name: '地图一' }),
+    document: createMapDocument({ id: 'm1', title: '地图一' }),
     currentLayerId: 'layer-base',
     brushMode: MapBrushMode.Line,
     paletteSelection: {

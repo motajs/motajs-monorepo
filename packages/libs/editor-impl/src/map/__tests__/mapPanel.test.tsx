@@ -54,7 +54,7 @@ function createDeferred<T>(): IDeferred<T> {
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(mapId: string, overrides: Partial<IMapDocument> = {}): IMapDocument {
-  const base = createMapDocument({ id: mapId, name: mapId, ...overrides });
+  const base = createMapDocument({ id: mapId, title: mapId, ...overrides });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -70,8 +70,8 @@ function createEmptyDocument(mapId: string, overrides: Partial<IMapDocument> = {
  */
 function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IMapEditorCapabilities {
   const summaries: readonly IMapSummary[] = [
-    { id: 'm1', name: '地图一' },
-    { id: 'm2', name: '地图二' },
+    { id: 'm1', title: '地图一' },
+    { id: 'm2', title: '地图二' },
   ];
 
   return {
@@ -265,7 +265,7 @@ describe('地图面板：清单 / 打开 / 切换', () => {
   // 有未保存改动时切入面板不重读当前文档，否则会把内存改动覆盖掉
   it('有未保存改动时切入不重读当前文档', async () => {
     const openMap = vi.fn(async (mapId: string): Promise<IMapDocument> => createEmptyDocument(mapId));
-    const listMaps = vi.fn(async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }]);
+    const listMaps = vi.fn(async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }]);
     const { panel } = await openMapPanel(createCapabilities({ openMap, listMaps }));
 
     panel.commitCells('layer-base', [{ x: 0, y: 0, value: 1 }]);

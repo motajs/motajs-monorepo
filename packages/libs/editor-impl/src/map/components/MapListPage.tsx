@@ -151,7 +151,7 @@ export function MapListPage(props: IMapListPageProps): ReactElement {
   const commitRename = (mapId: string, name: string): boolean => {
     const current = props.summaries.find((summary) => summary.id === mapId);
 
-    if (current !== undefined && current.name === name) {
+    if (current !== undefined && current.title === name) {
       setEditingId(undefined);
       return true;
     }
@@ -293,7 +293,7 @@ export function MapListPage(props: IMapListPageProps): ReactElement {
         <MapListRow
           key={summary.id}
           id={summary.id}
-          title={summary.name}
+          title={summary.title}
           secondary={summary.id}
           current={props.currentMapId === summary.id}
           editing={editingId === summary.id}

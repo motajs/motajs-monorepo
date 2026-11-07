@@ -474,7 +474,7 @@ describe('开发宿主演示图块的通行属性', () => {
     const groups = buildDemoTileCatalog();
     const document: IMapDocument = {
       id: 'pass-2',
-      name: '通行度',
+      title: '通行度',
       width: 1,
       height: 1,
       layers: [{ id: 'layer-0', name: '地面层', zIndex: 0, isEventLayer: false, cells: [[2]] }],
@@ -578,6 +578,6 @@ describe('开发宿主演示地图记录', () => {
 
     const summaries = await capabilities.listMaps();
 
-    expect(summaries).toContainEqual({ id: 'exact13', name: '十三格观察图' });
+    expect(summaries).toContainEqual({ id: 'exact13', title: '十三格观察图' });
   });
 });

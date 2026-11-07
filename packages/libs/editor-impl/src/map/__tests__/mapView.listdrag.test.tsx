@@ -11,9 +11,9 @@ configure({ testIdAttribute: 'data-test-id' });
 
 /** 默认的三张地图清单 */
 const SUMMARIES: readonly IMapSummary[] = [
-  { id: 'm1', name: '地图一' },
-  { id: 'm2', name: '地图二' },
-  { id: 'm3', name: '地图三' },
+  { id: 'm1', title: '地图一' },
+  { id: 'm2', title: '地图二' },
+  { id: 'm3', title: '地图三' },
 ];
 
 /** 每行高（像素） */

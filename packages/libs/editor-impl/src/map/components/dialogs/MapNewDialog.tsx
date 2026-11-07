@@ -77,7 +77,7 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
     setSubmitting(true);
 
     try {
-      await props.onSubmit({ name: name.trim(), width: width ?? 0, height: height ?? 0 });
+      await props.onSubmit({ title: name.trim(), width: width ?? 0, height: height ?? 0 });
     } finally {
       setSubmitting(false);
     }

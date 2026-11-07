@@ -33,9 +33,9 @@ interface IDeferred<T> {
 
 /** 默认的三张地图清单，顺序就是游戏内顺序 */
 const DEFAULT_SUMMARIES: readonly IMapSummary[] = [
-  { id: 'm1', name: '地图一' },
-  { id: 'm2', name: '地图二' },
-  { id: 'm3', name: '地图三' },
+  { id: 'm1', title: '地图一' },
+  { id: 'm2', title: '地图二' },
+  { id: 'm3', title: '地图三' },
 ];
 
 /**
@@ -57,7 +57,7 @@ function createDeferred<T>(): IDeferred<T> {
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(mapId: string): IMapDocument {
-  const base = createMapDocument({ id: mapId, name: mapId });
+  const base = createMapDocument({ id: mapId, title: mapId });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -244,11 +244,11 @@ describe('地图列表域：只写清单', () => {
 
     expect(saveMapList).toHaveBeenCalledTimes(1);
     expect(saveMapList.mock.calls[0][0]).toEqual([
-      { id: 'm1', name: '新名称' },
-      { id: 'm2', name: '地图二' },
-      { id: 'm3', name: '地图三' },
+      { id: 'm1', title: '新名称' },
+      { id: 'm2', title: '地图二' },
+      { id: 'm3', title: '地图三' },
     ]);
-    expect(viewState(panel).summaries[0].name).toBe('新名称');
+    expect(viewState(panel).summaries[0].title).toBe('新名称');
     expect(viewState(panel).summaries[0].id).toBe('m1');
     expect(panel.isDirty()).toBe(false);
     expect(addUndoContext).not.toHaveBeenCalled();
@@ -374,7 +374,7 @@ describe('地图列表域：删除地图', () => {
     const deleteMap = vi.fn(async (): Promise<void> => {});
     const { panel } = await openMapPanel(
       createCapabilities({
-        listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }],
+        listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
         openMap,
         saveMapList,
         deleteMap,
@@ -455,7 +455,7 @@ describe('地图列表域：删除地图', () => {
     const deleteMap = vi.fn(async (): Promise<void> => {});
     const { panel } = await openMapPanel(
       createCapabilities({
-        listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }],
+        listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
         saveMapList,
         saveMapData,
         deleteMap,

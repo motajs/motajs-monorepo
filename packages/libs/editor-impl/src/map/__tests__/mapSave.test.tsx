@@ -43,7 +43,7 @@ function createDeferred<T>(): IDeferred<T> {
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(mapId: string): IMapDocument {
-  const base = createMapDocument({ id: mapId, name: mapId });
+  const base = createMapDocument({ id: mapId, title: mapId });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -58,7 +58,7 @@ function createEmptyDocument(mapId: string): IMapDocument {
  * @returns 地图能力注入面
  */
 function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IMapEditorCapabilities {
-  const summaries: readonly IMapSummary[] = [{ id: 'm1', name: '地图一' }];
+  const summaries: readonly IMapSummary[] = [{ id: 'm1', title: '地图一' }];
 
   return {
     listMaps: async (): Promise<readonly IMapSummary[]> => summaries,

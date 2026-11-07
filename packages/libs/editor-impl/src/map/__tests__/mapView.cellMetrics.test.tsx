@@ -84,7 +84,7 @@ function createDocument(overrides: Partial<IMapDocument> = {}): IMapDocument {
 function createViewState(document: IMapDocument, overrides: Partial<IMapPanelViewState> = {}): IMapPanelViewState {
   return {
     status: MapPanelStatus.Ready,
-    summaries: [{ id: document.id, name: document.name }],
+    summaries: [{ id: document.id, title: document.title }],
     document,
     currentLayerId: document.layers[0]?.id ?? '',
     brushMode: MapBrushMode.Line,

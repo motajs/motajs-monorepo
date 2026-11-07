@@ -565,14 +565,13 @@ export function buildDemoTileCatalog(): readonly IMapTileGroup[] {
   });
 }
 
-/** 演示地图属性 Schema：一个字符串字段（名称）与一个数字字段（初始金币），按 x-order 排列 */
+/** 演示地图属性 Schema：一个数字字段（初始金币） */
 export const MAP_DEMO_PROPERTY_SCHEMA: ITableSchemaNode = {
   type: 'object',
   properties: {
-    name: { type: 'string', description: '地图名称' },
     initialGold: { type: 'number', description: '初始金币' },
   },
-  'x-order': ['name', 'initialGold'],
+  'x-order': ['initialGold'],
 };
 
 /**
@@ -626,7 +625,7 @@ const DEMO_EXACT_HEIGHT = 13;
 export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
   {
     id: 'small',
-    name: '小营地',
+    title: '小营地',
     width: DEMO_SMALL_WIDTH,
     layers: {
       0: createLayer(DEMO_SMALL_WIDTH, DEMO_SMALL_HEIGHT, (x, y) => {
@@ -644,7 +643,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
       ),
     },
     layerNames: { 0: '地面层', 1: '遮挡层' },
-    properties: { name: '小营地', initialGold: 30 },
+    properties: { initialGold: 30 },
     events: { '3,2': { type: 'battle', enemyId: 'greenSlime', once: true } },
     extra: { note: '演示地图：保存时必须原样保留；自动元件区是 4×3 带一个空洞，用来观察内角', order: 1 },
     cellWidth: DEMO_MAP_CELL_SIZE,
@@ -652,7 +651,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
   },
   {
     id: 'wide',
-    name: '大平原',
+    title: '大平原',
     width: DEMO_WIDE_WIDTH,
     layers: {
       0: createLayer(DEMO_WIDE_WIDTH, DEMO_WIDE_HEIGHT, (x, y) => {
@@ -664,7 +663,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
       }),
     },
     layerNames: { 0: '地面层' },
-    properties: { name: '大平原', initialGold: 120 },
+    properties: { initialGold: 120 },
     events: { '20,13': { type: 'trigger', script: 'onEnter' } },
     extra: { note: '大地图：验收视口移动', order: 2 },
     cellWidth: DEMO_MAP_CELL_SIZE,
@@ -672,7 +671,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
   },
   {
     id: 'detail',
-    name: '细节图',
+    title: '细节图',
     width: DEMO_DETAIL_WIDTH,
     layers: {
       0: createLayer(DEMO_DETAIL_WIDTH, DEMO_DETAIL_HEIGHT, (x, y) => {
@@ -687,7 +686,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
       }),
     },
     layerNames: { 0: '地面层' },
-    properties: { name: '细节图', initialGold: 0 },
+    properties: { initialGold: 0 },
     events: {},
     extra: { note: '大素材 96×64 缩成 48×32、上下各留 8px；小素材 16×16 原尺寸居中', order: 3 },
     cellWidth: DEMO_DETAIL_CELL_SIZE,
@@ -695,7 +694,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
   },
   {
     id: 'huge',
-    name: '巨型地图',
+    title: '巨型地图',
     width: DEMO_HUGE_SIZE,
     layers: {
       0: createLayer(DEMO_HUGE_SIZE, DEMO_HUGE_SIZE, (x, y) => {
@@ -707,7 +706,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
       }),
     },
     layerNames: { 0: '地面层' },
-    properties: { name: '巨型地图', initialGold: 0 },
+    properties: { initialGold: 0 },
     events: {},
     extra: { note: '256×256：验收大地图缩略与一屏看全', order: 4 },
     cellWidth: DEMO_MAP_CELL_SIZE,
@@ -715,7 +714,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
   },
   {
     id: 'exact13',
-    name: '十三格观察图',
+    title: '十三格观察图',
     width: DEMO_EXACT_WIDTH,
     layers: {
       0: createLayer(DEMO_EXACT_WIDTH, DEMO_EXACT_HEIGHT, (x, y) => {
@@ -734,7 +733,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
       }),
     },
     layerNames: { 0: '地面层' },
-    properties: { name: '十三格观察图', initialGold: 0 },
+    properties: { initialGold: 0 },
     events: {},
     extra: { note: '13×13：与默认视口 13×13 等宽等高，观察边界处的裁剪与滚动条', order: 5 },
     cellWidth: DEMO_MAP_CELL_SIZE,
@@ -747,7 +746,7 @@ export const MAP_DEMO_MAPS: readonly IMapFileRecord[] = [
  * @param backend 开发宿主的内存后端
  */
 export async function seedMapDemo(backend: IMemoryBackend): Promise<void> {
-  const maps = MAP_DEMO_MAPS.map((record) => ({ id: record.id, name: record.name }));
+  const maps = MAP_DEMO_MAPS.map((record) => ({ id: record.id, title: record.title }));
 
   backend.seed(MAP_LIST_PATH, serializeTableText({ maps }, ''));
 

@@ -999,10 +999,10 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       return;
     }
 
-    const name = request.name.trim();
+    const title = request.title.trim();
     const nameError = validateMapName(
-      name,
-      this.store.state.summaries.map((summary) => summary.name),
+      title,
+      this.store.state.summaries.map((summary) => summary.title),
     );
 
     if (nameError !== null) {
@@ -1026,7 +1026,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
     try {
       const document = await this.capabilities.createMap!({
-        name,
+        title,
         width: request.width,
         height: request.height,
       });
@@ -1065,7 +1065,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         preview: undefined,
         hover: undefined,
         unsaved: false,
-        notice: `已创建地图「${name}」`,
+        notice: `已创建地图「${title}」`,
         error: undefined,
         pendingConflict: undefined,
       });
@@ -1956,12 +1956,12 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   }
 
   /**
-   * 地图改名：只改清单条目的显示名，`id`（`floorId`）不变
+   * 地图改名：只改清单条目的显示标题，`id`（`floorId`）不变
    *
-   * 地图不存在或名字为空 / 重名时返回行内错误文案；成功时写回清单并返回 null。
-   * 不改 `document.name`、不改任何地图数据文件、不进撤销栈。
+   * 地图不存在或标题为空 / 重名时返回行内错误文案；成功时写回清单并返回 null。
+   * 不改 `document.title`、不改任何地图数据文件、不进撤销栈。
    * @param mapId 要改名的地图标识
-   * @param name 用户输入的新名字
+   * @param name 用户输入的新标题
    * @returns 校验失败时的错误文案；成功时为 null
    */
   renameMap(mapId: string, name: string): string | null {
@@ -1971,12 +1971,12 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     if (target === undefined) return '地图不存在。';
 
     const trimmed = name.trim();
-    const otherNames = summaries.filter((summary) => summary.id !== mapId).map((summary) => summary.name);
+    const otherNames = summaries.filter((summary) => summary.id !== mapId).map((summary) => summary.title);
     const nameError = validateMapName(trimmed, otherNames);
 
     if (nameError !== null) return nameError;
 
-    const next = summaries.map((summary) => (summary.id === mapId ? { ...summary, name: trimmed } : summary));
+    const next = summaries.map((summary) => (summary.id === mapId ? { ...summary, title: trimmed } : summary));
 
     void this.persistMapList(next);
     return null;

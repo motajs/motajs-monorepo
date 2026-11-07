@@ -237,7 +237,7 @@ async function openPanel(
   const system = await createMapHarness(new FakeFileSystem());
   const panels: MapPanel[] = [];
   const type = createMapPanelType({
-    listMaps: async () => [{ id: document.id, name: document.name }],
+    listMaps: async () => [{ id: document.id, title: document.title }],
     openMap: async () => document,
     saveMapData: async (): Promise<void> => {},
     ...overrides,

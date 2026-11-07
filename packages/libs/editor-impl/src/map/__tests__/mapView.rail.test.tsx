@@ -70,7 +70,7 @@ const PROPERTY_SCHEMA: ITableSchemaNode = {
 function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanelViewState {
   return {
     status: MapPanelStatus.Ready,
-    summaries: [{ id: 'map-sample', name: '样例地图' }],
+    summaries: [{ id: 'map-sample', title: '样例地图' }],
     document: createMapDocument(),
     currentLayerId: 'layer-base',
     brushMode: MapBrushMode.Line,
@@ -527,8 +527,8 @@ describe('��??�^�^?�ʔ�?', () => {
     const system = await createMapHarness(fs);
     const panels: MapPanel[] = [];
     const type = createMapPanelType({
-      listMaps: async () => [{ id: 'm1', name: '�n?��' }],
-      openMap: async (mapId: string) => createMapDocument({ id: mapId, name: mapId }),
+      listMaps: async () => [{ id: 'm1', title: '�n?��' }],
+      openMap: async (mapId: string) => createMapDocument({ id: mapId, title: mapId }),
       saveMapData: async (): Promise<void> => {},
       propertiesSchema: PROPERTY_SCHEMA,
       readProperties: async (): Promise<Record<string, unknown>> => ({ name: 'a', level: 1 }),

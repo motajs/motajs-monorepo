@@ -85,11 +85,11 @@ const TEST_TILE_GROUPS: readonly IMapTileGroup[] = [
 function createRecord(overrides: Partial<IMapFileRecord> = {}): IMapFileRecord {
   return {
     id: 'm1',
-    name: '样例地图',
+    title: '样例地图',
     width: 3,
     layers: { 0: [1, 2, 3, 4, 5, 6], 1: [0, 0, 0, 0, 0, 0] },
     layerNames: { 0: '底层', 1: '上层' },
-    properties: { name: '样例', initialGold: 10 },
+    properties: { initialGold: 10 },
     events: { '1,1': { type: 'battle', enemyId: 'slime' } },
     extra: { custom: '保留', order: 7 },
     ...overrides,
@@ -111,7 +111,7 @@ function toSection(document: IMapDocument): IMapDataSection {
  * @param records 要预置的记录
  */
 async function seedProject(backend: MemoryBackend, records: readonly IMapFileRecord[]): Promise<void> {
-  const maps = records.map((record) => ({ id: record.id, name: record.name }));
+  const maps = records.map((record) => ({ id: record.id, title: record.title }));
 
   await backend.writeFile(MAP_LIST_PATH, serializeTableText({ maps }, ''));
   for (const record of records) await backend.writeFile(mapFilePath(record.id), serializeTableText(record, ''));
@@ -172,7 +172,7 @@ describe('演示宿主地图适配器', () => {
     expect(document.layers.map((layer) => layer.zIndex)).toEqual([0, 10, 20]);
   });
 
-  // 保存数据域后 properties / events / extra 与 name 逐字不变
+  // 保存数据域后 properties / events / extra 与 title 逐字不变
   it('保存数据域后 event / extra / properties 逐字不变', () => {
     const record = createRecord();
     const document = toMapDocument(record, TEST_TILE_GROUPS);
@@ -190,7 +190,7 @@ describe('演示宿主地图适配器', () => {
     const next = applyMapDataSection(record, { ...toSection(document), layers });
 
     expect(next).not.toBe(record);
-    expect(next.name).toBe(record.name);
+    expect(next.title).toBe(record.title);
     expect(next.properties).toEqual(record.properties);
     expect(next.events).toEqual(record.events);
     expect(next.extra).toEqual(record.extra);
@@ -226,7 +226,7 @@ describe('演示宿主地图适配器', () => {
     await seedProject(backend, [createRecord()]);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
-    const created = await capabilities.createMap!({ name: '新地图', width: 4, height: 2 });
+    const created = await capabilities.createMap!({ title: '新地图', width: 4, height: 2 });
     const summaries = await capabilities.listMaps();
 
     expect(summaries).toHaveLength(2);
@@ -236,7 +236,7 @@ describe('演示宿主地图适配器', () => {
 
     const saved = await readRecord(backend, created.id);
 
-    expect(saved.name).toBe('新地图');
+    expect(saved.title).toBe('新地图');
     expect(saved.width).toBe(4);
     expect(Object.keys(saved.layers)).toEqual(['0', '1', '2', '3', '4']);
     for (const index of [0, 1, 2, 3, 4]) {
@@ -254,8 +254,8 @@ describe('演示宿主地图适配器', () => {
     await seedProject(backend, []);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
-    const first = await capabilities.createMap!({ name: '第一张', width: 3, height: 2 });
-    const second = await capabilities.createMap!({ name: '第二张', width: 3, height: 2 });
+    const first = await capabilities.createMap!({ title: '第一张', width: 3, height: 2 });
+    const second = await capabilities.createMap!({ title: '第二张', width: 3, height: 2 });
     const firstSaved = await readRecord(backend, first.id);
     const secondSaved = await readRecord(backend, second.id);
 
@@ -289,11 +289,11 @@ describe('演示宿主地图适配器', () => {
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS, propertiesSchema: undefined });
 
-    await capabilities.saveMapProperties!('m1', { name: '改后', initialGold: 99 });
+    await capabilities.saveMapProperties!('m1', { initialGold: 99 });
 
     const saved = await readRecord(backend, 'm1');
 
-    expect(saved.properties).toEqual({ name: '改后', initialGold: 99 });
+    expect(saved.properties).toEqual({ initialGold: 99 });
     expect(saved.width).toBe(record.width);
     expect(saved.layers).toEqual(record.layers);
     expect(saved.layerNames).toEqual(record.layerNames);
@@ -339,7 +339,7 @@ describe('演示宿主地图适配器', () => {
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
     const opened = await capabilities.openMap('m1');
-    const created = await capabilities.createMap!({ name: '新地图', width: 2, height: 2 });
+    const created = await capabilities.createMap!({ title: '新地图', width: 2, height: 2 });
 
     for (const document of [opened, created]) {
       expect(document.tileGroups).toBe(TEST_TILE_GROUPS);
@@ -418,7 +418,7 @@ describe('演示宿主地图适配器', () => {
   it('deleteMap 删除文件并从清单移除该条', async () => {
     const backend = new MemoryBackend();
 
-    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', name: '第二张' })]);
+    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', title: '第二张' })]);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
 
@@ -466,7 +466,7 @@ describe('演示宿主地图适配器', () => {
   it('deleteMap 文件删除失败时把清单恢复成删除前', async () => {
     const backend = new MemoryBackend();
 
-    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', name: '第二张' })]);
+    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', title: '第二张' })]);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
 
@@ -481,7 +481,7 @@ describe('演示宿主地图适配器', () => {
   it('deleteMap 回滚也失败时错误说明部分失败', async () => {
     const backend = new MemoryBackend();
 
-    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', name: '第二张' })]);
+    await seedProject(backend, [createRecord(), createRecord({ id: 'm2', title: '第二张' })]);
 
     const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
     const originalWrite = backend.writeFile.bind(backend);

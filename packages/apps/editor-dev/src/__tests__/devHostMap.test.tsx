@@ -345,7 +345,7 @@ describe('开发宿主地图端到端', () => {
 
     // 属性域：只改了金币，名称与事件、额外字段逐字未变
     expect(saved.properties.initialGold).toBe(7);
-    expect(saved.properties.name).toBe(demo.properties.name);
+    expect(saved.title).toBe(demo.title);
     expect(saved.events).toEqual(demo.events);
     expect(saved.extra).toEqual(demo.extra);
     expect(saved.layerNames[0]).toBe(demo.layerNames[0]);

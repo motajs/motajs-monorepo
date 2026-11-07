@@ -42,13 +42,13 @@ afterEach(() => {
  */
 function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IMapEditorCapabilities {
   const summaries: readonly IMapSummary[] = [
-    { id: MAP_ONE, name: '地图一' },
-    { id: MAP_TWO, name: '地图二' },
+    { id: MAP_ONE, title: '地图一' },
+    { id: MAP_TWO, title: '地图二' },
   ];
 
   return {
     listMaps: async (): Promise<readonly IMapSummary[]> => summaries,
-    openMap: async (mapId: string): Promise<IMapDocument> => createMapDocument({ id: mapId, name: mapId }),
+    openMap: async (mapId: string): Promise<IMapDocument> => createMapDocument({ id: mapId, title: mapId }),
     saveMapData: async (): Promise<void> => {},
     resolveMapFilePath: (mapId: string): string | null => `content/map/${mapId}.json`,
     ...overrides,
@@ -265,7 +265,7 @@ describe('地图面板自报当前地图路径', () => {
     const openMap = async (mapId: string): Promise<IMapDocument> => {
       if (mapId === MAP_TWO) throw new Error('打开失败');
 
-      return createMapDocument({ id: mapId, name: mapId });
+      return createMapDocument({ id: mapId, title: mapId });
     };
     const system = await createMapHarness(new FakeFileSystem());
     const created: MapPanel[] = [];

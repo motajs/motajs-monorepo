@@ -81,7 +81,7 @@ export function MapListDeleteDialog(props: IMapListDeleteDialogProps): ReactElem
         {props.target === undefined ? null : (
           <>
             <div>
-              将删除地图「{props.target.name}」（{props.target.id}）及其全部图层数据，且无法撤销。是否继续？
+              将删除地图「{props.target.title}」（{props.target.id}）及其全部图层数据，且无法撤销。是否继续？
             </div>
             {props.dirty ? <div>当前地图还有未保存的改动，会一并丢弃。</div> : null}
             {props.error === undefined ? null : (

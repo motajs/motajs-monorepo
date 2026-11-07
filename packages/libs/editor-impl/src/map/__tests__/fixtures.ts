@@ -406,7 +406,7 @@ export function createMapDocument(overrides: Partial<IMapDocument> = {}): IMapDo
 
   return {
     id: 'map-sample',
-    name: '样例地图',
+    title: '样例地图',
     width: 4,
     height: 3,
     layers: [baseLayer, upperLayer],
@@ -436,7 +436,7 @@ export function createWideMapDocument(width: number, height: number): IMapDocume
 
   return {
     id: 'map-wide',
-    name: '大地图',
+    title: '大地图',
     width,
     height,
     layers: [{ id: 'layer-wide', name: '整图', zIndex: 0, isEventLayer: false, cells }],

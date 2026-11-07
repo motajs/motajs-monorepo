@@ -23,7 +23,7 @@ interface IHarness {
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(mapId: string): IMapDocument {
-  const base = createMapDocument({ id: mapId, name: mapId });
+  const base = createMapDocument({ id: mapId, title: mapId });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -50,8 +50,8 @@ function createSingleLayerDocument(mapId: string): IMapDocument {
  */
 function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IMapEditorCapabilities {
   const summaries: readonly IMapSummary[] = [
-    { id: 'm1', name: '地图一' },
-    { id: 'm2', name: '地图二' },
+    { id: 'm1', title: '地图一' },
+    { id: 'm2', title: '地图二' },
   ];
 
   return {

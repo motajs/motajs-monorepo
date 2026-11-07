@@ -92,8 +92,8 @@ function createToolbarProps(overrides: Partial<IMapToolbarProps> = {}): IMapTool
   return {
     status: MapPanelStatus.Ready,
     mapSummaries: [
-      { id: 'm1', name: '地图一' },
-      { id: 'm2', name: '地图二' },
+      { id: 'm1', title: '地图一' },
+      { id: 'm2', title: '地图二' },
     ],
     currentMapId: 'm1',
     canCreateMap: true,
@@ -129,8 +129,8 @@ function createViewState(overrides: Partial<IMapPanelViewState> = {}): IMapPanel
   return {
     status: MapPanelStatus.Ready,
     summaries: [
-      { id: 'map-sample', name: '样例地图' },
-      { id: 'm2', name: '地图二' },
+      { id: 'map-sample', title: '样例地图' },
+      { id: 'm2', title: '地图二' },
     ],
     document: createMapDocument(),
     currentLayerId: 'layer-base',
@@ -273,7 +273,7 @@ describe('地图工具栏', () => {
     render(
       <MapToolbar
         {...createToolbarProps({
-          mapSummaries: [{ id: 'm-long', name: longName }],
+          mapSummaries: [{ id: 'm-long', title: longName }],
           currentMapId: 'm-long',
         })}
       />,
@@ -831,8 +831,8 @@ describe('地图面板视图装配', () => {
   it('打开地图后属性页自动读一次宿主属性', async () => {
     const readProperties = vi.fn(async (): Promise<Record<string, unknown>> => ({ name: 'a' }));
     const capabilities: IMapEditorCapabilities = {
-      listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }],
-      openMap: async (mapId: string): Promise<IMapDocument> => createMapDocument({ id: mapId, name: mapId }),
+      listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
+      openMap: async (mapId: string): Promise<IMapDocument> => createMapDocument({ id: mapId, title: mapId }),
       saveMapData: async (): Promise<void> => {},
       propertiesSchema: PROPERTY_SCHEMA,
       readProperties,
@@ -855,8 +855,8 @@ describe('地图面板里的缩放接线', () => {
   // 端到端：滑块松手 → 面板 Store → 渲染模型的整体倍率（显示格基准仍是 32）
   it('缩放 150% 同时写进面板与渲染模型', async () => {
     const harness = await openMapPanel({
-      listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', name: '地图一' }],
-      openMap: async (mapId: string): Promise<IMapDocument> => createMapDocument({ id: mapId, name: mapId }),
+      listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: 'm1', title: '地图一' }],
+      openMap: async (mapId: string): Promise<IMapDocument> => createMapDocument({ id: mapId, title: mapId }),
       saveMapData: async (): Promise<void> => {},
     });
 

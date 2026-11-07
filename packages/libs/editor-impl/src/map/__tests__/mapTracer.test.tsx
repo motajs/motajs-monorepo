@@ -42,7 +42,7 @@ interface IOpenResult {
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(overrides: Partial<IMapDocument> = {}): IMapDocument {
-  const base = createMapDocument({ id: 'm1', name: '地图一', ...overrides });
+  const base = createMapDocument({ id: 'm1', title: '地图一', ...overrides });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -62,7 +62,7 @@ function createCapabilities(
   saveMapData: (data: IMapDataSection) => Promise<void> = async (): Promise<void> => {},
 ): IMapEditorCapabilities {
   return {
-    listMaps: async () => [{ id: document.id, name: document.name }],
+    listMaps: async () => [{ id: document.id, title: document.title }],
     openMap: async () => document,
     saveMapData,
   };

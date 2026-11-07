@@ -15,8 +15,8 @@ configure({ testIdAttribute: 'data-test-id' });
  */
 function createEmptyStateProps(overrides: Partial<IMapEmptyStateProps> = {}): IMapEmptyStateProps {
   const mapSummaries: readonly IMapSummary[] = [
-    { id: 'm1', name: '地图一' },
-    { id: 'm2', name: '地图二' },
+    { id: 'm1', title: '地图一' },
+    { id: 'm2', title: '地图二' },
   ];
 
   return {
@@ -97,7 +97,7 @@ describe('地图清单空态', () => {
   it('地图名过长时 title 等于全名', () => {
     const longName = '一张名字很长很长需要省略显示的地图';
 
-    render(<MapEmptyState {...createEmptyStateProps({ mapSummaries: [{ id: 'm-long', name: longName }] })} />);
+    render(<MapEmptyState {...createEmptyStateProps({ mapSummaries: [{ id: 'm-long', title: longName }] })} />);
 
     expect(screen.getByTestId('map-empty-item-m-long').getAttribute('title')).toBe(longName);
   });

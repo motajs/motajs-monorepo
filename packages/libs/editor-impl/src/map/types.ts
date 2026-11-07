@@ -351,8 +351,8 @@ export interface IMapLayer {
 export interface IMapDocument {
   /** 地图标识，由宿主解释，面板原样带回 */
   readonly id: string;
-  /** 地图显示名 */
-  readonly name: string;
+  /** 地图标题，来自地图文件顶层的 `title` */
+  readonly title: string;
   /** 地图宽度（格子数） */
   readonly width: number;
   /** 地图高度（格子数） */
@@ -384,13 +384,13 @@ export interface IMapSizeLimit {
 export interface IMapSummary {
   /** 地图标识，面板不解释它的含义 */
   readonly id: string;
-  /** 地图显示名 */
-  readonly name: string;
+  /** 地图标题，实际来自该地图文件的顶层 `title` */
+  readonly title: string;
 }
 
 export interface IMapCreateRequest {
-  /** 新地图的名称 */
-  readonly name: string;
+  /** 新地图的标题 */
+  readonly title: string;
   /** 新地图的宽度（格子数） */
   readonly width: number;
   /** 新地图的高度（格子数） */

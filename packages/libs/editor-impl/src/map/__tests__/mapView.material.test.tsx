@@ -730,7 +730,7 @@ interface IMaterialPanelHarness {
 function createMaterialDocument(): IMapDocument {
   return createMapDocument({
     id: 'm1',
-    name: '素材地图',
+    title: '素材地图',
     tileGroups: [createTerrainGroup(), createEnemyGroup(), createAutotileGroup(), createTilesetGroup()],
   });
 }
@@ -742,7 +742,7 @@ function createMaterialDocument(): IMapDocument {
  */
 function createCapabilities(document: IMapDocument): IMapEditorCapabilities {
   return {
-    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: document.id, name: document.name }],
+    listMaps: async (): Promise<readonly IMapSummary[]> => [{ id: document.id, title: document.title }],
     openMap: async (): Promise<IMapDocument> => document,
     saveMapData: async (_data: IMapDataSection): Promise<void> => {},
   };

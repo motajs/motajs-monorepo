@@ -32,7 +32,7 @@ function isLayerSame(layer: IMapLayer, baseline: IMapLayer): boolean {
 /**
  * 判断文档几何是否与基线不同
  *
- * 宽高、图层数、图层顺序（按数组位置与标识）、图层名、是否事件层、每行每格任一不同即脏；
+ * 标题、宽高、图层数、图层顺序（按数组位置与标识）、图层名、是否事件层、每行每格任一不同即脏；
  * 基线为 undefined 表示从未保存过，此时只要文档还有图层就视为脏。
  * 发现第一处差异立即返回，不做深层递归比较。
  * @param document 当前文档
@@ -42,6 +42,7 @@ function isLayerSame(layer: IMapLayer, baseline: IMapLayer): boolean {
 export function isMapDataDirty(document: IMapDocument, baseline: IMapDocument | undefined): boolean {
   if (baseline === undefined) return document.layers.length > 0;
 
+  if (document.title !== baseline.title) return true;
   if (document.width !== baseline.width) return true;
   if (document.height !== baseline.height) return true;
   if (document.layers.length !== baseline.layers.length) return true;

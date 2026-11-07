@@ -59,7 +59,7 @@ function createDeferred<T>(): IDeferred<T> {
  * @returns 空格子的中立文档
  */
 function createEmptyDocument(mapId: string): IMapDocument {
-  const base = createMapDocument({ id: mapId, name: mapId });
+  const base = createMapDocument({ id: mapId, title: mapId });
   const layers = base.layers.map((layer) => ({
     ...layer,
     cells: layer.cells.map((row) => row.map(() => 0)),
@@ -75,8 +75,8 @@ function createEmptyDocument(mapId: string): IMapDocument {
  */
 function createCapabilities(overrides: Partial<IMapEditorCapabilities> = {}): IMapEditorCapabilities {
   const summaries: readonly IMapSummary[] = [
-    { id: 'm1', name: '地图一' },
-    { id: 'm2', name: '地图二' },
+    { id: 'm1', title: '地图一' },
+    { id: 'm2', title: '地图二' },
   ];
 
   return {
@@ -425,9 +425,9 @@ describe('面板：新建地图与新增图层', () => {
     const addUndo = vi.spyOn(system.undoSystem, 'addUndoContext');
 
     panel.openDialog(MapDialogKind.New);
-    await panel.createMap({ name: '新图', width: 32, height: 32 });
+    await panel.createMap({ title: '新图', width: 32, height: 32 });
 
-    expect(createMap).toHaveBeenCalledWith({ name: '新图', width: 32, height: 32 });
+    expect(createMap).toHaveBeenCalledWith({ title: '新图', width: 32, height: 32 });
     expect(viewState(panel).document?.id).toBe('m-new');
     expect(viewState(panel).currentLayerId).toBe(viewState(panel).document?.layers[0].id);
     expect(viewState(panel).viewport).toEqual({ left: 0, top: 0 });
@@ -442,7 +442,7 @@ describe('面板：新建地图与新增图层', () => {
     const { panel } = await openMapPanel(createCapabilities());
 
     panel.openDialog(MapDialogKind.New);
-    await panel.createMap({ name: '新图', width: 32, height: 32 });
+    await panel.createMap({ title: '新图', width: 32, height: 32 });
 
     expect(viewState(panel).dialogError).toBe('当前项目不支持新建地图。');
     expect(viewState(panel).document?.id).toBe('m1');
@@ -487,7 +487,7 @@ describe('面板：新建地图与新增图层', () => {
     const createMap = vi.fn(async (): Promise<IMapDocument> => createEmptyDocument('m-new'));
     const { panel } = await openMapPanel(createCapabilities({ createMap }));
 
-    await panel.createMap({ name: '  ', width: 32, height: 32 });
+    await panel.createMap({ title: '  ', width: 32, height: 32 });
 
     expect(createMap).not.toHaveBeenCalled();
     expect(viewState(panel).dialogError).toBe('请输入地图名称。');
@@ -500,7 +500,7 @@ describe('面板：新建地图与新增图层', () => {
       createCapabilities({ createMap, maxMapSize: { maxWidth: 16, maxHeight: 16 } }),
     );
 
-    await panel.createMap({ name: '新图', width: 100, height: 32 });
+    await panel.createMap({ title: '新图', width: 100, height: 32 });
 
     expect(createMap).not.toHaveBeenCalled();
     expect(viewState(panel).dialogError).toBe('宽度必须是 1 到 16 之间的整数。');
