@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 8
+current_plan: 9
 status: Phase 04.4.1 执行中
-stopped_at: Completed 04.4.1-08-PLAN.md
-last_updated: "2026-11-07T06:44:02.080Z"
-last_activity: 2026-11-06
-last_activity_desc: 04.4.1-07 完成：A–H 命名登记表登记为 2026-11-06 对话确认，零源码改动
-state_head: 7991f1e30e99e483bac89e8b61415d298d97df4a
+stopped_at: Completed 04.4.1-12-PLAN.md
+last_updated: "2026-11-07T07:08:30.382Z"
+last_activity: 2026-11-07
+last_activity_desc: 04.4.1-12 完成：事件层按钮改为文字「事件层」，选中蓝底 / 未选中白底，地图页不出现
+state_head: 1ee288d847a555541f037452777ebc3070aeebf0
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 235
-  completed_plans: 222
+  completed_plans: 223
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 07 已完成；下一计划 08 待简报批准）
-Current Plan: 8
+Phase: 04.4.1 (uat) — IN PROGRESS（Plan 08、12 已完成；下一计划 09 待简报批准）
+Current Plan: 9
 Total Plans in Phase: 12
 Status: Phase 04.4.1 执行中
-Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-08）
-Last activity: 2026-11-06 - 04.4.1-07：A–H 命名登记表完成，`registry complete` / `only planning docs changed` / `packages/**` 零改动
+Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-09）
+Last activity: 2026-11-07 - 04.4.1-12：事件层按钮改为文字「事件层」，选中蓝底 / 未选中白底，地图页不出现
 
 Progress: [██████████] 97%
 
@@ -215,6 +215,7 @@ Progress: [██████████] 97%
 | Phase 04.4.1 P05 | 9 min | 3 tasks | 9 files |
 | Phase 04.4.1 P07 | 18 min | 2 tasks | 1 files |
 | Phase 04.4.1 P08 | 1h 1m | 3 tasks | 41 files |
+| Phase 04.4.1 P12 | 13 min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -603,6 +604,7 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 地图标题唯一真源是地图文件顶层 title；缺 title 读取报错，不再用 id 兜底
 - [Phase 04.4.1]: .list.jsonc 只存 id 字符串数组；标题逐张读文件，缺失文件进 missingIds 并在列表显示报告
 - [Phase 04.4.1]: 列表改名与属性页改名都改写地图文件 title；失败回滚内存并写提示行
+- [Phase 04.4.1]: 04.4.1-12: 事件层按钮改为文字「事件层」，选中态蓝底、未选中白底描边；可访问名与 aria-pressed 保持不变 — 小旗图标没有文字，作者不知道它代表设为事件层；文字按钮与选中蓝底让动作与状态都不需要猜
 
 ### Pending Todos
 
@@ -643,7 +645,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-07T06:43:56.846Z
-Stopped at: Completed 04.4.1-08-PLAN.md
+Last session: 2026-11-07T07:08:02.045Z
+Stopped at: Completed 04.4.1-12-PLAN.md
 Resume file: None
 Next action: 向用户展示 11 项人工验收清单，等待浏览器验收结果（Task 2）；通过后才创建 04.4.1-06-SUMMARY.md 并把本阶段置 Complete
