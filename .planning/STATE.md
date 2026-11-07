@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 7
+current_plan: 8
 status: Phase 04.4.1 执行中
-stopped_at: Completed 04.4.1-07-PLAN.md（A–H 命名登记表，零源码改动）
-last_updated: "2026-11-06T13:01:58.187Z"
+stopped_at: Completed 04.4.1-08-PLAN.md
+last_updated: "2026-11-07T06:44:02.080Z"
 last_activity: 2026-11-06
 last_activity_desc: 04.4.1-07 完成：A–H 命名登记表登记为 2026-11-06 对话确认，零源码改动
-state_head: 5374b7b54a934ad7e1624af2983d3c9a683fe563
+state_head: 7991f1e30e99e483bac89e8b61415d298d97df4a
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 235
-  completed_plans: 221
+  completed_plans: 222
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 04.4.1 (uat) — IN PROGRESS（Plan 07 已完成；下一计划 08 待简报批准）
-Current Plan: 7
+Current Plan: 8
 Total Plans in Phase: 12
 Status: Phase 04.4.1 执行中
 Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-08）
@@ -214,6 +214,7 @@ Progress: [██████████] 97%
 | Phase 04.4.1 P04 | 8min | 3 tasks | 9 files |
 | Phase 04.4.1 P05 | 9 min | 3 tasks | 9 files |
 | Phase 04.4.1 P07 | 18 min | 2 tasks | 1 files |
+| Phase 04.4.1 P08 | 1h 1m | 3 tasks | 41 files |
 
 ## Accumulated Context
 
@@ -599,6 +600,9 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 读路径只认 extra.eventLayerAlias：重复别名只保留第一个，缺失或匹配不上时不推断事件层
 - [Phase 04.4.1]: 写路径按带标记图层的保存后别名写入，没有事件层时删键并保留其它 extra 键
 - [Phase 04.4.1]: 04.4.1-07: 本批 A–H 全部名字按 2026-11-06 用户对话确认为已确认，登记表是 08–13 的唯一名字来源；批量新建按钮定在「新建地图」右侧
+- [Phase 04.4.1]: 地图标题唯一真源是地图文件顶层 title；缺 title 读取报错，不再用 id 兜底
+- [Phase 04.4.1]: .list.jsonc 只存 id 字符串数组；标题逐张读文件，缺失文件进 missingIds 并在列表显示报告
+- [Phase 04.4.1]: 列表改名与属性页改名都改写地图文件 title；失败回滚内存并写提示行
 
 ### Pending Todos
 
@@ -639,7 +643,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-06T13:01:57.448Z
-Stopped at: Completed 04.4.1-07-PLAN.md（A–H 命名登记表，零源码改动）
+Last session: 2026-11-07T06:43:56.846Z
+Stopped at: Completed 04.4.1-08-PLAN.md
 Resume file: None
 Next action: 向用户展示 11 项人工验收清单，等待浏览器验收结果（Task 2）；通过后才创建 04.4.1-06-SUMMARY.md 并把本阶段置 Complete

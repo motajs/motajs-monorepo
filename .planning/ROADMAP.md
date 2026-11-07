@@ -837,7 +837,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.2. 面板内容解耦与文件资源管理器 (INSERTED) | 20/21 | In Progress|  |
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
 | 4.4. 地图编辑器细节收尾 (INSERTED) | 9/9 | In Progress|  |
-| 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 6/12 | In Progress|  |
+| 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 7/12 | In Progress|  |
 | 5. 代码编辑 | 0/TBD | Not started | - |
 | 6. 事件编辑器 | 0/TBD | Not started | - |
 
@@ -846,12 +846,12 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 **Goal:** 地图编辑器能同时打开多张图、同一张图始终只有一个编辑者；图层名在界面上看得懂、改名框排得下；新建地图自带五层，并且作者能指定（或取消）事件层、该选择能随地图保存。
 **Requirements**: D-01（多开与同名跳转）、D-02（显示名映射与别名编辑）、D-03（默认五层）、D-04（自建层 layerN）、D-05（事件层三态）、D-06（extra.eventLayerAlias）、D-07（事件层让通行规则生效）、D-08（改名框布局）、D-09（范围排除）
 **Depends on:** Phase 04.4
-**Plans:** 6/12 plans executed
+**Plans:** 7/12 plans executed
 
 Plans:
 
 - [x] 04.4.1-07-PLAN.md
-- [ ] 04.4.1-08-PLAN.md
+- [x] 04.4.1-08-PLAN.md
 - [ ] 04.4.1-09-PLAN.md
 - [ ] 04.4.1-10-PLAN.md
 - [ ] 04.4.1-11-PLAN.md
