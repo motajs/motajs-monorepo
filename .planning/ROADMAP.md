@@ -884,7 +884,7 @@ Plans:
 
 - [ ] 04.4.1-06-PLAN.md — 收口：全量验证与人工验收清单
 
-**收口进度（2026-11-09）**：`04.4.1-13` 的**自动化部分**已跑完并全绿——`editor-core` 207 例 / `editor-impl` 1422 例 / `editor-dev` 143 例全部通过，三个 `typecheck`、`pnpm lint`（0 error）、`pnpm format:check`、`coreModuleState` / `coreImportType` 两条结构门禁、A–H 跨计划闸门（`A-H gate ok`，12 个子项）与 23 个回归 test id 闸门（`all 23 regression ids present`）全部 exit 0。本轮零源码改动、未创建 SUMMARY；`04.4.1-13` 仍**不勾选**，等用户按 A–H 九组清单在浏览器里验收后再写 `04.4.1-13-SUMMARY.md` 并把本阶段置 Complete。
+**收口进度（2026-11-09）**：`04.4.1-18` 的**自动化部分**已跑完并全绿——`editor-core` 27 文件 / 212 例、`editor-impl` 118 文件 / 1441 例、`editor-dev` 13 文件 / 147 例全部通过；三个 `typecheck`、`pnpm lint`（0 error / 222 warning）、`pnpm format:check`、`coreModuleState`（342 文件、0 条受限规则）/ `coreImportType`（342 文件、0 条 import type）、I–L 跨计划闸门（`I-L gate ok`）与 23 个回归 test id 闸门（`all 23 regression ids present`）全部 exit 0；`04.4.1-13` 已标 `status: superseded` 并由 18 取代。本轮零源码改动、未创建 SUMMARY；`04.4.1-18` 仍**不勾选**，等用户按 I / J / K 三组清单在浏览器里验收后再写 `04.4.1-18-SUMMARY.md` 并把本阶段置 Complete。
 
 **Wave 7**（2026-11-09 追加的三项 UAT）
 

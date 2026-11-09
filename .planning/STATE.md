@@ -5,11 +5,11 @@ current_phase: 04.4.1
 current_phase_name: uat
 current_plan: 17
 status: Phase 04.4.1 执行中
-stopped_at: Completed 04.4.1-17-PLAN.md
-last_updated: "2026-11-09T13:01:12.000Z"
+stopped_at: 04.4.1-18 自动化任务完成，等待 I / J / K 人工验收
+last_updated: "2026-11-09T13:51:43.000Z"
 last_activity: 2026-11-09
-last_activity_desc: 04.4.1-17 完成跨面板「已打开」提示，三包测试与 typecheck 全绿
-state_head: 77649f82984daf23840f84331a1d9e70fc9ff9d0
+last_activity_desc: 04.4.1-18 自动化门禁全绿（三包测试 / typecheck / lint / format / 两条结构门禁 / I–L 闸门 / 23 个回归 id），等待人工验收
+state_head: e7cec268bf1ee73cbc8b417c5cae69bee971d812
 progress:
   total_phases: 13
   completed_phases: 0
@@ -31,31 +31,32 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12、14、15、16、17 已收口；13 已由 18 取代）
-Current Plan: 17
+Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12、14、15、16、17 已收口；13 由 18 取代；18 自动化任务完成，等待 I / J / K 人工验收）
+Current Plan: 17（已完成；18 自动化完成、未收口）
 Total Plans in Phase: 16
-Status: Phase 04.4.1 执行中（等待 Plan 18 收口）
-Next phase: 执行 `04.4.1-18-PLAN.md`（收口、取代 13、全量门禁与新人工验收清单）
-Last activity: 2026-11-09 - 04.4.1-17：跨面板「已打开」提示完成，三包测试与 typecheck 全绿
+Status: Phase 04.4.1 执行中（18 仅完成自动化部分，未写 SUMMARY，阶段未 Complete）
+Next step: 用户按 18 的 I / J / K 清单人工验收；通过后才写 `04.4.1-18-SUMMARY.md` 并把阶段置 Complete
+Last activity: 2026-11-09 - 04.4.1-18：全量门禁与 I–L / 23-id 闸门全绿，等待人工验收
 
 Progress: [██████████] 98%
 
-### 04.4.1-13 自动化闸门结果（2026-11-09，Plan 13 仅完成自动化部分）
+### 04.4.1-18 自动化闸门结果（2026-11-09，Plan 18 仅完成自动化部分）
 
 | 闸门 | 结果 |
 |------|------|
-| `@motajs/editor-core test` | exit 0 — 27 个测试文件 / 207 例通过 |
-| `@motajs/editor-impl test` | exit 0 — 117 个测试文件 / 1422 例通过 |
-| `@motajs/editor-dev test` | exit 0 — 13 个测试文件 / 143 例通过 |
+| `@motajs/editor-core test` | exit 0 — 27 个测试文件 / 212 例通过 |
+| `@motajs/editor-impl test` | exit 0 — 118 个测试文件 / 1441 例通过 |
+| `@motajs/editor-dev test` | exit 0 — 13 个测试文件 / 147 例通过 |
 | 三个 `typecheck`（core / impl / dev） | 全部 exit 0 |
 | `pnpm lint` | exit 0 — 0 error / 222 warning（warning 均为既有，非本轮引入） |
 | `pnpm format:check` | exit 0 — All matched files use Prettier code style |
-| `node scripts/verify/coreModuleState.js` | exit 0 — 真实树 341 文件、受限规则 0 条 |
-| `node scripts/verify/coreImportType.js` | exit 0 — 扫描 341 文件、import type 违规 0 条 |
-| A–H 跨计划闸门 | `A-H gate ok`（12 个子项逐项 PASS） |
+| `node scripts/verify/coreModuleState.js` | exit 0 — 真实树 342 文件、受限规则 0 条 |
+| `node scripts/verify/coreImportType.js` | exit 0 — 扫描 342 文件、import type 违规 0 条 |
+| I–L 跨计划闸门 | `I-L gate ok` |
 | 23 个回归 test id 闸门 | `all 23 regression ids present` |
+| `04.4.1-13-PLAN.md` 状态 | `status: superseded`（正文顶部指向 18） |
 
-人工验收清单（A–H 九组）见 `04.4.1-13-PLAN.md` 的 Task 2；结论列由用户验收后填写。
+I / J / K 三组人工验收清单尚未写入 SUMMARY；用户验收通过后才创建 `04.4.1-18-SUMMARY.md` 并把阶段置 Complete。
 
 ## Performance Metrics
 
