@@ -1061,7 +1061,7 @@ describe('地图面板里的画布接线', () => {
       expect(screen.getByTestId('map-surface-stub').getAttribute('data-cell-count')).toBe('24');
     });
 
-    fireEvent.click(screen.getByTestId('map-hide-lower'));
+    fireEvent.click(screen.getByTestId('map-hide-lower').querySelector('input') as Element);
 
     await waitFor(() => {
       expect(harness.panel['store'].state.hideLowerLayers).toBe(true);
@@ -1072,6 +1072,23 @@ describe('地图面板里的画布接线', () => {
 
     expect(harness.panel['store'].state.unsaved).toBe(false);
     expect(addUndo).not.toHaveBeenCalled();
+  });
+
+  // 只在本次会话生效：改过开关后重新打开面板回到关闭
+  it('隐藏更低层重开面板回到关闭', async () => {
+    const first = await openPanel(createMapDocument());
+
+    expect(first.panel['store'].state.hideLowerLayers).toBe(false);
+
+    first.panel.setHideLowerLayers(true);
+
+    expect(first.panel['store'].state.hideLowerLayers).toBe(true);
+
+    cleanup();
+
+    const second = await openPanel(createMapDocument());
+
+    expect(second.panel['store'].state.hideLowerLayers).toBe(false);
   });
 });
 

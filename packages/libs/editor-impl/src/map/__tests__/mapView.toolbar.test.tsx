@@ -434,6 +434,57 @@ describe('地图工具栏', () => {
     expect(onAboveLayerOpacityChange.mock.calls[0][0]).toBeGreaterThan(0.3);
   });
 
+  // 「隐藏更低层」默认关闭；勾选只回调新值，不自行改状态
+  it('隐藏更低层默认关闭且勾选回调新值', () => {
+    const onToggleHideLowerLayers = vi.fn();
+
+    render(<MapToolbar {...createToolbarProps({ currentLayerId: 'layer-upper', onToggleHideLowerLayers })} />);
+
+    const checkbox = within(screen.getByTestId('map-hide-lower')).getByRole('checkbox');
+
+    expect((checkbox as HTMLInputElement).checked).toBe(false);
+
+    fireEvent.click(checkbox);
+
+    expect(onToggleHideLowerLayers).toHaveBeenCalledWith(true);
+  });
+
+  // 受控值来自 props：勾选时显示为选中
+  it('隐藏更低层按 props 显示选中态', () => {
+    render(<MapToolbar {...createToolbarProps({ currentLayerId: 'layer-upper', hideLowerLayers: true })} />);
+
+    expect((within(screen.getByTestId('map-hide-lower')).getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+  });
+
+  // 当前层是最底层时禁用并说明原因；当前层不是最底层时可用
+  it('隐藏更低层在最底层禁用并说明原因', () => {
+    render(<MapToolbar {...createToolbarProps({ currentLayerId: 'layer-base' })} />);
+
+    const wrapper = screen.getByTestId('map-hide-lower');
+    const checkbox = within(wrapper).getByRole('checkbox') as HTMLInputElement;
+
+    expect(checkbox.disabled).toBe(true);
+    expect(wrapper.title).toBe('当前层下方没有图层。');
+
+    cleanup();
+    render(<MapToolbar {...createToolbarProps({ currentLayerId: 'layer-upper' })} />);
+
+    expect((within(screen.getByTestId('map-hide-lower')).getByRole('checkbox') as HTMLInputElement).disabled).toBe(
+      false,
+    );
+  });
+
+  // 没有当前层时同样禁用
+  it('隐藏更低层在没有当前层时禁用', () => {
+    render(<MapToolbar {...createToolbarProps({ currentLayerId: undefined })} />);
+
+    const wrapper = screen.getByTestId('map-hide-lower');
+    const checkbox = within(wrapper).getByRole('checkbox') as HTMLInputElement;
+
+    expect(checkbox.disabled).toBe(true);
+    expect(wrapper.title).toBe('当前层下方没有图层。');
+  });
+
   // 缩放滑块默认 100%
   it('缩放滑块默认 100%', () => {
     render(<MapToolbar {...createToolbarProps()} />);

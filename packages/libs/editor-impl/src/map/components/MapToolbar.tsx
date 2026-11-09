@@ -384,6 +384,9 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
   const currentIndex = props.layers.findIndex((layer) => layer.id === props.currentLayerId);
   const hasLayerAbove = currentIndex >= 0 && currentIndex < props.layers.length - 1;
   const opacityDisabled = !editing || currentLayer === undefined || !hasLayerAbove;
+  const hasLayerBelow = currentIndex > 0;
+  const hideLowerDisabled = !editing || currentLayer === undefined || !hasLayerBelow;
+  const hideLowerTitle = currentLayer === undefined || !hasLayerBelow ? '当前层下方没有图层。' : undefined;
   const currentName = props.mapSummaries.find((summary) => summary.id === props.currentMapId)?.title ?? '';
   const currentSummary = props.mapSummaries.find((summary) => summary.id === props.currentMapId);
 
@@ -517,14 +520,15 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
               value={props.aboveLayerOpacity}
               onChange={props.onAboveLayerOpacityChange}
             />
-            <Checkbox
-              className="emap-hide-lower"
-              data-test-id="map-hide-lower"
-              checked={props.hideLowerLayers}
-              onChange={(event): void => props.onToggleHideLowerLayers(event.target.checked)}
-            >
-              隐藏更低层
-            </Checkbox>
+            <span className="emap-hide-lower" data-test-id="map-hide-lower" title={hideLowerTitle}>
+              <Checkbox
+                checked={props.hideLowerLayers}
+                disabled={hideLowerDisabled}
+                onChange={(event): void => props.onToggleHideLowerLayers(event.target.checked)}
+              >
+                隐藏更低层
+              </Checkbox>
+            </span>
           </span>
           <div className="emap-toolbar-group" data-test-id="map-brush-mode" data-disabled={String(!editing)}>
             <Segmented<MapBrushMode>

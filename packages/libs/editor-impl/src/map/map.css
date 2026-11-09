@@ -294,6 +294,16 @@
   margin: 0 0 0 10px;
 }
 
+/* 「隐藏更低层」与不透明度同组：12px 标签口径，和滑块之间留 8px */
+.emap-hide-lower {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* 「地图区比例」容器保底宽度：标签约 60px + 标签右间距 6px + 两个 4px 间隙 + 滑块轨道 96px + 百分比最小 38px = 208px，
    正好等于最小宽度。6px 是给滑块手柄留的：手柄在最左端会向轨道左侧探出约 5px，加上原有 4px 间隙共 10px，
    与 U-22 的不透明度滑块同口径。必须用最小宽度撑住容器，不能靠给标签加省略号「腾地方」（U-35）。 */
