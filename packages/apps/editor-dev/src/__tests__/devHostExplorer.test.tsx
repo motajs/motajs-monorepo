@@ -1,5 +1,6 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { EditorCore, IEditorPanelType } from '@motajs/editor-core';
+import { message } from 'antd';
 import { ASSET_PANEL_TYPE_ID } from '@motajs/editor-impl/asset';
 import { createFileExplorerPanelType } from '@motajs/editor-impl/explorer';
 import { IMapEditorCapabilities, MAP_PANEL_TYPE_ID } from '@motajs/editor-impl/map';
@@ -38,6 +39,7 @@ interface IDevHost {
 // 每个用例结束后卸载已挂载的组件，避免 DOM 在用例之间累积
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 /**
@@ -59,6 +61,7 @@ async function createHost(): Promise<IDevHost> {
   core.shellSystem.registerPanelType(
     createFileExplorerPanelType({
       listPanelTypes: (): readonly IEditorPanelType[] => core.shellSystem.listPanelTypes(),
+      findResourceTab: (path: string) => core.shellSystem.findResourceTab(path),
       openPanel: async (typeId: string, openParam: Record<string, unknown>, path: string): Promise<boolean> => {
         const tabId = core.shellSystem.openBlankTab();
         const opened = await core.shellSystem.openPanelInTab(tabId, typeId, openParam, path);
@@ -256,6 +259,118 @@ describe('开发宿主资源管理器', () => {
     expect(core.shellSystem.listTabs().find((tab) => tab.typeId === tablePanelType.id)?.instanceId).toBe(
       tableTabAfterFirstOpen.instanceId,
     );
+  });
+
+  // 文件已在地图面板打开时，用表格再打开同一文件：提示已跳到「地图编辑器」，且不新建表格标签
+  it('跨类型打开已打开的文件时提示地图编辑器且不新建表格标签', async () => {
+    const { core } = await createHost();
+    const explorerTab = await openExplorer(core);
+
+    await renderExplorer(core);
+    await clickEntry('explorer-entry-content');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-entry-content/map')).not.toBeNull();
+    });
+    await clickEntry('explorer-entry-content/map');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-entry-content/map/small.json')).not.toBeNull();
+    });
+
+    // 第一次用地图打开：没有持有者，不应提示
+    await clickEntry('explorer-entry-content/map/small.json');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-candidate-dialog')).not.toBeNull();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-candidate-map'));
+    });
+    await waitFor(() => {
+      expect(tabCount(core, MAP_PANEL_TYPE_ID)).toBe(1);
+    });
+
+    // 回到资源管理器，用表格再打开同一文件：跨类型提示，不新建表格标签
+    await act(async () => {
+      await core.shellSystem.activateTab(explorerTab);
+    });
+    await clickEntry('explorer-entry-content');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-entry-content/map')).not.toBeNull();
+    });
+    await clickEntry('explorer-entry-content/map');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-entry-content/map/small.json')).not.toBeNull();
+    });
+
+    const info = vi.spyOn(message, 'info');
+
+    await clickEntry('explorer-entry-content/map/small.json');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-candidate-dialog')).not.toBeNull();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-candidate-table'));
+    });
+
+    await waitFor(() => {
+      expect(info).toHaveBeenCalledWith('此文件已在「地图编辑器」中打开，已自动跳转');
+    });
+    expect(tabCount(core, MAP_PANEL_TYPE_ID)).toBe(1);
+    expect(tabCount(core, tablePanelType.id)).toBe(0);
+  });
+
+  // 同类型重复打开保持静默：第二次仍选地图时不提示，地图标签仍只有一个
+  it('同类型重复打开同一文件时保持静默且地图标签仍只有一个', async () => {
+    const { core } = await createHost();
+    const explorerTab = await openExplorer(core);
+
+    await renderExplorer(core);
+    await clickEntry('explorer-entry-content');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-entry-content/map')).not.toBeNull();
+    });
+    await clickEntry('explorer-entry-content/map');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-entry-content/map/small.json')).not.toBeNull();
+    });
+
+    await clickEntry('explorer-entry-content/map/small.json');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-candidate-dialog')).not.toBeNull();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-candidate-map'));
+    });
+    await waitFor(() => {
+      expect(tabCount(core, MAP_PANEL_TYPE_ID)).toBe(1);
+    });
+
+    // 回到资源管理器，同类型再选地图：不出现提示
+    await act(async () => {
+      await core.shellSystem.activateTab(explorerTab);
+    });
+    await clickEntry('explorer-entry-content');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-entry-content/map')).not.toBeNull();
+    });
+    await clickEntry('explorer-entry-content/map');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-entry-content/map/small.json')).not.toBeNull();
+    });
+
+    const info = vi.spyOn(message, 'info');
+
+    await clickEntry('explorer-entry-content/map/small.json');
+    await waitFor(() => {
+      expect(screen.getByTestId('explorer-candidate-dialog')).not.toBeNull();
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-candidate-map'));
+    });
+
+    await waitFor(() => {
+      expect(tabCount(core, MAP_PANEL_TYPE_ID)).toBe(1);
+    });
+    expect(info).not.toHaveBeenCalled();
   });
 
   // 没有任何面板认领的文件（如 .txt）被资源管理器整行过滤，界面上不存在可点击的行

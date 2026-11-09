@@ -48,6 +48,7 @@ registerMapDemo(core, backend);
 core.shellSystem.registerPanelType(
   createFileExplorerPanelType({
     listPanelTypes: (): readonly IEditorPanelType[] => core.shellSystem.listPanelTypes(),
+    findResourceTab: (path: string) => core.shellSystem.findResourceTab(path),
     openPanel: async (typeId: string, openParam: Record<string, unknown>, path: string): Promise<boolean> => {
       const tabId = core.shellSystem.openBlankTab();
       const opened = await core.shellSystem.openPanelInTab(tabId, typeId, openParam, path);
