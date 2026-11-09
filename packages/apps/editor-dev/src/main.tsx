@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorCore, IEditorPanelType } from '@motajs/editor-core';
+import '@motajs/editor-impl';
 import { AssetCapabilityProvider } from '@motajs/editor-impl/asset';
 import { createFileExplorerPanelType } from '@motajs/editor-impl/explorer';
 import { tablePanelType } from '@motajs/editor-impl/table';

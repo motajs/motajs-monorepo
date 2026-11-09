@@ -1,0 +1,20 @@
+button,
+[role='button'],
+[role='tab'],
+[role='radio'],
+[role='checkbox'],
+[role='menuitem'],
+[role='option'],
+[role='switch'],
+.ant-segmented-item,
+.ant-tabs-tab {
+  user-select: none;
+}
+
+input,
+textarea,
+select,
+[contenteditable],
+[contenteditable] * {
+  user-select: text;
+}
