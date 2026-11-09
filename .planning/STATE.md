@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 17
-status: Phase 04.4.1 执行中
-stopped_at: 04.4.1-18 自动化任务完成，等待 I / J / K 人工验收
-last_updated: "2026-11-09T13:51:43.000Z"
+current_plan: 18
+status: Phase Complete
+stopped_at: 04.4.1-18 完成，用户 I / J / K 人工验收通过（回复「pass」），阶段收口
+last_updated: "2026-11-09T14:15:00.000Z"
 last_activity: 2026-11-09
-last_activity_desc: 04.4.1-18 自动化门禁全绿（三包测试 / typecheck / lint / format / 两条结构门禁 / I–L 闸门 / 23 个回归 id），等待人工验收
-state_head: e7cec268bf1ee73cbc8b417c5cae69bee971d812
+last_activity_desc: 04.4.1-18 收口：全量门禁与 I–L / 23-id 闸门全绿，用户回复「pass」，SUMMARY 已写、阶段置 Complete
+state_head: 4e50c0b500bc507d57e5a29cf42e4dfbbb961864
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 239
-  completed_plans: 229
+  completed_plans: 230
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,20 +27,20 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 04.4 — 地图编辑器细节收尾（9 个计划全部执行完毕；形态为「计划全部完成，等待 UAT」——人工验收由 `/gsd-verify-work` 收口）
+**Current focus:** Phase 04.4.1 — 地图编辑器 UAT 收尾修复（16 个有效计划全部完成并已验收；06 / 13 由 18 取代）；下一步按 ROADMAP 顺序进入 Phase 5（代码编辑）
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12、14、15、16、17 已收口；13 由 18 取代；18 自动化任务完成，等待 I / J / K 人工验收）
-Current Plan: 17（已完成；18 自动化完成、未收口）
+Phase: 04.4.1 (uat) — Complete（Plan 01–12、14–18 已收口；06 / 13 被 18 取代）
+Current Plan: 18（已完成；用户 I / J / K 人工验收回复「pass」）
 Total Plans in Phase: 16
-Status: Phase 04.4.1 执行中（18 仅完成自动化部分，未写 SUMMARY，阶段未 Complete）
-Next step: 用户按 18 的 I / J / K 清单人工验收；通过后才写 `04.4.1-18-SUMMARY.md` 并把阶段置 Complete
-Last activity: 2026-11-09 - 04.4.1-18：全量门禁与 I–L / 23-id 闸门全绿，等待人工验收
+Status: Phase Complete —— 计划全部完成并已验收
+Next step: Phase 04.4.1 已收口；进入 Phase 5（代码编辑）前先讨论 / 规划
+Last activity: 2026-11-09 - 04.4.1-18：全量门禁与 I–L / 23-id 闸门全绿，用户回复「pass」，阶段收口
 
-Progress: [██████████] 98%
+Progress: [██████████] 96%
 
-### 04.4.1-18 自动化闸门结果（2026-11-09，Plan 18 仅完成自动化部分）
+### 04.4.1-18 收口结果（2026-11-09，Plan 18 完成）
 
 | 闸门 | 结果 |
 |------|------|
@@ -56,7 +56,7 @@ Progress: [██████████] 98%
 | 23 个回归 test id 闸门 | `all 23 regression ids present` |
 | `04.4.1-13-PLAN.md` 状态 | `status: superseded`（正文顶部指向 18） |
 
-I / J / K 三组人工验收清单尚未写入 SUMMARY；用户验收通过后才创建 `04.4.1-18-SUMMARY.md` 并把阶段置 Complete。
+I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026-11-09 逐项操作后回复「pass」，结论列统一记为「通过（用户回复「pass」）」，阶段置 Complete。
 
 ## Performance Metrics
 
@@ -241,6 +241,7 @@ I / J / K 三组人工验收清单尚未写入 SUMMARY；用户验收通过后�
 | Phase 04.4.1 P15 | 11 min | 3 tasks | 9 files |
 | Phase 04.4.1 P16 | 11min | 2 tasks | 4 files |
 | Phase 04.4.1 P17 | 13min | 3 tasks | 8 files |
+| Phase 04.4.1 P18 | 两段执行（未计时） | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -648,6 +649,8 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: IMapDefaultSize 四个成员写成可选 readonly，用 ?? 逐字段回落，支持只配一部分
 - [Phase 04.4.1]: 单张新建弹窗只预填宽高，格尺寸由宿主写盘时套用；批量弹窗四个值都可编辑
 - [Phase 04.4.1]: 04.4.1-16: 按钮禁选规则只写 editor-impl 的 global.css，入口仅做包根副作用导入 — antd 弹窗 portal 到 body，必须文档级选择器；两套宿主共用同一份文件，避免规则体分裂
+- [Phase 04.4.1]: 04.4.1-18: 13 只补 `status: superseded` 与顶部取代说明，不改正文别处、不删除文件；旧 A–H 清单保留原文，但不再作为验收依据
+- [Phase 04.4.1]: 04.4.1-18: 人工验收清单在用户回复前只写操作与预期；用户回复「pass」后结论列统一记为「通过（用户回复「pass」）」，不逐行编造观察细节
 
 ### Pending Todos
 
@@ -688,7 +691,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-09T12:45:58.315Z
-Stopped at: Completed 04.4.1-16-PLAN.md
+Last session: 2026-11-09T14:15:00.000Z
+Stopped at: Completed 04.4.1-18-PLAN.md（Phase 04.4.1 Complete）
 Resume file: None
-Next action: 执行 `04.4.1-15-PLAN.md`（宿主可配置的新建地图默认尺寸），随后 16 / 17 / 18；18 收口时按 `INTERFACE-NAME-FOLLOWUP-2.md` 验收
+Next action: Phase 04.4.1 已收口（计划全部完成并已验收）；进入 Phase 5（代码编辑）前先按流程讨论 / 规划
