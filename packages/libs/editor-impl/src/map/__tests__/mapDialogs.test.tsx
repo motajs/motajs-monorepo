@@ -2,7 +2,7 @@ import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@te
 import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/editor-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMapPanelType, MAP_PANEL_TYPE_ID, MapPanel } from '..';
-import { MapLayerDialog, MapNewDialog } from '../components/dialogs';
+import { MapBatchNewDialog, MapLayerDialog, MapNewDialog } from '../components/dialogs';
 import { MAP_RECENT_TILES_PATH, MAP_TILE_PREFS_PATH } from '../constants';
 import {
   IMapDataSection,
@@ -174,6 +174,55 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe('批量新建弹窗默认尺寸', () => {
+  // 宿主配置默认尺寸时四个输入框都预填配置值，不改直接提交时请求沿用同一组值
+  it('宿主配置默认尺寸时四个输入框预填且提交沿用', async () => {
+    const onSubmit = vi.fn(async (): Promise<void> => {});
+
+    render(
+      <MapBatchNewDialog
+        open
+        defaults={{ width: 20, height: 15, cellWidth: 24, cellHeight: 18 }}
+        existingIds={[]}
+        onSubmit={onSubmit}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-width').value).toBe('20');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-height').value).toBe('15');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-cell-width').value).toBe('24');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-cell-height').value).toBe('18');
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-batch-submit'));
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      min: 1,
+      max: 2,
+      idTemplate: 'MT${i}',
+      titleTemplate: '第 ${i} 层',
+      width: 20,
+      height: 15,
+      cellWidth: 24,
+      cellHeight: 18,
+    });
+  });
+
+  // 未配置默认尺寸时四个输入框都是 32
+  it('未配置默认尺寸时四个输入框都是 32', () => {
+    render(
+      <MapBatchNewDialog open existingIds={[]} onSubmit={async (): Promise<void> => {}} onCancel={(): void => {}} />,
+    );
+
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-width').value).toBe('32');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-height').value).toBe('32');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-cell-width').value).toBe('32');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-cell-height').value).toBe('32');
+  });
 });
 
 describe('新建地图弹窗', () => {

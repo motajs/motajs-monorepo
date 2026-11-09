@@ -911,6 +911,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
       {view.dialog === MapDialogKind.BatchNew ? (
         <MapBatchNewDialog
           open
+          defaults={props.mapDefaults}
           existingIds={view.summaries.map((summary) => summary.id)}
           error={view.dialogError}
           partial={view.dialogPartial}

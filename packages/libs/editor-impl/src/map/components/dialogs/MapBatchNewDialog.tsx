@@ -1,6 +1,11 @@
 import { Button, Input, InputNumber, Modal, Spin } from 'antd';
 import { ReactElement, useEffect, useState } from 'react';
-import { MAP_CELL_SIZE, MAP_DEFAULT_HEIGHT, MAP_DEFAULT_WIDTH } from '../../constants';
+import {
+  MAP_DEFAULT_CELL_HEIGHT,
+  MAP_DEFAULT_CELL_WIDTH,
+  MAP_DEFAULT_HEIGHT,
+  MAP_DEFAULT_WIDTH,
+} from '../../constants';
 import {
   collectBatchConflicts,
   hasMapIndexToken,
@@ -8,7 +13,7 @@ import {
   MAP_BATCH_TITLE_TEMPLATE_DEFAULT,
   resolveBatchEntries,
 } from '../../model/batchCreate';
-import { IMapBatchCreateOutcome, IMapBatchCreateRequest } from '../../types';
+import { IMapBatchCreateOutcome, IMapBatchCreateRequest, IMapDefaultSize } from '../../types';
 
 // 批量新建弹窗：区间、两个模板、整批共用的宽高与格尺寸都收在本组件。
 // 弹窗只负责收集与校验输入，不读文件、不写文件；真正的创建由面板交给宿主。
@@ -18,6 +23,8 @@ export interface IMapBatchNewDialogProps {
   readonly open: boolean;
   /** 现有地图 id，用于提交前的冲突校验（忽略大小写） */
   readonly existingIds: readonly string[];
+  /** 宿主配置的默认建图尺寸；缺省字段各自回落到 32 */
+  readonly defaults?: IMapDefaultSize;
   /** 面板回填的宿主失败原因；没有失败时为 undefined */
   readonly error?: string;
   /** 写盘中途失败的结果；没有局部失败时为 undefined */
@@ -105,14 +112,18 @@ function describePartial(outcome: IMapBatchCreateOutcome): string {
  * @returns 批量新建弹窗元素
  */
 export function MapBatchNewDialog(props: IMapBatchNewDialogProps): ReactElement {
+  const defaultWidth = props.defaults?.width ?? MAP_DEFAULT_WIDTH;
+  const defaultHeight = props.defaults?.height ?? MAP_DEFAULT_HEIGHT;
+  const defaultCellWidth = props.defaults?.cellWidth ?? MAP_DEFAULT_CELL_WIDTH;
+  const defaultCellHeight = props.defaults?.cellHeight ?? MAP_DEFAULT_CELL_HEIGHT;
   const minState = useState<number | null>(1);
   const maxState = useState<number | null>(2);
   const idTemplateState = useState(MAP_BATCH_ID_TEMPLATE_DEFAULT);
   const titleTemplateState = useState(MAP_BATCH_TITLE_TEMPLATE_DEFAULT);
-  const widthState = useState<number | null>(MAP_DEFAULT_WIDTH);
-  const heightState = useState<number | null>(MAP_DEFAULT_HEIGHT);
-  const cellWidthState = useState<number | null>(MAP_CELL_SIZE);
-  const cellHeightState = useState<number | null>(MAP_CELL_SIZE);
+  const widthState = useState<number | null>(defaultWidth);
+  const heightState = useState<number | null>(defaultHeight);
+  const cellWidthState = useState<number | null>(defaultCellWidth);
+  const cellHeightState = useState<number | null>(defaultCellHeight);
   const idTemplateErrorState = useState<string | undefined>(undefined);
   const errorTextState = useState<string | undefined>(undefined);
   const submittingState = useState(false);
@@ -147,15 +158,19 @@ export function MapBatchNewDialog(props: IMapBatchNewDialogProps): ReactElement 
     setMax(2);
     setIdTemplate(MAP_BATCH_ID_TEMPLATE_DEFAULT);
     setTitleTemplate(MAP_BATCH_TITLE_TEMPLATE_DEFAULT);
-    setWidth(MAP_DEFAULT_WIDTH);
-    setHeight(MAP_DEFAULT_HEIGHT);
-    setCellWidth(MAP_CELL_SIZE);
-    setCellHeight(MAP_CELL_SIZE);
+    setWidth(defaultWidth);
+    setHeight(defaultHeight);
+    setCellWidth(defaultCellWidth);
+    setCellHeight(defaultCellHeight);
     setIdTemplateError(undefined);
     setErrorText(undefined);
     setSubmitting(false);
   }, [
     props.open,
+    defaultWidth,
+    defaultHeight,
+    defaultCellWidth,
+    defaultCellHeight,
     setMin,
     setMax,
     setIdTemplate,
