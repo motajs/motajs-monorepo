@@ -728,3 +728,85 @@ describe('面板自报路径（reportResourcePaths）', () => {
     expect(created).toHaveLength(1);
   });
 });
+
+describe('持有者查询（ShellSystem.findResourceTab）', () => {
+  // 打开一个带路径的标签后，查询同一条路径返回该标签 id 与面板类型
+  it('打开带路径的标签后返回标签 id 与面板类型', async () => {
+    const core = await createCore();
+    const { type } = createCountingType('alpha', '面板 A', alphaOpenParam);
+
+    core.shellSystem.registerPanelType(type);
+
+    const firstTab = core.shellSystem.listTabs()[0].id;
+
+    await openInTab(core, firstTab, type, HERO_PATH);
+
+    expect(core.shellSystem.findResourceTab(HERO_PATH)).toEqual({ tabId: firstTab, typeId: 'alpha' });
+  });
+
+  // 路径变体归一后命中同一个标签：前导斜线、重复斜线、尾随斜线都能查到
+  it('前导 / 尾随 / 重复斜线命中同一个持有者', async () => {
+    const core = await createCore();
+    const { type } = createCountingType('alpha', '面板 A', alphaOpenParam);
+
+    core.shellSystem.registerPanelType(type);
+
+    const firstTab = core.shellSystem.listTabs()[0].id;
+
+    await openInTab(core, firstTab, type, HERO_PATH);
+
+    expect(core.shellSystem.findResourceTab('/tables/hero.jsonc')).toEqual({ tabId: firstTab, typeId: 'alpha' });
+    expect(core.shellSystem.findResourceTab('tables//hero.jsonc')).toEqual({ tabId: firstTab, typeId: 'alpha' });
+    expect(core.shellSystem.findResourceTab('tables/hero.jsonc/')).toEqual({ tabId: firstTab, typeId: 'alpha' });
+  });
+
+  // 未登记路径、空串与空白标签都返回 null：空白标签不持有任何路径
+  it('未登记路径、空串与空白标签返回 null', async () => {
+    const core = await createCore();
+    const { type } = createCountingType('alpha', '面板 A', alphaOpenParam);
+
+    core.shellSystem.registerPanelType(type);
+
+    const blankTab = core.shellSystem.listTabs()[0].id;
+
+    expect(core.shellSystem.findResourceTab(HERO_PATH)).toBeNull();
+    expect(core.shellSystem.findResourceTab('')).toBeNull();
+    expect(core.shellSystem.findResourceTab('///')).toBeNull();
+
+    await openInTab(core, blankTab, type, ENEMY_PATH);
+
+    expect(core.shellSystem.findResourceTab(HERO_PATH)).toBeNull();
+    expect(core.shellSystem.findResourceTab(ENEMY_PATH)).toEqual({ tabId: blankTab, typeId: 'alpha' });
+  });
+
+  // 查询是只读的：查询前后标签列表与活动标签都不变，活动标签不会被切到持有者
+  it('查询不切换活动标签', async () => {
+    const core = await createCore();
+    const alpha = createCountingType('alpha', '面板 A', alphaOpenParam);
+    const beta = createCountingType('beta', '面板 B', betaOpenParam);
+
+    core.shellSystem.registerPanelType(alpha.type);
+    core.shellSystem.registerPanelType(beta.type);
+
+    const firstTab = core.shellSystem.listTabs()[0].id;
+
+    await openInTab(core, firstTab, alpha.type, HERO_PATH);
+
+    const secondTab = core.shellSystem.openBlankTab();
+
+    await openInTab(core, secondTab, beta.type, ENEMY_PATH);
+
+    const { container } = render(createElement(core.shellSystem.render()));
+    const tabsBefore = core.shellSystem.listTabs().map((tab) => tab.id);
+    const activeBefore = container.querySelector('.editor-shell-tab.is-active .editor-shell-tab-label')?.textContent;
+
+    expect(core.shellSystem.findResourceTab(HERO_PATH)).toEqual({ tabId: firstTab, typeId: 'alpha' });
+    expect(core.shellSystem.findResourceTab(ENEMY_PATH)).toEqual({ tabId: secondTab, typeId: 'beta' });
+
+    expect(core.shellSystem.listTabs().map((tab) => tab.id)).toEqual(tabsBefore);
+    expect(container.querySelector('.editor-shell-tab.is-active .editor-shell-tab-label')?.textContent).toBe(
+      activeBefore,
+    );
+    expect(activeBefore).toBe('面板 B');
+  });
+});

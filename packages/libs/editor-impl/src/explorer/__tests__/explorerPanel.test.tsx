@@ -3,6 +3,7 @@ import {
   IEditorPanelContext,
   IEditorPanelFactoryParam,
   IEditorPanelType,
+  IEditorResourceTabOwner,
   IFileEntry,
 } from '@motajs/editor-core';
 import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
@@ -77,14 +78,18 @@ function makeType(id: string, name: string, accepts: (path: string) => boolean):
 /**
  * 装配一个资源管理器面板与可观察的假能力
  * @param types 已注册的面板类型
+ * @param findResourceTab 可选的持有者查询替身；不传时能力缺省
  * @returns 面板与打开回调替身
  */
-function createPanel(types: readonly IEditorPanelType[]) {
+function createPanel(
+  types: readonly IEditorPanelType[],
+  findResourceTab?: IFileExplorerCapabilities['findResourceTab'],
+) {
   const openPanel = vi.fn<IFileExplorerCapabilities['openPanel']>();
 
   openPanel.mockResolvedValue(true);
 
-  const capabilities: IFileExplorerCapabilities = { listPanelTypes: () => types, openPanel };
+  const capabilities: IFileExplorerCapabilities = { listPanelTypes: () => types, openPanel, findResourceTab };
   const panel = new FileExplorerPanel({ context: createContext(ROOT_ENTRIES), instanceId: 'explorer-1' }, capabilities);
 
   return { panel, openPanel };
@@ -246,5 +251,140 @@ describe('文件资源管理器面板', () => {
     expect(type.name).toBe('文件资源管理器');
     expect(type.canOpen).toBeUndefined();
     expect(type.createOpenParam).toBeUndefined();
+  });
+});
+
+describe('跨面板「已打开」提示', () => {
+  // 持有者类型与所选类型不同且打开成功时，提示里带持有者面板名
+  it('跨类型打开成功时提示持有者面板名', async () => {
+    const types = [
+      makeType('table', '表格', (path) => path === 'hero.json'),
+      makeType('map', '地图编辑器', (path) => path === 'hero.json'),
+    ];
+    const findResourceTab = vi.fn((): IEditorResourceTabOwner | null => ({ tabId: 'tab-map', typeId: 'map' }));
+    const { panel, openPanel } = createPanel(types, findResourceTab);
+    const info = vi.spyOn(message, 'info');
+
+    renderPanel(panel);
+    await flush();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-entry-hero.json'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-candidate-table'));
+    });
+
+    expect(openPanel).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith('此文件已在「地图编辑器」中打开，已自动跳转');
+  });
+
+  // 持有者类型与所选类型相同：维持静默跳转，只调用一次打开回调
+  it('同类型重复打开保持静默，只调用一次打开回调', async () => {
+    const types = [makeType('map', '地图编辑器', (path) => path === 'hero.json')];
+    const findResourceTab = vi.fn((): IEditorResourceTabOwner | null => ({ tabId: 'tab-map', typeId: 'map' }));
+    const { panel, openPanel } = createPanel(types, findResourceTab);
+    const info = vi.spyOn(message, 'info');
+
+    renderPanel(panel);
+    await flush();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-entry-hero.json'));
+    });
+
+    expect(openPanel).toHaveBeenCalledTimes(1);
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  // 宿主没有注入查询能力：跨类型打开照常进行，只是不提示
+  it('查询能力缺省时不提示，照常打开', async () => {
+    const types = [
+      makeType('table', '表格', (path) => path === 'hero.json'),
+      makeType('map', '地图编辑器', (path) => path === 'hero.json'),
+    ];
+    const { panel, openPanel } = createPanel(types);
+    const info = vi.spyOn(message, 'info');
+
+    renderPanel(panel);
+    await flush();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-entry-hero.json'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-candidate-table'));
+    });
+
+    expect(openPanel).toHaveBeenCalledTimes(1);
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  // 查询返回 null：没有持有者，不提示
+  it('查询返回 null 时不提示', async () => {
+    const types = [
+      makeType('table', '表格', (path) => path === 'hero.json'),
+      makeType('map', '地图编辑器', (path) => path === 'hero.json'),
+    ];
+    const findResourceTab = vi.fn((): IEditorResourceTabOwner | null => null);
+    const { panel, openPanel } = createPanel(types, findResourceTab);
+    const info = vi.spyOn(message, 'info');
+
+    renderPanel(panel);
+    await flush();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-entry-hero.json'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-candidate-table'));
+    });
+
+    expect(openPanel).toHaveBeenCalledTimes(1);
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  // 持有者类型没有注册在 listPanelTypes 里：文案退回类型标识，不抛错
+  it('持有者类型未注册时文案退回类型标识', async () => {
+    const types = [makeType('table', '表格', (path) => path === 'hero.json')];
+    const findResourceTab = vi.fn((): IEditorResourceTabOwner | null => ({ tabId: 'tab-ghost', typeId: 'ghost' }));
+    const { panel } = createPanel(types, findResourceTab);
+    const info = vi.spyOn(message, 'info');
+
+    renderPanel(panel);
+    await flush();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-entry-hero.json'));
+    });
+
+    expect(info).toHaveBeenCalledWith('此文件已在「ghost」中打开，已自动跳转');
+  });
+
+  // 打开失败时只走既有的失败提示，不叠加「已自动跳转」
+  it('打开失败时只提示失败，不提示已自动跳转', async () => {
+    const types = [
+      makeType('table', '表格', (path) => path === 'hero.json'),
+      makeType('map', '地图编辑器', (path) => path === 'hero.json'),
+    ];
+    const findResourceTab = vi.fn((): IEditorResourceTabOwner | null => ({ tabId: 'tab-map', typeId: 'map' }));
+    const { panel, openPanel } = createPanel(types, findResourceTab);
+    const info = vi.spyOn(message, 'info');
+    const error = vi.spyOn(message, 'error');
+
+    openPanel.mockResolvedValue(false);
+
+    renderPanel(panel);
+    await flush();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-entry-hero.json'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('explorer-candidate-table'));
+    });
+
+    expect(error).toHaveBeenCalledWith('打开失败，请稍后重试');
+    expect(info).not.toHaveBeenCalled();
   });
 });

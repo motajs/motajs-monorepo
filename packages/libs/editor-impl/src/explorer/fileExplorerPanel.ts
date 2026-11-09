@@ -30,6 +30,15 @@ function hasHiddenSegment(path: string): boolean {
   return path.split('/').some((segment) => segment.startsWith('.'));
 }
 
+/**
+ * 生成跨面板「已打开」提示的文案
+ * @param name 持有该文件的面板类型显示名
+ * @returns 固定格式的提示文案
+ */
+function formatOpenElsewhereMessage(name: string): string {
+  return `此文件已在「${name}」中打开，已自动跳转`;
+}
+
 export class FileExplorerPanel implements IFileExplorerPanel {
   /** 面板实例标识符，取自 core 生成的实例 id */
   readonly id: string;
@@ -163,15 +172,39 @@ export class FileExplorerPanel implements IFileExplorerPanel {
   async redo(): Promise<void> {}
 
   /**
-   * 用指定面板类型打开文件；宿主返回 false 时提示打开失败
+   * 判断这次打开是否需要跨面板提示，并生成对应文案
+   * @param type 选中的面板类型
+   * @param path 文件的规范化相对路径
+   * @returns 需要提示时的文案；持有者不存在、查询能力缺省或与所选类型相同时为 undefined
+   */
+  private resolveOwnerMessage(type: IEditorPanelType, path: string): string | undefined {
+    if (this.capabilities.findResourceTab === undefined) return undefined;
+
+    const owner = this.capabilities.findResourceTab(path);
+
+    if (owner === null || owner.typeId === type.id) return undefined;
+
+    const ownerType = this.capabilities.listPanelTypes().find((candidate) => candidate.id === owner.typeId);
+
+    return formatOpenElsewhereMessage(ownerType === undefined ? owner.typeId : ownerType.name);
+  }
+
+  /**
+   * 用指定面板类型打开文件；跨面板持有同一路径时提示已自动跳转，宿主返回 false 时提示打开失败
    * @param type 选中的面板类型
    * @param path 文件的规范化相对路径
    */
   private async openWith(type: IEditorPanelType, path: string): Promise<void> {
     if (type.createOpenParam === undefined) return;
 
+    const ownerMessage = this.resolveOwnerMessage(type, path);
     const opened = await this.capabilities.openPanel(type.id, type.createOpenParam(path), path);
 
-    if (!opened) message.error('打开失败，请稍后重试');
+    if (!opened) {
+      message.error('打开失败，请稍后重试');
+      return;
+    }
+
+    if (ownerMessage !== undefined) message.info(ownerMessage);
   }
 }

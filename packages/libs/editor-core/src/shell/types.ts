@@ -25,6 +25,14 @@ export interface IEditorTab {
   readonly instanceId: string | null;
 }
 
+export interface IEditorResourceTabOwner {
+  /** 持有该路径的标签标识符 */
+  readonly tabId: string;
+
+  /** 持有该路径的标签承载的面板类型标识符 */
+  readonly typeId: string;
+}
+
 export interface IShellSystem {
   /**
    * 初始化外壳系统并注入
@@ -112,6 +120,16 @@ export interface IShellSystem {
    * @returns 是否打开成功
    */
   openPanelInTab(tabId: string, typeId: string, openParam?: Record<string, unknown>, path?: string): Promise<boolean>;
+
+  /**
+   * 查询哪个标签已经把这条路径开在手里
+   *
+   * 路径先按既有规则归一；归一后为空串、没有标签持有该路径、或持有者是空白标签时返回 null。
+   * 这是只读查询：不切换标签、不写盘，也不登记或改动任何路径。
+   * @param path 调用方要查询的文件路径
+   * @returns 持有该路径的标签与面板类型；没有持有者时为 null
+   */
+  findResourceTab(path: string): IEditorResourceTabOwner | null;
 
   /**
    * 关闭指定的标签页

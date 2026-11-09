@@ -7,7 +7,7 @@ import { logger } from '../log';
 import { IEditorPanel, IEditorPanelContext, IEditorPanelType, PanelCloseChoice, PanelContext } from '../panel';
 import { IResourceIdentifier, IResourceSystemAccess, IResourceSystemHooks } from '../resource';
 import { IUndoSystem } from '../undo';
-import { IEditorMenuItem, IEditorTab, IShellSystem } from './types';
+import { IEditorMenuItem, IEditorResourceTabOwner, IEditorTab, IShellSystem } from './types';
 
 // 浏览器式外壳的唯一实现：统管面板类型注册表、面板实例生命周期、标签状态机、菜单项与渲染根。
 // 所有的状态都保存在实例字段内，模块层只放纯函数组件，因此不产生任何模块级可变绑定。
@@ -942,6 +942,30 @@ export class ShellSystem implements IShellSystem {
     this.notify();
     await this.initializeInstance(created);
     return true;
+  }
+
+  /**
+   * 查询哪个标签已经把这条路径开在手里：只读，不切换标签、不写盘
+   *
+   * 路径归一与去重复用 `normalizeResourcePath` 与 `ShellSystem.findTabByPath`，不另造一套判据；
+   * 归一后为空串、没有标签持有、或持有者是空白标签（`typeId` 为 null）时返回 null。
+   * @param path 调用方要查询的文件路径
+   * @returns 持有该路径的标签与面板类型；没有持有者时为 null
+   */
+  findResourceTab(path: string): IEditorResourceTabOwner | null {
+    const key = normalizeResourcePath(path);
+
+    if (key === '') return null;
+
+    const ownerTabId = this.findTabByPath(key);
+
+    if (ownerTabId === undefined) return null;
+
+    const tab = this.tabs.find((candidate) => candidate.id === ownerTabId);
+
+    if (tab === undefined || tab.typeId === null) return null;
+
+    return { tabId: ownerTabId, typeId: tab.typeId };
   }
 
   async closeTab(tabId: string): Promise<void> {

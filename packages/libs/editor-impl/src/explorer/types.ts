@@ -1,5 +1,5 @@
 import { Store } from '@tanstack/store';
-import { IEditorPanel, IEditorPanelType, IFileEntry } from '@motajs/editor-core';
+import { IEditorPanel, IEditorPanelType, IEditorResourceTabOwner, IFileEntry } from '@motajs/editor-core';
 
 // 文件资源管理器：只做浏览 + 打开，不提供新建 / 重命名 / 删除 / 移动 / 预览（D-23 / D-30）。
 // 过滤隐藏以 `.` 开头的路径段，但索引照常收录 `.editor`；目录级的隐藏必须由面板的
@@ -20,6 +20,15 @@ export interface IFileExplorerCapabilities {
    * @returns 是否打开成功
    */
   readonly openPanel: (typeId: string, openParam: Record<string, unknown>, path: string) => Promise<boolean>;
+
+  /**
+   * 可选：查询哪个标签已经把这条路径开在手里
+   *
+   * 缺省时资源管理器不提示，行为与现在完全一致。
+   * @param path 要查询的文件路径
+   * @returns 持有该路径的标签与面板类型；没有持有者时为 null
+   */
+  readonly findResourceTab?: (path: string) => IEditorResourceTabOwner | null;
 }
 
 export interface IFileExplorerPanel extends IEditorPanel {
