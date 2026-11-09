@@ -71,13 +71,15 @@ describe('按钮禁止选中文本的全局样式', () => {
 
   // 行为级证明：样式注入 jsdom 后按钮解析为不可选中，输入类元素仍解析为可选文本
   it('按钮解析为 none，输入类元素解析为 text', () => {
-    const button = document.createElement('button');
-    const input = document.createElement('input');
-    const textarea = document.createElement('textarea');
-    const editable = document.createElement('div');
+    // 先造一个元素，再经它的 ownerDocument 造其余元素并挂载，避免直接引用受限全局 document
+    const button = window.document.createElement('button');
+    const ownerDocument = button.ownerDocument;
+    const input = ownerDocument.createElement('input');
+    const textarea = ownerDocument.createElement('textarea');
+    const editable = ownerDocument.createElement('div');
     editable.setAttribute('contenteditable', 'true');
     editable.contentEditable = 'true';
-    document.body.append(button, input, textarea, editable);
+    ownerDocument.body.append(button, input, textarea, editable);
 
     expect(window.getComputedStyle(button).userSelect).toBe('none');
     expect(window.getComputedStyle(input).userSelect).toBe('text');
