@@ -198,6 +198,33 @@ describe('新建地图弹窗', () => {
     expect(screen.getByTestId('map-new-size-hint').textContent).not.toContain('最大');
   });
 
+  // 宿主配置默认尺寸时按配置预填宽高，提交请求沿用配置值
+  it('宿主配置默认尺寸时按配置预填宽高并提交', async () => {
+    const onSubmit = vi.fn(async (): Promise<void> => {});
+
+    render(
+      <MapNewDialog
+        open
+        defaults={{ width: 20, height: 15, cellWidth: 24, cellHeight: 18 }}
+        existingNames={[]}
+        existingIds={[]}
+        onSubmit={onSubmit}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    expect(screen.getByTestId<HTMLInputElement>('map-new-width').value).toBe('20');
+    expect(screen.getByTestId<HTMLInputElement>('map-new-height').value).toBe('15');
+
+    fireEvent.change(screen.getByTestId('map-new-name'), { target: { value: '新图' } });
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('map-new-submit'));
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith({ id: 'MT0', title: '新图', width: 20, height: 15 });
+  });
+
   // 宿主给了上限时提示追加「最大 64 × 48。」，两个数字框也带上对应上限
   it('宿主给了上限时追加最大尺寸提示', () => {
     render(

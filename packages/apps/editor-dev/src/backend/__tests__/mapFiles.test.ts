@@ -253,6 +253,35 @@ describe('演示宿主地图适配器', () => {
     expect(saved.extra.eventLayerAlias).toBe('event');
   });
 
+  // 单张新建按宿主默认格尺寸写盘；未配置时退回 32 / 32
+  it('createMap 按宿主默认尺寸写格宽高且未配置时保持 32', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const configured = createMapCapabilities(backend, {
+      tileGroups: TEST_TILE_GROUPS,
+      defaultMapSize: { width: 20, height: 15, cellWidth: 24, cellHeight: 18 },
+    });
+    const created = await configured.createMap!({ id: 'sized', title: '尺寸图', width: 20, height: 15 });
+    const saved = await readRecord(backend, 'sized');
+
+    expect(created.cellWidth).toBe(24);
+    expect(created.cellHeight).toBe(18);
+    expect(saved.cellWidth).toBe(24);
+    expect(saved.cellHeight).toBe(18);
+    expect(saved.width).toBe(20);
+
+    const plain = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await plain.createMap!({ id: 'plain', title: '默认图', width: 4, height: 4 });
+
+    const plainSaved = await readRecord(backend, 'plain');
+
+    expect(plainSaved.cellWidth).toBe(32);
+    expect(plainSaved.cellHeight).toBe(32);
+  });
+
   // 批量默认模板建一张：区间 1..2 按 MT${i} 展开成 MT1，文件与清单同时落地
   it('createMaps 按默认模板建出 MT1 并追加清单', async () => {
     const backend = new MemoryBackend();

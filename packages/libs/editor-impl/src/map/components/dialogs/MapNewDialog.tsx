@@ -2,7 +2,7 @@ import { Button, Input, InputNumber, Modal, Spin } from 'antd';
 import { ReactElement, useEffect, useState } from 'react';
 import { MAP_DEFAULT_HEIGHT, MAP_DEFAULT_WIDTH, MAP_ID_DEFAULT } from '../../constants';
 import { validateMapId, validateMapName, validateMapSize } from '../../model/validation';
-import { IMapCreateRequest, IMapSizeLimit } from '../../types';
+import { IMapCreateRequest, IMapDefaultSize, IMapSizeLimit } from '../../types';
 
 // 新建地图弹窗：字段默认值、行内校验、创建中禁用与宿主失败原因都收在本组件。
 // 开关由调用方给的 open 控制；提交中的忙碌状态是弹窗本地状态，面板只负责真正创建并回填错误。
@@ -12,6 +12,8 @@ export interface IMapNewDialogProps {
   readonly open: boolean;
   /** 宿主给出的尺寸上限；缺省表示不限制 */
   readonly maxSize?: IMapSizeLimit;
+  /** 宿主配置的默认建图尺寸；缺省字段各自回落到 32 */
+  readonly defaults?: IMapDefaultSize;
   /** 现有地图名，用于重名校验 */
   readonly existingNames: readonly string[];
   /** 现有地图 id，用于提交前的冲突校验（忽略大小写） */
@@ -33,10 +35,12 @@ export interface IMapNewDialogProps {
  * @returns 新建地图弹窗元素
  */
 export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
+  const defaultWidth = props.defaults?.width ?? MAP_DEFAULT_WIDTH;
+  const defaultHeight = props.defaults?.height ?? MAP_DEFAULT_HEIGHT;
   const idState = useState(MAP_ID_DEFAULT);
   const nameState = useState('');
-  const widthState = useState<number | null>(MAP_DEFAULT_WIDTH);
-  const heightState = useState<number | null>(MAP_DEFAULT_HEIGHT);
+  const widthState = useState<number | null>(defaultWidth);
+  const heightState = useState<number | null>(defaultHeight);
   const idErrorState = useState<string | undefined>(undefined);
   const nameErrorState = useState<string | undefined>(undefined);
   const sizeErrorState = useState<string | undefined>(undefined);
@@ -65,13 +69,25 @@ export function MapNewDialog(props: IMapNewDialogProps): ReactElement {
 
     setId(MAP_ID_DEFAULT);
     setName('');
-    setWidth(MAP_DEFAULT_WIDTH);
-    setHeight(MAP_DEFAULT_HEIGHT);
+    setWidth(defaultWidth);
+    setHeight(defaultHeight);
     setIdError(undefined);
     setNameError(undefined);
     setSizeError(undefined);
     setSubmitting(false);
-  }, [props.open, setId, setName, setWidth, setHeight, setIdError, setNameError, setSizeError, setSubmitting]);
+  }, [
+    props.open,
+    defaultWidth,
+    defaultHeight,
+    setId,
+    setName,
+    setWidth,
+    setHeight,
+    setIdError,
+    setNameError,
+    setSizeError,
+    setSubmitting,
+  ]);
 
   const submit = async (): Promise<void> => {
     if (submitting) return;

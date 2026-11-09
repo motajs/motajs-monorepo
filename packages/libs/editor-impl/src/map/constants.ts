@@ -25,6 +25,12 @@ export const MAP_DEFAULT_WIDTH = 32;
 /** 新建地图的默认高度（格子数） */
 export const MAP_DEFAULT_HEIGHT = 32;
 
+/** 宿主没有配置默认格宽时的兜底像素值；只用于缺省路径，不替代地图文档自带的格尺寸 */
+export const MAP_DEFAULT_CELL_WIDTH = 32;
+
+/** 宿主没有配置默认格高时的兜底像素值；与 `MAP_DEFAULT_CELL_WIDTH` 成对出现 */
+export const MAP_DEFAULT_CELL_HEIGHT = 32;
+
 /** 新建地图弹窗里地图 id 的默认值；它不是保留号，冲突时按普通冲突报错 */
 export const MAP_ID_DEFAULT = 'MT0';
 

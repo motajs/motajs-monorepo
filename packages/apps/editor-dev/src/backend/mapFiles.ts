@@ -4,6 +4,7 @@ import {
   IMapBatchCreateRequest,
   IMapCreateRequest,
   IMapDataSection,
+  IMapDefaultSize,
   IMapDocument,
   IMapEditorCapabilities,
   IMapLayer,
@@ -12,6 +13,8 @@ import {
   IMapSummary,
   IMapTileGroup,
   MAP_CELL_SIZE,
+  MAP_DEFAULT_CELL_HEIGHT,
+  MAP_DEFAULT_CELL_WIDTH,
   MAP_DEFAULT_LAYER_ALIASES,
   collectBatchConflicts,
   resolveBatchEntries,
@@ -63,6 +66,8 @@ export interface IMapCapabilityOptions {
   readonly tileGroups: readonly IMapTileGroup[];
   /** 地图属性表单的 JSON Schema；缺省时属性入口禁用 */
   readonly propertiesSchema?: ITableSchemaNode;
+  /** 宿主配置的新建地图默认尺寸；缺省字段各自回落到 32，原样透传给 `IMapEditorCapabilities.defaultMapSize` */
+  readonly defaultMapSize?: IMapDefaultSize;
   /** 地图尺寸上限；缺省表示不限制 */
   readonly maxMapSize?: IMapSizeLimit;
 }
@@ -501,8 +506,8 @@ async function writeSummaries(backend: IEditorFileSystem, summaries: readonly IM
 function createNewRecord(
   id: string,
   request: IMapCreateRequest,
-  cellWidth: number = MAP_CELL_SIZE,
-  cellHeight: number = MAP_CELL_SIZE,
+  cellWidth: number = MAP_DEFAULT_CELL_WIDTH,
+  cellHeight: number = MAP_DEFAULT_CELL_HEIGHT,
 ): IMapFileRecord {
   if (request.width <= 0 || request.height <= 0) throw new Error('新地图的宽高必须是正整数');
 
@@ -713,7 +718,12 @@ export function createMapCapabilities(
 
     if (idMessage !== null) throw new Error(idMessage);
 
-    const record = createNewRecord(request.id, request);
+    const record = createNewRecord(
+      request.id,
+      request,
+      options.defaultMapSize?.cellWidth ?? MAP_DEFAULT_CELL_WIDTH,
+      options.defaultMapSize?.cellHeight ?? MAP_DEFAULT_CELL_HEIGHT,
+    );
 
     await writeMapRecord(backend, request.id, record);
     await writeSummaries(backend, [...summaries, { id: request.id, title: record.title }]);
@@ -838,6 +848,7 @@ export function createMapCapabilities(
     resolveMapPath,
     resolveMapFilePath: mapFilePath,
     propertiesSchema: options.propertiesSchema,
+    defaultMapSize: options.defaultMapSize,
     maxMapSize: options.maxMapSize,
   };
 }

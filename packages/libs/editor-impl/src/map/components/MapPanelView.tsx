@@ -20,6 +20,7 @@ import {
   IMapBatchCreateRequest,
   IMapCellPosition,
   IMapCreateRequest,
+  IMapDefaultSize,
   IMapDocument,
   IMapLayout,
   IMapPaletteSelection,
@@ -121,6 +122,8 @@ export interface IMapPanelViewProps {
   readonly canOpenProperties?: boolean;
   /** 新建地图弹窗的尺寸上限；缺省表示不限制 */
   readonly maxMapSize?: IMapSizeLimit;
+  /** 宿主配置的新建地图默认尺寸；缺省字段各自回落到 32，下发给两个新建弹窗 */
+  readonly mapDefaults?: IMapDefaultSize;
   /**
    * 打开清单里的某张地图
    * @param mapId 目标地图标识
@@ -895,6 +898,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         <MapNewDialog
           open
           maxSize={props.maxMapSize}
+          defaults={props.mapDefaults}
           existingNames={view.summaries.map((summary) => summary.title)}
           existingIds={view.summaries.map((summary) => summary.id)}
           error={view.dialogError}

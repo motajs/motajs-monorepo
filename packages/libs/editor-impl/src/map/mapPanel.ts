@@ -528,6 +528,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         canOpenProperties:
           this.capabilities.propertiesSchema !== undefined && this.capabilities.readProperties !== undefined,
         maxMapSize: this.capabilities.maxMapSize,
+        mapDefaults: this.capabilities.defaultMapSize,
         cellFrameSpeed: this.capabilities.frameSpeed,
         onSetZoom: (value): void => this.setZoom(value),
         onSetViewportSize: (columns, rows): void => this.setViewportSize(columns, rows),

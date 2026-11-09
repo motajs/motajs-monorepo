@@ -369,6 +369,17 @@ export interface IMapDocument {
   readonly cellHeight: number;
 }
 
+export interface IMapDefaultSize {
+  /** 新建地图的默认宽度（格子数）；缺省回落到 `MAP_DEFAULT_WIDTH` */
+  readonly width?: number;
+  /** 新建地图的默认高度（格子数）；缺省回落到 `MAP_DEFAULT_HEIGHT` */
+  readonly height?: number;
+  /** 新建地图的默认格宽（像素）；缺省回落到 `MAP_DEFAULT_CELL_WIDTH` */
+  readonly cellWidth?: number;
+  /** 新建地图的默认格高（像素）；缺省回落到 `MAP_DEFAULT_CELL_HEIGHT` */
+  readonly cellHeight?: number;
+}
+
 export interface IMapSize {
   /** 宽度（格子数） */
   readonly width: number;
@@ -537,6 +548,9 @@ export interface IMapEditorCapabilities {
 
   /** 地图属性表单的 JSON Schema；缺省时「地图属性」入口禁用 */
   readonly propertiesSchema?: ITableSchemaNode;
+
+  /** 宿主配置的新建地图默认尺寸；缺省字段各自回落到 32，单张与批量新建共用这一份 */
+  readonly defaultMapSize?: IMapDefaultSize;
 
   /** 地图尺寸上限；缺省表示不限制 */
   readonly maxMapSize?: IMapSizeLimit;
