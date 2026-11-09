@@ -14,7 +14,7 @@ import {
 } from '../types';
 import { createMapDocument, createSizedTileGroup, createTileGroup, createWideMapDocument } from './fixtures';
 import { resolveMapLayout } from '../model/layout';
-import { IMapRenderView, buildMapRenderModel, buildThumbnailCells } from '../model/renderModel';
+import { IMapRenderView, buildBackgroundRects, buildMapRenderModel, buildThumbnailCells } from '../model/renderModel';
 import { buildThumbnail } from '../model/thumbnail';
 
 /**
@@ -150,7 +150,9 @@ describe('buildMapRenderModel 普通模式', () => {
     expect(currentBase.cells[0].key).toBe('layer-base:0:0');
     expect(currentBase.cells[0].opacity).toBe(1);
     expect(currentBase.cells[12].key).toBe('layer-upper:0:0');
-    expect(currentBase.cells[12].opacity).toBe(0.5);
+    // 空格不受图层不透明度影响；上图层的非空格子才取滑块值
+    expect(currentBase.cells[12].opacity).toBe(1);
+    expect(currentBase.cells.find((cell) => cell.key === 'layer-upper:1:1')!.opacity).toBe(0.5);
 
     const currentUpper = buildMapRenderModel(reversed, createView({ currentLayerId: 'layer-upper' }));
 
@@ -853,6 +855,70 @@ describe('buildThumbnailCells 小地图铺满（U-30）', () => {
 
     expect(model.cells[0].width).toBe(32);
     expect(model.cells[0].height).toBe(32);
+  });
+});
+
+describe('buildMapRenderModel 棋盘格背景', () => {
+  // 普通模式把整张画布切成 16px 方块，面积之和等于画布面积
+  it('普通模式给出覆盖整张画布的 16px 棋盘格', () => {
+    const model = buildMapRenderModel(createMapDocument(), createView({ width: 128, height: 96 }));
+    const area = model.background.reduce((sum, rect) => sum + rect.width * rect.height, 0);
+
+    expect(model.background).toHaveLength(8 * 6);
+    expect(model.background.every((rect) => rect.width === 16 && rect.height === 16)).toBe(true);
+    expect(area).toBe(128 * 96);
+  });
+
+  // 大地图模式同样给出背景矩形，背景只随画布像素增长
+  it('大地图模式也给出背景矩形', () => {
+    const model = buildMapRenderModel(
+      createWideMapDocument(100, 50),
+      createView({ width: 400, height: 304, currentLayerId: 'layer-wide', bigMap: true }),
+    );
+
+    expect(model.background.length).toBeGreaterThan(0);
+    expect(model.background.every((rect) => rect.width === 16 && rect.height === 16)).toBe(true);
+  });
+
+  // 任一尺寸非正时不给背景矩形
+  it('尺寸非正时背景为空', () => {
+    expect(buildBackgroundRects(0, 100, 16)).toEqual([]);
+    expect(buildBackgroundRects(100, 0, 16)).toEqual([]);
+    expect(buildBackgroundRects(100, 100, 0)).toEqual([]);
+  });
+});
+
+describe('buildMapRenderModel 空白格不透明度', () => {
+  // 空白格不受图层不透明度影响；有图格仍取该层值
+  it('空格 opacity 恒为 1，有图格取图层不透明度', () => {
+    const document = createMapDocument();
+    const model = buildMapRenderModel(document, createView({ aboveLayerOpacity: 0.3 }));
+    const emptyUpper = model.cells.find((cell) => cell.key === 'layer-upper:0:0')!;
+    const tileUpper = model.cells.find((cell) => cell.key === 'layer-upper:1:1')!;
+    const emptyBase = model.cells.find((cell) => cell.key === 'layer-base:0:1')!;
+
+    expect(emptyUpper.missing).toBe(false);
+    expect(emptyUpper.opacity).toBe(1);
+    expect(emptyBase.opacity).toBe(1);
+    expect(tileUpper.opacity).toBe(0.3);
+  });
+
+  // 缺图格仍按图层不透明度绘制，不被空白格规则连带
+  it('缺图格仍取图层不透明度', () => {
+    const document = createMapDocument();
+    const upper = document.layers[1];
+    const cells = upper.cells.map((row) => [...row]);
+
+    cells[0][0] = 99;
+    const modified: IMapDocument = {
+      ...document,
+      layers: [document.layers[0], { ...upper, cells }],
+    };
+    const model = buildMapRenderModel(modified, createView({ currentLayerId: 'layer-base', aboveLayerOpacity: 0.3 }));
+    const unknown = model.cells.find((cell) => cell.key === 'layer-upper:0:0')!;
+
+    expect(unknown.missing).toBe(true);
+    expect(unknown.opacity).toBe(0.3);
   });
 });
 

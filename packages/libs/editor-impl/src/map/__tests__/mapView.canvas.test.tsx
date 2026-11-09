@@ -41,6 +41,7 @@ vi.mock('../components/MapSurface', async () => {
       return createMockElement('div', {
         'data-test-id': 'map-surface-stub',
         'data-cell-count': String(model.cells.length),
+        'data-background-count': String(model.background.length),
         'data-grid-count': String(model.gridLines.length),
         'data-pass-count': String(model.passMarks.length),
         'data-pass-dots': String(model.passMarks.filter((mark) => mark.dot).length),
@@ -535,6 +536,13 @@ describe('地图画布手势', () => {
 });
 
 describe('地图画布叠加层渲染模型', () => {
+  // 普通模式渲染模型带整张棋盘格背景
+  it('普通模式带整张棋盘格背景', () => {
+    render(<MapCanvas {...createCanvasProps()} />);
+
+    expect(Number(screen.getByTestId('map-surface-stub').getAttribute('data-background-count'))).toBeGreaterThan(0);
+  });
+
   // 普通模式渲染模型带网格线
   it('普通模式网格线非空', () => {
     render(<MapCanvas {...createCanvasProps()} />);

@@ -835,6 +835,8 @@ export interface IMapRenderModel {
   readonly width: number;
   /** 画布高度（像素） */
   readonly height: number;
+  /** 整张画布的棋盘格背景矩形；渲染前一次性铺满，空格子不再逐格画占位 */
+  readonly background: readonly IMapRect[];
   /** 本帧要画的格子 */
   readonly cells: readonly IMapRenderCell[];
   /** 本帧要画的网格线 */

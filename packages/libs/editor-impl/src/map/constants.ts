@@ -7,6 +7,9 @@ export const MAP_CELL_SIZE = 32;
 /** 显示网格的基准格边长（像素）；画布 = 格数 × 它 × 缩放，与 `MAP_CELL_SIZE`（文档兜底）是两件事 */
 export const MAP_DISPLAY_CELL_SIZE = 32;
 
+/** 棋盘格背景单块的像素边长；整张画布按它切成两种颜色的方块 */
+export const MAP_EMPTY_CHECKER_SIZE = 16;
+
 /** 素材格 / 收藏格的显示边长（像素）；必须与 `map.css` 里 `.emap-material-cell` 与 `.emap-favorite-slot` 的 32px 同源，改这里就要同步改 CSS */
 export const MAP_MATERIAL_CELL_SIZE = 32;
 

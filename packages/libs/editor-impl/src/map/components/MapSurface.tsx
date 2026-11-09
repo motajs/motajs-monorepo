@@ -1,6 +1,7 @@
 import { Application, Container, Graphics, Rectangle, RenderTexture, Sprite, Texture, UPDATE_PRIORITY } from 'pixi.js';
 import { ReactElement, useEffect, useRef, useState } from 'react';
 import {
+  MAP_EMPTY_CHECKER_SIZE,
   MAP_FRAME_SPEED_DEFAULT,
   MAP_PASS_ARROW_HEAD_HALF_WIDTH,
   MAP_PASS_COLOR_UP,
@@ -220,20 +221,14 @@ function resolveCellPixelHeight(model: IMapRenderModel): number {
 }
 
 /**
- * 造一个占位格：空格画浅色棋盘格，缺图画暖橙方块，纹理未就绪画灰色方块
+ * 造一个占位格：缺图画暖橙方块，纹理未就绪画灰色方块；空格不再画占位，由整张背景透出
  * @param cell 渲染格
  * @returns 占位图形
  */
 function createPlaceholder(cell: IMapRenderCell): Graphics {
   const graphics = new Graphics();
-  const half = cell.width / 2;
 
-  if (cell.imagePath === undefined && !cell.missing) {
-    graphics.rect(cell.x, cell.y, half, half).fill({ color: EMPTY_LIGHT });
-    graphics.rect(cell.x + half, cell.y, half, half).fill({ color: EMPTY_DARK });
-    graphics.rect(cell.x, cell.y + half, half, half).fill({ color: EMPTY_DARK });
-    graphics.rect(cell.x + half, cell.y + half, half, half).fill({ color: EMPTY_LIGHT });
-  } else if (cell.missing) {
+  if (cell.missing) {
     graphics.rect(cell.x, cell.y, cell.width, cell.height).fill({ color: MISSING_FILL });
     graphics.rect(cell.x + cell.width - 8, cell.y, 8, 8).fill({ color: MISSING_MARK });
   } else {
@@ -243,6 +238,37 @@ function createPlaceholder(cell: IMapRenderCell): Graphics {
   graphics.alpha = cell.opacity;
   graphics.label = cell.key;
   return graphics;
+}
+
+/**
+ * 按棋盘格坐标奇偶取方块颜色：与 `buildBackgroundRects` 的切法同源
+ * @param rect 背景矩形
+ * @returns 该方块的颜色
+ */
+function resolveBackgroundColor(rect: IMapRect): number {
+  const column = Math.round(rect.x / MAP_EMPTY_CHECKER_SIZE);
+  const row = Math.round(rect.y / MAP_EMPTY_CHECKER_SIZE);
+
+  return (column + row) % 2 === 0 ? EMPTY_LIGHT : EMPTY_DARK;
+}
+
+/**
+ * 一次性画完整张棋盘格背景：同一个 Graphics、置于场景最底层、不拦指针
+ * @param scene 场景容器
+ * @param model 渲染模型
+ */
+function drawBackground(scene: Container, model: IMapRenderModel): void {
+  if (model.background.length === 0) return;
+
+  const background = new Graphics();
+
+  background.eventMode = 'none';
+
+  for (const rect of model.background) {
+    background.rect(rect.x, rect.y, rect.width, rect.height).fill({ color: resolveBackgroundColor(rect) });
+  }
+
+  scene.addChildAt(background, 0);
 }
 
 /**
@@ -457,7 +483,7 @@ function updateAnimatedCells(
 }
 
 /**
- * 逐格画图块：没有纹理时画占位格；动画格登记到精灵表，之后再按帧换纹理
+ * 逐格画图块：空格直接跳过（透出整张背景），没有纹理时画占位格；动画格登记到精灵表，之后再按帧换纹理
  * @param scene 场景容器
  * @param model 渲染模型
  * @param textures 按图片路径缓存的图集纹理
@@ -474,6 +500,8 @@ function drawCells(
   frameTextures: Map<string, readonly Texture[]>,
 ): void {
   for (const cell of model.cells) {
+    if (cell.imagePath === undefined && !cell.missing) continue;
+
     const texture = cell.imagePath === undefined ? undefined : textures.get(cell.imagePath);
 
     if (texture === undefined) {
@@ -924,7 +952,7 @@ function createThumbnailSprite(texture: RenderTexture, thumbnail: IMapThumbnail)
 }
 
 /**
- * 把一帧渲染模型画进场景：先画格子，再叠加网格、通行度标记、整条路径、框选、预览与悬停轮廓
+ * 把一帧渲染模型画进场景：先铺整张棋盘格背景，再画格子，最后叠加网格、通行度标记、整条路径、框选、预览与悬停轮廓
  * @param scene 场景容器
  * @param model 渲染模型
  * @param textures 按图片路径缓存的图集纹理
@@ -940,6 +968,7 @@ function drawModel(
   animatedFrames: Map<string, number>,
   frameTextures: Map<string, readonly Texture[]>,
 ): void {
+  drawBackground(scene, model);
   drawCells(scene, model, textures, animatedSprites, animatedFrames, frameTextures);
   drawGrid(scene, model);
   drawPassMarks(scene, model);

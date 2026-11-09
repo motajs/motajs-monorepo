@@ -3,6 +3,7 @@ import {
   MAP_BIG_MAP_DOT_CELL,
   MAP_CELL_SIZE,
   MAP_DISPLAY_CELL_SIZE,
+  MAP_EMPTY_CHECKER_SIZE,
   MAP_ZOOM_DEFAULT,
   MAP_ZOOM_MAX,
   MAP_ZOOM_MIN,
@@ -150,6 +151,34 @@ function resolveLayerIndex(document: IMapDocument, layerId: string | undefined):
 }
 
 /**
+ * 把整张画布切成两种颜色的棋盘格矩形
+ *
+ * 矩形按给定边长铺满画布，右 / 下边缘不足一块时裁剪到画布边界；具体填哪种颜色由画布按坐标奇偶决定。
+ * @param width 画布像素宽
+ * @param height 画布像素高
+ * @param size 棋盘格单块边长（像素）
+ * @returns 棋盘格矩形；任一尺寸非正时为空数组
+ */
+export function buildBackgroundRects(width: number, height: number, size: number): readonly IMapRect[] {
+  if (!(width > 0) || !(height > 0) || !(size > 0)) return [];
+
+  const rects: IMapRect[] = [];
+  const columns = Math.ceil(width / size);
+  const rows = Math.ceil(height / size);
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const x = column * size;
+      const y = row * size;
+
+      rects.push({ x, y, width: Math.min(size, width - x), height: Math.min(size, height - y) });
+    }
+  }
+
+  return rects;
+}
+
+/**
  * 算某层这一帧的不透明度：当前层与低于当前层的层为 1，高于当前层的层取统一值
  *
  * 层序只认数组下标：没有当前层（`currentIndex < 0`）时任何层都不算「高于当前层」，一律为 1。
@@ -231,7 +260,17 @@ function createRenderCell(
   const key = `${layerId}:${x}:${y}`;
 
   if (image === undefined) {
-    return { key, x: originX, y: originY, width: cellWidth, height: cellHeight, opacity, missing: value !== 0 };
+    const empty = value === 0;
+
+    return {
+      key,
+      x: originX,
+      y: originY,
+      width: cellWidth,
+      height: cellHeight,
+      opacity: empty ? 1 : opacity,
+      missing: !empty,
+    };
   }
 
   const dest = resolveTileDest(
@@ -336,6 +375,7 @@ function buildEmptyModel(
   return {
     width: view.width,
     height: view.height,
+    background: buildBackgroundRects(view.width, view.height, MAP_EMPTY_CHECKER_SIZE),
     cells: [],
     gridLines: [],
     passMarks: [],
@@ -417,6 +457,7 @@ function buildWindowModel(
   return {
     width: view.width,
     height: view.height,
+    background: buildBackgroundRects(view.width, view.height, MAP_EMPTY_CHECKER_SIZE),
     cells,
     gridLines: buildGridLines(columns, rows, cellWidth, cellHeight),
     passMarks: clipPassMarks(view.passMarks, startX, startY, columns, rows),
@@ -508,6 +549,7 @@ function buildBigMapModel(
   return {
     width: view.width,
     height: view.height,
+    background: buildBackgroundRects(view.width, view.height, MAP_EMPTY_CHECKER_SIZE),
     cells: [],
     gridLines: [],
     passMarks: buildBigMapPassMarks(view.passMarks, step, dot),
