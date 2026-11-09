@@ -1,3 +1,4 @@
+import '../global.css';
 import { describe, expect, it } from 'vitest';
 import editorDevMainSource from '../../../../apps/editor-dev/src/main.tsx?raw';
 import globalCss from '../global.css?inline';
@@ -57,5 +58,35 @@ describe('按钮禁止选中文本的全局样式', () => {
     for (const [name, source] of ENTRY_SOURCES) {
       expect(source, name).not.toContain('user-select');
     }
+  });
+
+  // 整份样式里 user-select: none 与 user-select: text 各只有一条规则体
+  it('全局样式里两类声明各一份', () => {
+    const noneCount = globalCss.match(/user-select:\s*none/g) ?? [];
+    const textCount = globalCss.match(/user-select:\s*text/g) ?? [];
+
+    expect(noneCount).toHaveLength(1);
+    expect(textCount).toHaveLength(1);
+  });
+
+  // 行为级证明：样式注入 jsdom 后按钮解析为不可选中，输入类元素仍解析为可选文本
+  it('按钮解析为 none，输入类元素解析为 text', () => {
+    const button = document.createElement('button');
+    const input = document.createElement('input');
+    const textarea = document.createElement('textarea');
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    editable.contentEditable = 'true';
+    document.body.append(button, input, textarea, editable);
+
+    expect(window.getComputedStyle(button).userSelect).toBe('none');
+    expect(window.getComputedStyle(input).userSelect).toBe('text');
+    expect(window.getComputedStyle(textarea).userSelect).toBe('text');
+    expect(window.getComputedStyle(editable).userSelect).toBe('text');
+
+    button.remove();
+    input.remove();
+    textarea.remove();
+    editable.remove();
   });
 });
