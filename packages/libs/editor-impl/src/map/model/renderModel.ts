@@ -46,6 +46,8 @@ export interface IMapRenderView {
   readonly viewport: IMapViewport;
   /** 是否处于大地图模式 */
   readonly bigMap: boolean;
+  /** 是否不绘制当前层以下的图层；缺省按 false 处理 */
+  readonly hideLowerLayers?: boolean;
   /** 缩放倍率；缺省 1，渲染模型只用它把画布像素折算成可见格数（屏幕像素由画布整场景施加） */
   readonly zoom?: number;
   /** 面板算好的通行度标记，渲染模型只消费 */
@@ -359,6 +361,7 @@ function buildEmptyModel(
  * @param cellWidth 显示格的基准像素宽（不含缩放）
  * @param cellHeight 显示格的基准像素高（不含缩放）
  * @param renderScale 整体渲染倍率
+ * @param hideLowerLayers 为 true 且当前层下标大于 0 时跳过当前层以下的图层，不产出格子
  * @returns 这一帧的渲染模型
  */
 function buildWindowModel(
@@ -369,14 +372,18 @@ function buildWindowModel(
   cellWidth: number,
   cellHeight: number,
   renderScale: number,
+  hideLowerLayers: boolean,
 ): IMapRenderModel {
   const startX = Math.max(0, Math.floor(view.viewport.left));
   const startY = Math.max(0, Math.floor(view.viewport.top));
   const columns = Math.min(Math.ceil(view.width / (cellWidth * renderScale)), Math.max(0, document.width - startX));
   const rows = Math.min(Math.ceil(view.height / (cellHeight * renderScale)), Math.max(0, document.height - startY));
   const cells: IMapRenderCell[] = [];
+  const hideBelow = hideLowerLayers && currentIndex > 0;
 
   for (const [layerIndex, layer] of document.layers.entries()) {
+    if (hideBelow && layerIndex < currentIndex) continue;
+
     const opacity = layerOpacity(layerIndex, currentIndex, view.aboveLayerOpacity);
 
     for (let row = 0; row < rows; row += 1) {
@@ -619,5 +626,6 @@ export function buildMapRenderModel(document: IMapDocument, view: IMapRenderView
     cellWidth,
     cellHeight,
     renderScale,
+    view.hideLowerLayers ?? false,
   );
 }

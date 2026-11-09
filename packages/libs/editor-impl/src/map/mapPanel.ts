@@ -467,6 +467,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       aboveLayerOpacity: MAP_ABOVE_LAYER_DEFAULT_OPACITY,
       passabilityVisible: false,
       bigMap: false,
+      hideLowerLayers: false,
       viewport: { left: 0, top: 0 },
       unsaved: false,
       saving: false,
@@ -582,6 +583,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         onSelectLayer: (layerId): void => this.selectLayer(layerId),
         onTogglePassability: (value): void => this.setPassabilityVisible(value),
         onToggleBigMap: (value): void => this.setBigMap(value),
+        onToggleHideLowerLayers: (value): void => this.setHideLowerLayers(value),
         onSetViewport: (left, top): void => this.setViewport(left, top),
         onCreateMap: (request): Promise<void> => this.createMap(request),
         onCreateMaps: (request): Promise<void> => this.createMaps(request),
@@ -1947,6 +1949,14 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
     this.preBigMapViewport = undefined;
     this.publish({ bigMap: false, viewport });
+  }
+
+  /**
+   * 开关「隐藏更低层」：只改视图状态，不置脏、不进撤销、不写偏好文件
+   * @param value 为 true 时不再绘制当前层以下的图层
+   */
+  setHideLowerLayers(value: boolean): void {
+    this.publish({ hideLowerLayers: value });
   }
 
   render(): FC {

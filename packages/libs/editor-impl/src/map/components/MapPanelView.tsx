@@ -219,6 +219,13 @@ export interface IMapPanelViewProps {
    * @param value 为 true 时进入大地图
    */
   onToggleBigMap?(value: boolean): void;
+  /** 「隐藏更低层」开关当前值；缺省时读视图状态里的同名值 */
+  readonly hideLowerLayers?: boolean;
+  /**
+   * 开关「隐藏更低层」
+   * @param value 为 true 时不再绘制当前层以下的图层
+   */
+  onToggleHideLowerLayers?(value: boolean): void;
   /**
    * 调整高于当前层的图层不透明度
    * @param value 新的不透明度，0..1
@@ -493,6 +500,7 @@ function renderReadyBody(input: IMapPanelBodyProps): ReactElement {
     aboveLayerOpacity: view.aboveLayerOpacity,
     viewport: view.viewport,
     bigMap: view.bigMap,
+    hideLowerLayers: view.hideLowerLayers,
     zoom,
     passMarks: view.passMarks,
   });
@@ -731,6 +739,15 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         brushMode={view.brushMode}
         passabilityVisible={view.passabilityVisible}
         bigMap={view.bigMap}
+        hideLowerLayers={props.hideLowerLayers ?? view.hideLowerLayers}
+        onToggleHideLowerLayers={(value): void => {
+          if (props.onToggleHideLowerLayers !== undefined) {
+            props.onToggleHideLowerLayers(value);
+            return;
+          }
+
+          props.store.setState({ ...props.store.state, hideLowerLayers: value });
+        }}
         onSelectLayer={(layerId): void => {
           if (props.onSelectLayer !== undefined) {
             props.onSelectLayer(layerId);

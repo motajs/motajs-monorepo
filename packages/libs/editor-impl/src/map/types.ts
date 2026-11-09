@@ -947,6 +947,8 @@ export interface IMapPanelViewState {
   readonly passabilityVisible: boolean;
   /** 是否处于大地图模式 */
   readonly bigMap: boolean;
+  /** 是否不绘制当前层以下的图层；默认 false，只存在于本次会话 */
+  readonly hideLowerLayers: boolean;
   /** 视口左上角所在的格子坐标 */
   readonly viewport: IMapViewport;
   /** 当前框选矩形；没有选区时为 undefined */

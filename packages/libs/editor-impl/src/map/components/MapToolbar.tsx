@@ -1,4 +1,4 @@
-import { Button, Dropdown, InputNumber, Segmented, Select, Slider, Switch, Tooltip } from 'antd';
+import { Button, Checkbox, Dropdown, InputNumber, Segmented, Select, Slider, Switch, Tooltip } from 'antd';
 import { ReactElement, useEffect, useState } from 'react';
 import {
   MAP_CELL_SIZE_LABEL,
@@ -51,6 +51,13 @@ export interface IMapToolbarProps {
   readonly passabilityVisible: boolean;
   /** 是否处于大地图模式 */
   readonly bigMap: boolean;
+  /** 是否不绘制当前层以下的图层 */
+  readonly hideLowerLayers: boolean;
+  /**
+   * 开关「隐藏更低层」
+   * @param value 为 true 时不再绘制当前层以下的图层
+   */
+  onToggleHideLowerLayers(value: boolean): void;
   /**
    * 切换当前图层
    * @param layerId 目标图层标识
@@ -510,6 +517,14 @@ export function MapToolbar(props: IMapToolbarProps): ReactElement {
               value={props.aboveLayerOpacity}
               onChange={props.onAboveLayerOpacityChange}
             />
+            <Checkbox
+              className="emap-hide-lower"
+              data-test-id="map-hide-lower"
+              checked={props.hideLowerLayers}
+              onChange={(event): void => props.onToggleHideLowerLayers(event.target.checked)}
+            >
+              隐藏更低层
+            </Checkbox>
           </span>
           <div className="emap-toolbar-group" data-test-id="map-brush-mode" data-disabled={String(!editing)}>
             <Segmented<MapBrushMode>

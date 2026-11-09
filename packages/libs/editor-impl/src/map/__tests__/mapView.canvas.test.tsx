@@ -1034,6 +1034,37 @@ describe('地图面板里的画布接线', () => {
     expect(harness.panel['store'].state.unsaved).toBe(false);
     expect(addUndo).not.toHaveBeenCalled();
   });
+
+  // 「隐藏更低层」默认关闭；勾选后画布不再收到更低层格子，且不置脏、不进撤销
+  it('勾选隐藏更低层后画布不再收到更低层格子', async () => {
+    const harness = await openPanel(createMapDocument());
+
+    await renderShell(harness);
+
+    const addUndo = vi.spyOn(harness.system.undoSystem, 'addUndoContext');
+
+    expect(harness.panel['store'].state.hideLowerLayers).toBe(false);
+
+    await act(async () => {
+      harness.panel.selectLayer('layer-upper');
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId('map-surface-stub').getAttribute('data-cell-count')).toBe('24');
+    });
+
+    fireEvent.click(screen.getByTestId('map-hide-lower'));
+
+    await waitFor(() => {
+      expect(harness.panel['store'].state.hideLowerLayers).toBe(true);
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('map-surface-stub').getAttribute('data-cell-count')).toBe('12');
+    });
+
+    expect(harness.panel['store'].state.unsaved).toBe(false);
+    expect(addUndo).not.toHaveBeenCalled();
+  });
 });
 
 describe('地图画布状态条口径', () => {

@@ -855,3 +855,48 @@ describe('buildThumbnailCells 小地图铺满（U-30）', () => {
     expect(model.cells[0].height).toBe(32);
   });
 });
+
+describe('buildMapRenderModel 隐藏更低层', () => {
+  // 当前层不是最底层且勾选隐藏：更低层直接不产出格子，而不是把不透明度设成 0
+  it('勾选后更低层不产出格子', () => {
+    const document = createMapDocument();
+    const shown = buildMapRenderModel(document, createView({ currentLayerId: 'layer-upper' }));
+    const hidden = buildMapRenderModel(document, createView({ currentLayerId: 'layer-upper', hideLowerLayers: true }));
+
+    expect(shown.cells).toHaveLength(24);
+    expect(hidden.cells).toHaveLength(12);
+    expect(hidden.cells.every((cell) => cell.key.startsWith('layer-upper:'))).toBe(true);
+    expect(hidden.cells.some((cell) => cell.key.startsWith('layer-base:'))).toBe(false);
+  });
+
+  // 当前层就是最底层时没有更低层可藏，勾选与否产出完全一致
+  it('当前层是最底层时勾选不改变结果', () => {
+    const document = createMapDocument();
+    const shown = buildMapRenderModel(document, createView({ currentLayerId: 'layer-base' }));
+    const hidden = buildMapRenderModel(document, createView({ currentLayerId: 'layer-base', hideLowerLayers: true }));
+
+    expect(hidden.cells).toHaveLength(shown.cells.length);
+    expect(hidden.cells.map((cell) => cell.key)).toEqual(shown.cells.map((cell) => cell.key));
+  });
+
+  // 没有当前层时该开关不启用，所有图层照常输出
+  it('没有当前层时勾选不改变结果', () => {
+    const document = createMapDocument();
+    const hidden = buildMapRenderModel(
+      document,
+      createView({ currentLayerId: 'layer-missing', hideLowerLayers: true }),
+    );
+
+    expect(hidden.cells).toHaveLength(24);
+    expect(hidden.cells.some((cell) => cell.key.startsWith('layer-base:'))).toBe(true);
+  });
+
+  // 缩略纹理构建路径不接收该开关：更低层仍然出现在缩略逐格数据里
+  it('缩略图不受隐藏更低层影响', () => {
+    const document = createMapDocument();
+    const thumbnail = buildThumbnailCells(document, 64, 48, 'layer-upper', 0.3);
+
+    expect(thumbnail.some((cell) => cell.key.startsWith('layer-base:'))).toBe(true);
+    expect(thumbnail.some((cell) => cell.key.startsWith('layer-upper:'))).toBe(true);
+  });
+});

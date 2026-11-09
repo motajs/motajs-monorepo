@@ -105,6 +105,7 @@ function createViewState(document: IMapDocument, overrides: Partial<IMapPanelVie
     aboveLayerOpacity: 0.3,
     passabilityVisible: false,
     bigMap: false,
+    hideLowerLayers: false,
     viewport: { left: 0, top: 0 },
     unsaved: false,
     saving: false,
