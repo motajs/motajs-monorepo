@@ -5,11 +5,11 @@ current_phase: 04.4.1
 current_phase_name: uat
 current_plan: 13
 status: Phase 04.4.1 执行中
-stopped_at: Completed 04.4.1-11-PLAN.md
-last_updated: "2026-11-09T06:37:07.800Z"
+stopped_at: 04.4.1-13 自动化闸门全绿，等待 A–H 人工验收
+last_updated: "2026-11-09T08:45:15.001Z"
 last_activity: 2026-11-09
-last_activity_desc: 04.4.1-11 完成：整张棋盘格背景、空白格不受透明度、隐藏更低层
-state_head: 56aeb699565d97853c1da9215ff444075000754d
+last_activity_desc: 04.4.1-13 自动化闸门全绿（测试 / 类型检查 / lint / 格式 / 结构门禁 / A–H / 23 个 id），等待人工验收
+state_head: 8066941767aac69646940dd979428c5011edd895
 progress:
   total_phases: 13
   completed_phases: 0
@@ -31,14 +31,32 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 07、08、09、10、11、12 已完成；下一计划 13 待简报批准）
+Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12 已收口；Plan 13 的自动化部分已跑完并全绿，只剩 A–H 人工验收与 SUMMARY 未做）
 Current Plan: 13
 Total Plans in Phase: 13
-Status: Phase 04.4.1 执行中
-Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-13）
-Last activity: 2026-11-09 - 04.4.1-11：整张棋盘格背景、空白格不受透明度、隐藏更低层
+Status: Phase 04.4.1 执行中（等待 Plan 13 人工验收）
+Next phase: 用户按 `04.4.1-13-PLAN.md` 的 A–H 清单在浏览器里点一遍；确认通过后才写 `04.4.1-13-SUMMARY.md` 并把本阶段置 Complete
+Last activity: 2026-11-09 - 04.4.1-13：全套自动化闸门复跑全绿（未改源码、未创建 SUMMARY、阶段仍 In Progress）
 
 Progress: [██████████] 97%
+
+### 04.4.1-13 自动化闸门结果（2026-11-09，Plan 13 仅完成自动化部分）
+
+| 闸门 | 结果 |
+|------|------|
+| `@motajs/editor-core test` | exit 0 — 27 个测试文件 / 207 例通过 |
+| `@motajs/editor-impl test` | exit 0 — 117 个测试文件 / 1422 例通过 |
+| `@motajs/editor-dev test` | exit 0 — 13 个测试文件 / 143 例通过 |
+| 三个 `typecheck`（core / impl / dev） | 全部 exit 0 |
+| `pnpm lint` | exit 0 — 0 error / 222 warning（warning 均为既有，非本轮引入） |
+| `pnpm format:check` | exit 0 — All matched files use Prettier code style |
+| `node scripts/verify/coreModuleState.js` | exit 0 — 真实树 341 文件、受限规则 0 条 |
+| `node scripts/verify/coreImportType.js` | exit 0 — 扫描 341 文件、import type 违规 0 条 |
+| A–H 跨计划闸门 | `A-H gate ok`（12 个子项逐项 PASS） |
+| 23 个回归 test id 闸门 | `all 23 regression ids present` |
+
+人工验收清单（A–H 九组）见 `04.4.1-13-PLAN.md` 的 Task 2；结论列由用户验收后填写。
+
 
 ## Performance Metrics
 
@@ -659,7 +677,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-09T06:37:07.096Z
-Stopped at: Completed 04.4.1-11-PLAN.md
-Resume file: None
-Next action: 向用户展示 11 项人工验收清单，等待浏览器验收结果（Task 2）；通过后才创建 04.4.1-06-SUMMARY.md 并把本阶段置 Complete
+Last session: 2026-11-09T08:45:15.001Z
+Stopped at: 04.4.1-13 自动化闸门全绿，等待 A–H 人工验收
+Resume file: .planning/phases/04.4.1-uat/04.4.1-13-PLAN.md
+Next action: 把 A–H 九组人工验收清单交给用户逐条点验收（结论列留空）；用户确认通过后才创建 `04.4.1-13-SUMMARY.md`、勾选 ROADMAP 的 13 并把阶段置 Complete
