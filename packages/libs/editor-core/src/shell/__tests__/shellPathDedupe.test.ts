@@ -779,6 +779,26 @@ describe('持有者查询（ShellSystem.findResourceTab）', () => {
     expect(core.shellSystem.findResourceTab(ENEMY_PATH)).toEqual({ tabId: blankTab, typeId: 'alpha' });
   });
 
+  // 标签换成不带路径的面板后登记被清掉：查询同一条路径返回 null
+  it('标签换成不带路径的面板后查询返回 null', async () => {
+    const core = await createCore();
+    const { type } = createCountingType('alpha', '面板 A', alphaOpenParam);
+    const plain = createPlainType('plain');
+
+    core.shellSystem.registerPanelType(type);
+    core.shellSystem.registerPanelType(plain);
+
+    const firstTab = core.shellSystem.listTabs()[0].id;
+
+    await openInTab(core, firstTab, type, HERO_PATH);
+
+    expect(core.shellSystem.findResourceTab(HERO_PATH)).toEqual({ tabId: firstTab, typeId: 'alpha' });
+
+    await openInTab(core, firstTab, plain);
+
+    expect(core.shellSystem.findResourceTab(HERO_PATH)).toBeNull();
+  });
+
   // 查询是只读的：查询前后标签列表与活动标签都不变，活动标签不会被切到持有者
   it('查询不切换活动标签', async () => {
     const core = await createCore();
