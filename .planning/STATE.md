@@ -5,10 +5,10 @@ current_phase: 04.4.1
 current_phase_name: uat
 current_plan: 18
 status: Phase Complete
-stopped_at: 04.4.1-18 完成，用户 I / J / K 人工验收通过（回复「pass」），阶段收口
-last_updated: "2026-11-09T14:15:00.000Z"
+stopped_at: Phase 04.4 追溯收口——04.4-09 标记 superseded（验收并入 04.4.1），04.4 与 04.4.1 均置 Complete，下一步 Phase 5
+last_updated: "2026-11-09T14:58:20.000Z"
 last_activity: 2026-11-09
-last_activity_desc: 04.4.1-18 收口：全量门禁与 I–L / 23-id 闸门全绿，用户回复「pass」，SUMMARY 已写、阶段置 Complete
+last_activity_desc: Phase 04.4 追溯收口：04.4-09 的验收由 04.4.1 取代并已收口（用户回复「pass」），04.4 与 04.4.1 均置 Complete
 state_head: 4e50c0b500bc507d57e5a29cf42e4dfbbb961864
 progress:
   total_phases: 13
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 04.4.1 — 地图编辑器 UAT 收尾修复（16 个有效计划全部完成并已验收；06 / 13 由 18 取代）；下一步按 ROADMAP 顺序进入 Phase 5（代码编辑）
+**Current focus:** Phase 04.4.1 — 地图编辑器 UAT 收尾修复（16 个有效计划全部完成并已验收；06 / 13 由 18 取代）；Phase 04.4 已同步收口（04.4-09 的验收由 04.4.1 取代）。下一步按 ROADMAP 顺序进入 Phase 5（代码编辑）
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — Complete（Plan 01–12、14–18 已收口；06 / 13 被 18 取代）
+Phase: 04.4.1 (uat) — Complete（Plan 01–12、14–18 已收口；06 / 13 被 18 取代；最近完成的阶段）
 Current Plan: 18（已完成；用户 I / J / K 人工验收回复「pass」）
 Total Plans in Phase: 16
-Status: Phase Complete —— 计划全部完成并已验收
-Next step: Phase 04.4.1 已收口；进入 Phase 5（代码编辑）前先讨论 / 规划
-Last activity: 2026-11-09 - 04.4.1-18：全量门禁与 I–L / 23-id 闸门全绿，用户回复「pass」，阶段收口
+Status: Phase Complete —— 04.4 与 04.4.1 均已收口（04.4 的 9/9 计划完成，04.4-09 的验收并入 04.4.1 并由 04.4.1-18 收口）
+Next step: 进入 Phase 5（代码编辑）前先讨论 / 规划
+Last activity: 2026-11-09 - Phase 04.4 追溯收口：04.4-09 标 `status: superseded`（Task 1 全量门禁 2026-11-05 完成，Task 2 人工验收并入 04.4.1，用户回复「pass」），04.4 / 04.4.1 两行进度均置 Complete
 
 Progress: [██████████] 96%
 
@@ -691,7 +691,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-09T14:15:00.000Z
-Stopped at: Completed 04.4.1-18-PLAN.md（Phase 04.4.1 Complete）
+Last session: 2026-11-09T14:58:20.000Z
+Stopped at: Phase 04.4 追溯收口完成（04.4-09 superseded；Phase 04.4 与 Phase 04.4.1 均 Complete）
 Resume file: None
-Next action: Phase 04.4.1 已收口（计划全部完成并已验收）；进入 Phase 5（代码编辑）前先按流程讨论 / 规划
+Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
