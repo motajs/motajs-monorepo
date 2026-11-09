@@ -253,6 +253,36 @@ describe('演示宿主地图适配器', () => {
     expect(saved.extra.eventLayerAlias).toBe('event');
   });
 
+  // 批量默认模板建一张：区间 1..2 按 MT${i} 展开成 MT1，文件与清单同时落地
+  it('createMaps 按默认模板建出 MT1 并追加清单', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const outcome = await capabilities.createMaps!({
+      min: 1,
+      max: 2,
+      idTemplate: 'MT${i}',
+      titleTemplate: '第 ${i} 层',
+      width: 3,
+      height: 2,
+      cellWidth: 48,
+      cellHeight: 24,
+    });
+    const summaries = (await capabilities.listMaps()).summaries;
+    const saved = await readRecord(backend, 'MT1');
+
+    expect(outcome).toEqual({ createdIds: ['MT1'] });
+    expect(summaries.map((summary) => summary.id)).toEqual(['MT1']);
+    expect(summaries[0].title).toBe('第 1 层');
+    expect(saved.title).toBe('第 1 层');
+    expect(saved.width).toBe(3);
+    expect(Object.keys(saved.layers)).toEqual(['0', '1', '2', '3', '4']);
+    expect(saved.cellWidth).toBe(48);
+    expect(saved.cellHeight).toBe(24);
+  });
+
   // 连建两张地图：五层数组互不共享引用，改第一张的格子不会影响第二张
   it('连建两张地图的五层数组互不共享引用', async () => {
     const backend = new MemoryBackend();

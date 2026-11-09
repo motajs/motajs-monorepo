@@ -61,6 +61,8 @@ export const enum MapDialogKind {
   Layer,
   /** 删除地图确认弹窗 */
   Delete,
+  /** 批量新建弹窗 */
+  BatchNew,
 }
 
 export const enum MapGestureKind {
@@ -406,6 +408,41 @@ export interface IMapCreateRequest {
   readonly height: number;
 }
 
+export interface IMapBatchEntry {
+  /** 模板展开后的地图标识；同时是文件名 */
+  readonly id: string;
+  /** 模板展开后的地图标题 */
+  readonly title: string;
+}
+
+export interface IMapBatchCreateRequest {
+  /** 区间最小值（包括） */
+  readonly min: number;
+  /** 区间最大值（不包括） */
+  readonly max: number;
+  /** id 模板；必须含 `${i}`，展开时替换成序号 */
+  readonly idTemplate: string;
+  /** 标题模板；含 `${i}` 时替换成序号，不含时整批同名 */
+  readonly titleTemplate: string;
+  /** 整批共用的地图宽度（格子数） */
+  readonly width: number;
+  /** 整批共用的地图高度（格子数） */
+  readonly height: number;
+  /** 整批共用的格子宽（像素） */
+  readonly cellWidth: number;
+  /** 整批共用的格子高（像素） */
+  readonly cellHeight: number;
+}
+
+export interface IMapBatchCreateOutcome {
+  /** 已经成功创建的地图标识，按创建顺序 */
+  readonly createdIds: readonly string[];
+  /** 写盘失败的那张地图标识；全部成功时省略 */
+  readonly failedId?: string;
+  /** 失败原因；全部成功时省略 */
+  readonly error?: string;
+}
+
 export interface IMapDataSection {
   /** 地图标识 */
   readonly id: string;
@@ -465,6 +502,13 @@ export interface IMapEditorCapabilities {
    * @returns 新建好的中立文档
    */
   createMap?(request: IMapCreateRequest): Promise<IMapDocument>;
+
+  /**
+   * 按模板批量新建地图：先全量预检，再逐张写；中途失败即停并报告已创建的 id
+   * @param request 区间、两个模板与整批共用的尺寸
+   * @returns 已创建的地图标识；中途失败时带失败 id 与原因
+   */
+  createMaps?(request: IMapBatchCreateRequest): Promise<IMapBatchCreateOutcome>;
 
   /**
    * 读取整份地图属性表
@@ -869,6 +913,8 @@ export interface IMapPanelViewState {
   readonly dialog: MapDialogKind;
   /** 受控弹窗里的错误文案；无错误时为 undefined */
   readonly dialogError?: string;
+  /** 批量新建的局部失败结果；没有局部失败时为 undefined */
+  readonly dialogPartial?: IMapBatchCreateOutcome;
   /** 删除确认弹窗当前指向的地图标识；没有待删目标时为 undefined */
   readonly deleteTargetId?: string;
   /** 删除请求是否进行中；构造初始状态与测试视图工厂都必须写 false */

@@ -17,6 +17,7 @@ import { resolveFavoriteSlotIndex } from '../model/favoriteSlot';
 import { resolveMapLayout } from '../model/layout';
 import { buildMapRenderModel } from '../model/renderModel';
 import {
+  IMapBatchCreateRequest,
   IMapCellPosition,
   IMapCreateRequest,
   IMapDocument,
@@ -37,7 +38,7 @@ import {
 import { MapCanvas } from './MapCanvas';
 import { MapBottomTabs } from './MapBottomTabs';
 import { MapFavoriteBar } from './MapFavoriteBar';
-import { MapLayerDialog, MapNewDialog } from './dialogs';
+import { MapBatchNewDialog, MapLayerDialog, MapNewDialog } from './dialogs';
 import { MapEmptyState } from './MapEmptyState';
 import { MapLayerListPage } from './MapLayerListPage';
 import { MapListDeleteDialog } from './MapListDeleteDialog';
@@ -108,6 +109,8 @@ export interface IMapPanelViewProps {
   onClearRecent?(): void;
   /** 宿主是否注入新建地图能力；缺省视为没有 */
   readonly canCreateMap?: boolean;
+  /** 宿主是否注入批量新建地图能力；缺省视为没有 */
+  readonly canCreateMaps?: boolean;
   /** 宿主是否注入地图列表写回能力；缺省视为没有 */
   readonly canSaveMapList?: boolean;
   /** 宿主是否注入只改地图标题的能力；缺省视为没有 */
@@ -227,6 +230,12 @@ export interface IMapPanelViewProps {
    * @returns 创建完成的异步结果
    */
   onCreateMap?(request: IMapCreateRequest): Promise<void>;
+  /**
+   * 提交批量新建地图请求
+   * @param request 区间、模板与尺寸
+   * @returns 创建完成的异步结果
+   */
+  onCreateMaps?(request: IMapBatchCreateRequest): Promise<void>;
   /**
    * 提交新增图层请求
    * @param layerName 用户填写的图层名
@@ -631,10 +640,12 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
         listError={view.listError}
         currentMapId={currentMapId}
         canCreateMap={props.canCreateMap ?? false}
+        canCreateMaps={props.canCreateMaps ?? false}
         canRename={props.canSaveMapTitle === true}
         canReorder={props.canSaveMapList === true}
         canDelete={props.canDeleteMap === true}
         onCreate={(): void => props.onOpenDialog?.(MapDialogKind.New)}
+        onCreateBatch={(): void => props.onOpenDialog?.(MapDialogKind.BatchNew)}
         onSelectMap={(mapId): void => props.onSelectMap?.(mapId)}
         onRenameMap={(mapId, name): string | null => props.onRenameMap?.(mapId, name) ?? null}
         onReorderMaps={(from, to): void => props.onReorderMaps?.(from, to)}
@@ -872,6 +883,17 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
           error={view.dialogError}
           onSubmit={async (request): Promise<void> => {
             await props.onCreateMap?.(request);
+          }}
+          onCancel={(): void => props.onCloseDialog?.()}
+        />
+      ) : null}
+      {view.dialog === MapDialogKind.BatchNew ? (
+        <MapBatchNewDialog
+          open
+          existingIds={view.summaries.map((summary) => summary.id)}
+          error={view.dialogError}
+          onSubmit={async (request): Promise<void> => {
+            await props.onCreateMaps?.(request);
           }}
           onCancel={(): void => props.onCloseDialog?.()}
         />

@@ -35,6 +35,8 @@ export interface IMapListPageProps {
   readonly currentMapId?: string;
   /** 宿主是否支持新建地图 */
   readonly canCreateMap: boolean;
+  /** 宿主是否支持批量新建地图；缺省视为不支持 */
+  readonly canCreateMaps?: boolean;
   /** 改名是否可用（宿主注入了 saveMapList） */
   readonly canRename: boolean;
   /** 排序是否可用（宿主注入了 saveMapList） */
@@ -43,6 +45,8 @@ export interface IMapListPageProps {
   readonly canDelete: boolean;
   /** 点页头「新建地图」：打开既有新建地图弹窗 */
   onCreate(): void;
+  /** 点页头「批量新建」：打开批量新建弹窗；缺省时不响应 */
+  onCreateBatch?(): void;
   /**
    * 点行标题：打开该地图；当前行点击无操作
    * @param mapId 目标地图标识
@@ -379,6 +383,20 @@ export function MapListPage(props: IMapListPageProps): ReactElement {
               onClick={props.onCreate}
             >
               新建地图
+            </Button>
+          </span>
+        </Tooltip>
+        <Tooltip title={props.canCreateMaps === true ? undefined : '当前项目不支持批量新建地图。'}>
+          <span className="emap-tooltip-wrap">
+            <Button
+              size="small"
+              autoInsertSpace={false}
+              disabled={props.canCreateMaps !== true}
+              title={props.canCreateMaps === true ? undefined : '当前项目不支持批量新建地图。'}
+              data-test-id="map-list-batch"
+              onClick={(): void => props.onCreateBatch?.()}
+            >
+              批量新建
             </Button>
           </span>
         </Tooltip>

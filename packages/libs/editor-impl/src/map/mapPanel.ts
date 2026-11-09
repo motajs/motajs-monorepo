@@ -71,6 +71,7 @@ import {
 } from './model/tilePreferences';
 import { validateLayerName, validateMapId, validateMapName, validateMapSize } from './model/validation';
 import {
+  IMapBatchCreateRequest,
   IMapCellChange,
   IMapCellPosition,
   IMapCellsUndoData,
@@ -518,6 +519,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
           void this.answerCloseDialog(choice);
         },
         canCreateMap: this.capabilities.createMap !== undefined,
+        canCreateMaps: this.capabilities.createMaps !== undefined,
         canSaveMapList: this.capabilities.saveMapList !== undefined,
         canSaveMapTitle: this.capabilities.saveMapTitle !== undefined,
         canDeleteMap: this.capabilities.deleteMap !== undefined,
@@ -581,6 +583,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
         onToggleBigMap: (value): void => this.setBigMap(value),
         onSetViewport: (left, top): void => this.setViewport(left, top),
         onCreateMap: (request): Promise<void> => this.createMap(request),
+        onCreateMaps: (request): Promise<void> => this.createMaps(request),
         onAddLayer: (layerName): Promise<void> => this.addLayer(layerName),
         onPropertyChange: (path, value): void => this.commitProperty(path, value),
         onPropertiesRetry: (): void => {
@@ -1106,6 +1109,39 @@ export class MapPanel implements IEditorPanel, IMapPanel {
       await this.loadSummaries();
     } catch (error) {
       if (token === this.loadToken) this.publish({ dialogError: toErrorMessage(error) });
+    } finally {
+      this.creating = false;
+    }
+  }
+
+  /**
+   * 调宿主批量新建地图；成功后刷新清单、关闭弹窗并打开第一张新图
+   * @param request 区间、模板与整批共用的尺寸
+   */
+  async createMaps(request: IMapBatchCreateRequest): Promise<void> {
+    if (this.capabilities.createMaps === undefined) {
+      this.publish({ dialogError: '当前项目不支持批量新建地图。' });
+      return;
+    }
+
+    if (this.isDirty() && !(await this.save())) return;
+
+    this.creating = true;
+    this.publish({ dialogError: undefined, error: undefined, notice: undefined });
+
+    try {
+      const outcome = await this.capabilities.createMaps(request);
+      const first = outcome.createdIds[0];
+
+      this.creating = false;
+      this.closeDialog();
+      await this.loadSummaries();
+
+      if (first !== undefined) await this.openMap(first);
+
+      this.publish({ notice: `已批量创建 ${outcome.createdIds.length} 张地图` });
+    } catch (error) {
+      this.publish({ dialogError: toErrorMessage(error) });
     } finally {
       this.creating = false;
     }

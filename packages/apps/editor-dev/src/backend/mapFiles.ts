@@ -1,5 +1,7 @@
 import { IEditorFileSystem } from '@motajs/editor-core';
 import {
+  IMapBatchCreateOutcome,
+  IMapBatchCreateRequest,
   IMapCreateRequest,
   IMapDataSection,
   IMapDocument,
@@ -11,6 +13,7 @@ import {
   IMapTileGroup,
   MAP_CELL_SIZE,
   MAP_DEFAULT_LAYER_ALIASES,
+  resolveBatchEntries,
   validateMapId,
 } from '@motajs/editor-impl/map';
 import { ITableSchemaNode, parseTableText, serializeTableText } from '@motajs/editor-impl/shared';
@@ -481,9 +484,16 @@ async function writeSummaries(backend: IEditorFileSystem, summaries: readonly IM
  * 造一个新地图记录：按默认别名造五层全 0、别名逐个写进别名表、事件层默认落在 `event` 层、两个不展示域为空
  * @param id 新地图标识
  * @param request 标题与尺寸
+ * @param cellWidth 格子宽（像素）；缺省 32
+ * @param cellHeight 格子高（像素）；缺省 32
  * @returns 新地图记录
  */
-function createNewRecord(id: string, request: IMapCreateRequest): IMapFileRecord {
+function createNewRecord(
+  id: string,
+  request: IMapCreateRequest,
+  cellWidth: number = MAP_CELL_SIZE,
+  cellHeight: number = MAP_CELL_SIZE,
+): IMapFileRecord {
   if (request.width <= 0 || request.height <= 0) throw new Error('新地图的宽高必须是正整数');
 
   const count = request.width * request.height;
@@ -508,6 +518,8 @@ function createNewRecord(id: string, request: IMapCreateRequest): IMapFileRecord
     properties: {},
     events: {},
     extra: { eventLayerAlias: 'event' },
+    cellWidth,
+    cellHeight,
   };
 }
 
@@ -699,6 +711,30 @@ export function createMapCapabilities(
     return toMapDocument(record, tileGroups);
   };
 
+  const createMaps = async (request: IMapBatchCreateRequest): Promise<IMapBatchCreateOutcome> => {
+    const summaries = (await readSummaries(backend)).summaries;
+    const entries = resolveBatchEntries(request);
+    const createdIds: string[] = [];
+    const createdSummaries: IMapSummary[] = [];
+
+    for (const entry of entries) {
+      const record = createNewRecord(
+        entry.id,
+        { id: entry.id, title: entry.title, width: request.width, height: request.height },
+        request.cellWidth,
+        request.cellHeight,
+      );
+
+      await writeMapRecord(backend, entry.id, record);
+      createdIds.push(entry.id);
+      createdSummaries.push({ id: entry.id, title: entry.title });
+    }
+
+    await writeSummaries(backend, [...summaries, ...createdSummaries]);
+
+    return { createdIds };
+  };
+
   const readProperties = async (mapId: string): Promise<Record<string, unknown>> => {
     const record = await readMapRecord(backend, mapId);
 
@@ -742,6 +778,7 @@ export function createMapCapabilities(
     saveMapTitle,
     deleteMap,
     createMap,
+    createMaps,
     readProperties,
     saveMapProperties,
     resolveMapPath,

@@ -23,3 +23,4 @@ export * from './favoriteSlot';
 export * from './mapImageSources';
 export * from './canvasBox';
 export * from './layerNames';
+export * from './batchCreate';
