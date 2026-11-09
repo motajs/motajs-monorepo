@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 14
+current_plan: 15
 status: Phase 04.4.1 执行中
-stopped_at: 04.4.1-14 第二批命名登记 I–L 完成，等待 15
-last_updated: "2026-11-09T09:06:00.000Z"
+stopped_at: Completed 04.4.1-15-PLAN.md
+last_updated: "2026-11-09T12:29:39.705Z"
 last_activity: 2026-11-09
 last_activity_desc: 04.4.1-14 完成第二批命名登记（I–L），六项自动化校验全绿，packages 零改动
-state_head: 8066941767aac69646940dd979428c5011edd895
+state_head: ba91b04fd8ee98df57986ac3f473677c080ebabf
 progress:
   total_phases: 13
   completed_phases: 0
-  total_plans: 235
-  completed_plans: 227
+  total_plans: 239
+  completed_plans: 228
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12 已收口；Plan 14 命名登记完成；13 已由 18 取代）
-Current Plan: 14
+Current Plan: 15
 Total Plans in Phase: 16
 Status: Phase 04.4.1 执行中（等待 Plan 15）
 Next phase: 执行 `04.4.1-15-PLAN.md`（宿主可配置的新建地图默认尺寸），随后 16 / 17 / 18
@@ -56,7 +56,6 @@ Progress: [██████████] 98%
 | 23 个回归 test id 闸门 | `all 23 regression ids present` |
 
 人工验收清单（A–H 九组）见 `04.4.1-13-PLAN.md` 的 Task 2；结论列由用户验收后填写。
-
 
 ## Performance Metrics
 
@@ -238,6 +237,7 @@ Progress: [██████████] 98%
 | Phase 04.4.1 P10 | 12min | 3 tasks | 12 files |
 | Phase 04.4.1 P11 | 18 | 3 tasks | 16 files |
 | Phase 04.4.1 P14 | 6 min | 3 tasks | 1 files |
+| Phase 04.4.1 P15 | 11 min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -640,6 +640,8 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 04.4.1-10: MapListPage 与视图的批量入口 props 设为可选，既有直接渲染用例无需补参数
 - [Phase 04.4.1]: 04.4.1-11: 棋盘格收成渲染模型里的 background 矩形，画布一次铺完；颜色由方块坐标奇偶决定
 - [Phase 04.4.1]: 04.4.1-11: 空白格 opacity 恒为 1，有图 / 缺图格才取图层不透明度；隐藏更低层是跳过更低层而不是 alpha 0
+- [Phase 04.4.1]: IMapDefaultSize 四个成员写成可选 readonly，用 ?? 逐字段回落，支持只配一部分
+- [Phase 04.4.1]: 单张新建弹窗只预填宽高，格尺寸由宿主写盘时套用；批量弹窗四个值都可编辑
 
 ### Pending Todos
 
@@ -680,7 +682,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-09T09:06:00.000Z
-Stopped at: 04.4.1-14 第二批命名登记 I–L 完成，等待 15
-Resume file: .planning/phases/04.4.1-uat/04.4.1-15-PLAN.md
+Last session: 2026-11-09T12:29:38.988Z
+Stopped at: Completed 04.4.1-15-PLAN.md
+Resume file: None
 Next action: 执行 `04.4.1-15-PLAN.md`（宿主可配置的新建地图默认尺寸），随后 16 / 17 / 18；18 收口时按 `INTERFACE-NAME-FOLLOWUP-2.md` 验收
