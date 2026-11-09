@@ -3,13 +3,13 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 16
+current_plan: 17
 status: Phase 04.4.1 执行中
-stopped_at: Completed 04.4.1-16-PLAN.md
-last_updated: "2026-11-09T12:45:59.028Z"
+stopped_at: Completed 04.4.1-17-PLAN.md
+last_updated: "2026-11-09T13:01:12.000Z"
 last_activity: 2026-11-09
-last_activity_desc: 04.4.1-14 完成第二批命名登记（I–L），六项自动化校验全绿，packages 零改动
-state_head: 3663cb4dd9d19f5a7d5caa32cf91f7e5411de1f7
+last_activity_desc: 04.4.1-17 完成跨面板「已打开」提示，三包测试与 typecheck 全绿
+state_head: 77649f82984daf23840f84331a1d9e70fc9ff9d0
 progress:
   total_phases: 13
   completed_phases: 0
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12 已收口；Plan 14 命名登记完成；13 已由 18 取代）
-Current Plan: 16
+Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12、14、15、16、17 已收口；13 已由 18 取代）
+Current Plan: 17
 Total Plans in Phase: 16
-Status: Phase 04.4.1 执行中（等待 Plan 15）
-Next phase: 执行 `04.4.1-15-PLAN.md`（宿主可配置的新建地图默认尺寸），随后 16 / 17 / 18
-Last activity: 2026-11-09 - 04.4.1-14：第二批命名登记 I–L 落盘，六项自动化校验全绿，packages 零改动
+Status: Phase 04.4.1 执行中（等待 Plan 18 收口）
+Next phase: 执行 `04.4.1-18-PLAN.md`（收口、取代 13、全量门禁与新人工验收清单）
+Last activity: 2026-11-09 - 04.4.1-17：跨面板「已打开」提示完成，三包测试与 typecheck 全绿
 
 Progress: [██████████] 98%
 
@@ -239,6 +239,7 @@ Progress: [██████████] 98%
 | Phase 04.4.1 P14 | 6 min | 3 tasks | 1 files |
 | Phase 04.4.1 P15 | 11 min | 3 tasks | 9 files |
 | Phase 04.4.1 P16 | 11min | 2 tasks | 4 files |
+| Phase 04.4.1 P17 | 13min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -252,6 +253,8 @@ Recent decisions affecting current work:
 - [Roadmap v1.0]: CORE-01（通用 fs 接口）并入 Phase 1——外壳与接口同为最底层地基，避免把「只定义接口」单列成一个空阶段。
 - [Phase 04.4.1]: 04.4.1-14: 第二批命名 I–L 按 2026-11-09 用户对话确认为已确认；登记表是 15–18 的唯一名字来源，packages 零改动
 - [Phase 04.4.1]: 04.4.1-14: K 节明确 `findResourceTab` 是本批唯一新增的 editor-core 公共 API，避免后续计划顺手扩大 core 契约
+- [Phase 04.4.1]: 04.4.1-17: `ShellSystem.findResourceTab` 是只读查询，复用既有 `normalizeResourcePath` 与 `findTabByPath`，不改变 `openPanelInTab` 的真/假语义与去重行为
+- [Phase 04.4.1]: 04.4.1-17: 跨面板提示只在持有者 `typeId` ≠ 所选 `type.id` 且打开成功时发出；同类型、无查询能力、空结果、未注册类型与打开失败都有明确降级
 - [Phase 05.3]: `editor-core` 的 `window` 门禁豁免；`editor-impl` 对外 subpath 为 `.` / `./code` / `./table` / `./map` / `./asset` / `./shell` / `./react`。
 - [Phase 02]: 02-04: schema 缺失或非对象 → 空态（正文「尚未定义任何字段。」）；是对象但无 properties → 回退用数据自身键作叶子行（must_haves 真值 35 与 Task 2 action 两处要求的取舍）
 - [Phase 02]: 02-04: TablePanelStatus / ITableGridProps 落在 TableGrid.tsx（types.ts 不在 files_modified；且避免 TableGrid ↔ tablePanel 环依赖）
