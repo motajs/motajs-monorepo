@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 10
+current_plan: 11
 status: Phase 04.4.1 执行中
-stopped_at: Completed 04.4.1-09-PLAN.md
-last_updated: "2026-11-07T08:26:01.312Z"
-last_activity: 2026-11-07
-last_activity_desc: 04.4.1-09 完成：新建地图由作者输入 id（默认 MT0，三层校验，冲突不改号）
-state_head: 36dadc3ee9e7c0ac7e765a7973ef5663057bee55
+stopped_at: Completed 04.4.1-10-PLAN.md
+last_updated: "2026-11-09T06:12:48.989Z"
+last_activity: 2026-11-09
+last_activity_desc: 04.4.1-10 完成：批量新建（两个模板、冲突零写盘、中途失败报告已创建 id）
+state_head: 93a0bc9b6633da5848ce7a39776bc8ac56dcd51d
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 235
-  completed_plans: 224
+  completed_plans: 225
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 08、09、12 已完成；下一计划 10 待简报批准）
-Current Plan: 10
+Phase: 04.4.1 (uat) — IN PROGRESS（Plan 08、09、10、12 已完成；下一计划 11 待简报批准）
+Current Plan: 11
 Total Plans in Phase: 12
 Status: Phase 04.4.1 执行中
-Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-10）
-Last activity: 2026-11-07 - 04.4.1-09：新建地图由作者输入 id（默认 MT0，三层校验，冲突不改号）
+Next phase: /gsd-execute-phase 04.4.1（下一计划 04.4.1-11）
+Last activity: 2026-11-09 - 04.4.1-10：批量新建（两个模板、冲突零写盘、中途失败报告已创建 id）
 
 Progress: [██████████] 97%
 
@@ -217,6 +217,7 @@ Progress: [██████████] 97%
 | Phase 04.4.1 P08 | 1h 1m | 3 tasks | 41 files |
 | Phase 04.4.1 P12 | 13 min | 2 tasks | 3 files |
 | Phase 04.4.1 P09 | 25 min | 3 tasks | 11 files |
+| Phase 04.4.1 P10 | 12min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -609,6 +610,12 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 04.4.1-09: 地图 id 的唯一校验入口是 validateMapId（空 / 点开头 / 字符集 / 长度 / 忽略大小写冲突），弹窗、面板、宿主三层复用同一口径
 - [Phase 04.4.1]: 04.4.1-09: 删除宿主自动编号 createMapId；冲突比较忽略大小写，但写进文件名与文件内容的 id 始终保留作者输入的原大小写
 - [Phase 04.4.1]: 04.4.1-09: 默认 MT0 只是预填值；与现有 id 冲突时照常报错，不自动改成下一个可用编号，作者必须手动改
+- [Phase 04.4.1]: 04.4.1-10: IMapBatchCreateOutcome 直接作为弹窗 partial prop，不另造同义类型
+- [Phase 04.4.1]: 04.4.1-10: 视图状态新增 dialogPartial，与 dialogError 并列并在开关弹窗时清空
+- [Phase 04.4.1]: 04.4.1-10: 宿主对展开后的每个 id 再跑 validateMapId，把字符集 / 长度 / 点开头挡在写盘前
+- [Phase 04.4.1]: 04.4.1-10: 标题模板允许不含 ${i}；id 模板不含 ${i} 时弹窗与面板两层都拒绝
+- [Phase 04.4.1]: 04.4.1-10: createNewRecord 接收整批共用的格宽格高，缺省仍是 32，单张新建行为不变
+- [Phase 04.4.1]: 04.4.1-10: MapListPage 与视图的批量入口 props 设为可选，既有直接渲染用例无需补参数
 
 ### Pending Todos
 
@@ -649,7 +656,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-07T08:26:00.159Z
-Stopped at: Completed 04.4.1-09-PLAN.md
+Last session: 2026-11-09T06:12:48.365Z
+Stopped at: Completed 04.4.1-10-PLAN.md
 Resume file: None
 Next action: 向用户展示 11 项人工验收清单，等待浏览器验收结果（Task 2）；通过后才创建 04.4.1-06-SUMMARY.md 并把本阶段置 Complete
