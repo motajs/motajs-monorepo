@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 15
+current_plan: 16
 status: Phase 04.4.1 执行中
-stopped_at: Completed 04.4.1-15-PLAN.md
-last_updated: "2026-11-09T12:29:39.705Z"
+stopped_at: Completed 04.4.1-16-PLAN.md
+last_updated: "2026-11-09T12:45:59.028Z"
 last_activity: 2026-11-09
 last_activity_desc: 04.4.1-14 完成第二批命名登记（I–L），六项自动化校验全绿，packages 零改动
-state_head: ba91b04fd8ee98df57986ac3f473677c080ebabf
+state_head: 3663cb4dd9d19f5a7d5caa32cf91f7e5411de1f7
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 239
-  completed_plans: 228
+  completed_plans: 229
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12 已收口；Plan 14 命名登记完成；13 已由 18 取代）
-Current Plan: 15
+Current Plan: 16
 Total Plans in Phase: 16
 Status: Phase 04.4.1 执行中（等待 Plan 15）
 Next phase: 执行 `04.4.1-15-PLAN.md`（宿主可配置的新建地图默认尺寸），随后 16 / 17 / 18
@@ -238,6 +238,7 @@ Progress: [██████████] 98%
 | Phase 04.4.1 P11 | 18 | 3 tasks | 16 files |
 | Phase 04.4.1 P14 | 6 min | 3 tasks | 1 files |
 | Phase 04.4.1 P15 | 11 min | 3 tasks | 9 files |
+| Phase 04.4.1 P16 | 11min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -642,6 +643,7 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 04.4.1-11: 空白格 opacity 恒为 1，有图 / 缺图格才取图层不透明度；隐藏更低层是跳过更低层而不是 alpha 0
 - [Phase 04.4.1]: IMapDefaultSize 四个成员写成可选 readonly，用 ?? 逐字段回落，支持只配一部分
 - [Phase 04.4.1]: 单张新建弹窗只预填宽高，格尺寸由宿主写盘时套用；批量弹窗四个值都可编辑
+- [Phase 04.4.1]: 04.4.1-16: 按钮禁选规则只写 editor-impl 的 global.css，入口仅做包根副作用导入 — antd 弹窗 portal 到 body，必须文档级选择器；两套宿主共用同一份文件，避免规则体分裂
 
 ### Pending Todos
 
@@ -682,7 +684,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-09T12:29:38.988Z
-Stopped at: Completed 04.4.1-15-PLAN.md
+Last session: 2026-11-09T12:45:58.315Z
+Stopped at: Completed 04.4.1-16-PLAN.md
 Resume file: None
 Next action: 执行 `04.4.1-15-PLAN.md`（宿主可配置的新建地图默认尺寸），随后 16 / 17 / 18；18 收口时按 `INTERFACE-NAME-FOLLOWUP-2.md` 验收
