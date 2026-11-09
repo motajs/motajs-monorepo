@@ -283,6 +283,113 @@ describe('演示宿主地图适配器', () => {
     expect(saved.cellHeight).toBe(24);
   });
 
+  // 与现有 id 忽略大小写冲突：整批拒绝，不写任何文件、清单不变
+  it('createMaps 与现有 id 忽略大小写冲突时零写盘', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, [createRecord()]);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(
+      capabilities.createMaps!({
+        min: 1,
+        max: 2,
+        idTemplate: 'M${i}',
+        titleTemplate: '第 ${i} 层',
+        width: 3,
+        height: 2,
+        cellWidth: 32,
+        cellHeight: 32,
+      }),
+    ).rejects.toThrow(/已存在/);
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual(['m1']);
+    await expect(backend.readFile('content/map/M1.json')).rejects.toThrow();
+  });
+
+  // 批内重复同样整体拒绝：模板不展开时两张都叫 MT1，零写盘
+  it('createMaps 批内重复时零写盘', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(
+      capabilities.createMaps!({
+        min: 1,
+        max: 3,
+        idTemplate: 'MT1',
+        titleTemplate: '第 ${i} 层',
+        width: 3,
+        height: 2,
+        cellWidth: 32,
+        cellHeight: 32,
+      }),
+    ).rejects.toThrow(/已存在/);
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual([]);
+    await expect(backend.readFile('content/map/MT1.json')).rejects.toThrow();
+  });
+
+  // 区间与尺寸非法时在写盘前拒绝
+  it('createMaps 拒绝非法区间与尺寸', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const base = {
+      min: 1,
+      max: 2,
+      idTemplate: 'MT${i}',
+      titleTemplate: '第 ${i} 层',
+      width: 3,
+      height: 2,
+      cellWidth: 32,
+      cellHeight: 32,
+    };
+
+    await expect(capabilities.createMaps!({ ...base, min: 2, max: 2 })).rejects.toThrow(/区间/);
+    await expect(capabilities.createMaps!({ ...base, width: 0 })).rejects.toThrow(/宽度/);
+    await expect(capabilities.createMaps!({ ...base, cellWidth: 0 })).rejects.toThrow(/格子宽/);
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual([]);
+  });
+
+  // 模板展开后的 id 仍要过字符集校验；不合格整批拒绝
+  it('createMaps 拒绝展开后不合法的 id', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+
+    await expect(
+      capabilities.createMaps!({
+        min: 1,
+        max: 2,
+        idTemplate: 'bad id${i}',
+        titleTemplate: '第 ${i} 层',
+        width: 3,
+        height: 2,
+        cellWidth: 32,
+        cellHeight: 32,
+      }),
+    ).rejects.toThrow(/只能包含字母/);
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual([]);
+  });
+
   // 连建两张地图：五层数组互不共享引用，改第一张的格子不会影响第二张
   it('连建两张地图的五层数组互不共享引用', async () => {
     const backend = new MemoryBackend();

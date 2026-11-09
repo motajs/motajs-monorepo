@@ -38,6 +38,7 @@ import { setByFieldPath } from '../shared/schemaForm/model/fieldPath';
 import { buildTableTree } from '../shared/schemaForm/model/traversal';
 import { ITableRowNode, ITableSchemaNode } from '../shared/schemaForm/types';
 import { MapPanelView } from './components/MapPanelView';
+import { collectBatchConflicts, hasMapIndexToken, resolveBatchEntries } from './model/batchCreate';
 import { buildClearWrites, buildPasteWrites, copyMapRegion } from './model/clipboard';
 import { isMapDataDirty, isMapPropertiesDirty } from './model/dirty';
 import { MapImageSourceStore } from './model/mapImageSources';
@@ -1121,6 +1122,27 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   async createMaps(request: IMapBatchCreateRequest): Promise<void> {
     if (this.capabilities.createMaps === undefined) {
       this.publish({ dialogError: '当前项目不支持批量新建地图。' });
+      return;
+    }
+
+    if (!hasMapIndexToken(request.idTemplate)) {
+      this.publish({ dialogError: 'id 模板必须包含 ${i}，它会被替换成序号。' });
+      return;
+    }
+
+    if (!Number.isInteger(request.min) || !Number.isInteger(request.max) || request.min >= request.max) {
+      this.publish({ dialogError: '批量新建的区间必须是整数，且最小值小于最大值。' });
+      return;
+    }
+
+    const entries = resolveBatchEntries(request);
+    const conflicts = collectBatchConflicts(
+      entries,
+      this.store.state.summaries.map((summary) => summary.id),
+    );
+
+    if (conflicts.length > 0) {
+      this.publish({ dialogError: `地图 id 已存在（不区分大小写）：${conflicts.join('、')}。` });
       return;
     }
 

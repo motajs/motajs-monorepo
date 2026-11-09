@@ -13,6 +13,15 @@ export const MAP_BATCH_ID_TEMPLATE_DEFAULT = 'MT${i}';
 export const MAP_BATCH_TITLE_TEMPLATE_DEFAULT = '第 ${i} 层';
 
 /**
+ * 判断模板是否含序号占位符；id 模板不含时输入阶段就必须报错
+ * @param template 模板文本
+ * @returns 含占位符时为 true
+ */
+export function hasMapIndexToken(template: string): boolean {
+  return template.includes(MAP_BATCH_INDEX_TOKEN);
+}
+
+/**
  * 把一个模板里的序号占位符替换成给定序号
  * @param template 模板文本
  * @param index 要替换进去的序号
@@ -38,4 +47,28 @@ export function resolveBatchEntries(request: IMapBatchCreateRequest): IMapBatchE
   }
 
   return entries;
+}
+
+/**
+ * 收集与现有 id 冲突、以及本批内部重复的 id；比较忽略大小写，有任意一条就整体拒绝
+ * @param entries 模板展开后的条目
+ * @param existingIds 现有地图 id
+ * @returns 冲突的 id（保留条目里的原大小写）；没有冲突时为空数组
+ */
+export function collectBatchConflicts(
+  entries: readonly IMapBatchEntry[],
+  existingIds: readonly string[],
+): readonly string[] {
+  const known: Set<string> = new Set(existingIds.map((id: string) => id.toLowerCase()));
+  const conflicts: string[] = [];
+
+  for (const entry of entries) {
+    const key = entry.id.toLowerCase();
+
+    if (known.has(key)) conflicts.push(entry.id);
+
+    known.add(key);
+  }
+
+  return conflicts;
 }

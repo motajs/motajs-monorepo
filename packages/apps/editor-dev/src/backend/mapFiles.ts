@@ -13,6 +13,7 @@ import {
   IMapTileGroup,
   MAP_CELL_SIZE,
   MAP_DEFAULT_LAYER_ALIASES,
+  collectBatchConflicts,
   resolveBatchEntries,
   validateMapId,
 } from '@motajs/editor-impl/map';
@@ -712,8 +713,35 @@ export function createMapCapabilities(
   };
 
   const createMaps = async (request: IMapBatchCreateRequest): Promise<IMapBatchCreateOutcome> => {
+    if (!Number.isInteger(request.min) || !Number.isInteger(request.max) || request.min >= request.max) {
+      throw new Error('批量新建的区间必须是整数，且最小值小于最大值。');
+    }
+
+    if (!Number.isInteger(request.width) || request.width <= 0) throw new Error('批量新建的宽度必须是正整数。');
+    if (!Number.isInteger(request.height) || request.height <= 0) throw new Error('批量新建的高度必须是正整数。');
+    if (!Number.isInteger(request.cellWidth) || request.cellWidth <= 0)
+      throw new Error('批量新建的格子宽必须是正整数。');
+    if (!Number.isInteger(request.cellHeight) || request.cellHeight <= 0) {
+      throw new Error('批量新建的格子高必须是正整数。');
+    }
+
     const summaries = (await readSummaries(backend)).summaries;
+    const existingIds = summaries.map((summary) => summary.id);
     const entries = resolveBatchEntries(request);
+
+    for (const entry of entries) {
+      const idMessage = validateMapId(entry.id, []);
+
+      if (idMessage !== null) throw new Error(`${entry.id}：${idMessage}`);
+      if (entry.title.trim().length === 0) throw new Error(`地图标题不能为空：${entry.id}`);
+    }
+
+    const conflicts = collectBatchConflicts(entries, existingIds);
+
+    if (conflicts.length > 0) {
+      throw new Error(`地图 id 已存在（不区分大小写）：${conflicts.join('、')}。`);
+    }
+
     const createdIds: string[] = [];
     const createdSummaries: IMapSummary[] = [];
 
