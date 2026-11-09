@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 04.4.1
 current_phase_name: uat
-current_plan: 13
+current_plan: 14
 status: Phase 04.4.1 执行中
-stopped_at: 04.4.1-13 自动化闸门全绿，等待 A–H 人工验收
-last_updated: "2026-11-09T08:45:15.001Z"
+stopped_at: 04.4.1-14 第二批命名登记 I–L 完成，等待 15
+last_updated: "2026-11-09T09:06:00.000Z"
 last_activity: 2026-11-09
-last_activity_desc: 04.4.1-13 自动化闸门全绿（测试 / 类型检查 / lint / 格式 / 结构门禁 / A–H / 23 个 id），等待人工验收
+last_activity_desc: 04.4.1-14 完成第二批命名登记（I–L），六项自动化校验全绿，packages 零改动
 state_head: 8066941767aac69646940dd979428c5011edd895
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 235
-  completed_plans: 226
+  completed_plans: 227
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -31,14 +31,14 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12 已收口；Plan 13 的自动化部分已跑完并全绿，只剩 A–H 人工验收与 SUMMARY 未做）
-Current Plan: 13
-Total Plans in Phase: 13
-Status: Phase 04.4.1 执行中（等待 Plan 13 人工验收）
-Next phase: 用户按 `04.4.1-13-PLAN.md` 的 A–H 清单在浏览器里点一遍；确认通过后才写 `04.4.1-13-SUMMARY.md` 并把本阶段置 Complete
-Last activity: 2026-11-09 - 04.4.1-13：全套自动化闸门复跑全绿（未改源码、未创建 SUMMARY、阶段仍 In Progress）
+Phase: 04.4.1 (uat) — IN PROGRESS（Plan 01–12 已收口；Plan 14 命名登记完成；13 已由 18 取代）
+Current Plan: 14
+Total Plans in Phase: 16
+Status: Phase 04.4.1 执行中（等待 Plan 15）
+Next phase: 执行 `04.4.1-15-PLAN.md`（宿主可配置的新建地图默认尺寸），随后 16 / 17 / 18
+Last activity: 2026-11-09 - 04.4.1-14：第二批命名登记 I–L 落盘，六项自动化校验全绿，packages 零改动
 
-Progress: [██████████] 97%
+Progress: [██████████] 98%
 
 ### 04.4.1-13 自动化闸门结果（2026-11-09，Plan 13 仅完成自动化部分）
 
@@ -237,6 +237,7 @@ Progress: [██████████] 97%
 | Phase 04.4.1 P09 | 25 min | 3 tasks | 11 files |
 | Phase 04.4.1 P10 | 12min | 3 tasks | 12 files |
 | Phase 04.4.1 P11 | 18 | 3 tasks | 16 files |
+| Phase 04.4.1 P14 | 6 min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -248,6 +249,8 @@ Recent decisions affecting current work:
 - [Milestone v1.0, 2026-10-09]: 旧里程碑阶段全部作废，归档至 `.planning/milestones/archived-20261009-phases/`；本里程碑 Phase 重新从 1 编号。
 - [Roadmap v1.0]: `editor-core` 只定义接口（含通用 fs 接口 CORE-01），`editor-impl` 写默认实现；外壳先行（SHELL-01），能力顺序 table → asset → map → code → event。
 - [Roadmap v1.0]: CORE-01（通用 fs 接口）并入 Phase 1——外壳与接口同为最底层地基，避免把「只定义接口」单列成一个空阶段。
+- [Phase 04.4.1]: 04.4.1-14: 第二批命名 I–L 按 2026-11-09 用户对话确认为已确认；登记表是 15–18 的唯一名字来源，packages 零改动
+- [Phase 04.4.1]: 04.4.1-14: K 节明确 `findResourceTab` 是本批唯一新增的 editor-core 公共 API，避免后续计划顺手扩大 core 契约
 - [Phase 05.3]: `editor-core` 的 `window` 门禁豁免；`editor-impl` 对外 subpath 为 `.` / `./code` / `./table` / `./map` / `./asset` / `./shell` / `./react`。
 - [Phase 02]: 02-04: schema 缺失或非对象 → 空态（正文「尚未定义任何字段。」）；是对象但无 properties → 回退用数据自身键作叶子行（must_haves 真值 35 与 Task 2 action 两处要求的取舍）
 - [Phase 02]: 02-04: TablePanelStatus / ITableGridProps 落在 TableGrid.tsx（types.ts 不在 files_modified；且避免 TableGrid ↔ tablePanel 环依赖）
@@ -677,7 +680,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-09T08:45:15.001Z
-Stopped at: 04.4.1-13 自动化闸门全绿，等待 A–H 人工验收
-Resume file: .planning/phases/04.4.1-uat/04.4.1-13-PLAN.md
-Next action: 把 A–H 九组人工验收清单交给用户逐条点验收（结论列留空）；用户确认通过后才创建 `04.4.1-13-SUMMARY.md`、勾选 ROADMAP 的 13 并把阶段置 Complete
+Last session: 2026-11-09T09:06:00.000Z
+Stopped at: 04.4.1-14 第二批命名登记 I–L 完成，等待 15
+Resume file: .planning/phases/04.4.1-uat/04.4.1-15-PLAN.md
+Next action: 执行 `04.4.1-15-PLAN.md`（宿主可配置的新建地图默认尺寸），随后 16 / 17 / 18；18 收口时按 `INTERFACE-NAME-FOLLOWUP-2.md` 验收

@@ -837,7 +837,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.2. 面板内容解耦与文件资源管理器 (INSERTED) | 20/21 | In Progress|  |
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
 | 4.4. 地图编辑器细节收尾 (INSERTED) | 9/9 | In Progress|  |
-| 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 11/12 | In Progress|  |
+| 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 11/17 | In Progress|  |
 | 5. 代码编辑 | 0/TBD | Not started | - |
 | 6. 事件编辑器 | 0/TBD | Not started | - |
 
@@ -846,7 +846,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 **Goal:** 地图编辑器能同时打开多张图、同一张图始终只有一个编辑者；图层名在界面上看得懂、改名框排得下；新建地图自带五层，并且作者能指定（或取消）事件层、该选择能随地图保存。
 **Requirements**: D-01（多开与同名跳转）、D-02（显示名映射与别名编辑）、D-03（默认五层）、D-04（自建层 layerN）、D-05（事件层三态）、D-06（extra.eventLayerAlias）、D-07（事件层让通行规则生效）、D-08（改名框布局）、D-09（范围排除）
 **Depends on:** Phase 04.4
-**Plans:** 11/12 plans executed
+**Plans:** 12/17 plans executed
 
 Plans:
 
@@ -856,7 +856,12 @@ Plans:
 - [x] 04.4.1-10-PLAN.md
 - [x] 04.4.1-11-PLAN.md
 - [x] 04.4.1-12-PLAN.md
-- [ ] 04.4.1-13-PLAN.md
+- [ ] 04.4.1-13-PLAN.md — 已由 18 取代（status: superseded）
+- [x] 04.4.1-14-PLAN.md — 第二批命名与接口登记（只写文档，状态已确认（2026-11-09 对话确认））
+- [ ] 04.4.1-15-PLAN.md — 宿主可配置的新建地图默认尺寸
+- [ ] 04.4.1-16-PLAN.md — 可交互按钮禁止选中文本
+- [ ] 04.4.1-17-PLAN.md — 跨面板「已打开」提示
+- [ ] 04.4.1-18-PLAN.md — 收口（取代 13）、全量门禁与新人工验收清单
 
 **Wave 1**
 
@@ -880,3 +885,20 @@ Plans:
 - [ ] 04.4.1-06-PLAN.md — 收口：全量验证与人工验收清单
 
 **收口进度（2026-11-09）**：`04.4.1-13` 的**自动化部分**已跑完并全绿——`editor-core` 207 例 / `editor-impl` 1422 例 / `editor-dev` 143 例全部通过，三个 `typecheck`、`pnpm lint`（0 error）、`pnpm format:check`、`coreModuleState` / `coreImportType` 两条结构门禁、A–H 跨计划闸门（`A-H gate ok`，12 个子项）与 23 个回归 test id 闸门（`all 23 regression ids present`）全部 exit 0。本轮零源码改动、未创建 SUMMARY；`04.4.1-13` 仍**不勾选**，等用户按 A–H 九组清单在浏览器里验收后再写 `04.4.1-13-SUMMARY.md` 并把本阶段置 Complete。
+
+**Wave 7**（2026-11-09 追加的三项 UAT）
+
+- [x] 04.4.1-14-PLAN.md — 第二批命名与接口登记（只写文档，状态已确认（2026-11-09 对话确认））
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 04.4.1-15-PLAN.md — 宿主可配置的新建地图默认尺寸
+- [ ] 04.4.1-16-PLAN.md — 可交互按钮禁止选中文本
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 04.4.1-17-PLAN.md — 跨面板「已打开」提示（与 16 共用 `main.tsx`，串行执行）
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 04.4.1-18-PLAN.md — 收口（取代 13）、全量门禁与新人工验收清单
