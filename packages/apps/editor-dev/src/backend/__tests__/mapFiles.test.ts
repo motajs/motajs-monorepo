@@ -390,6 +390,44 @@ describe('演示宿主地图适配器', () => {
     expect((parsed.value as { maps: readonly string[] }).maps).toEqual([]);
   });
 
+  // 中途失败：立刻停下、不写后续地图，已写成的 id 进清单并随结果返回
+  it('createMaps 中途失败时停下并报告已创建 id', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, { tileGroups: TEST_TILE_GROUPS });
+    const originalWrite = backend.writeFile.bind(backend);
+
+    vi.spyOn(backend, 'writeFile').mockImplementation(async (path: string, data: string): Promise<void> => {
+      if (path === 'content/map/MT2.json') throw new Error('磁盘已满');
+
+      return originalWrite(path, data);
+    });
+
+    const outcome = await capabilities.createMaps!({
+      min: 1,
+      max: 4,
+      idTemplate: 'MT${i}',
+      titleTemplate: '第 ${i} 层',
+      width: 3,
+      height: 2,
+      cellWidth: 32,
+      cellHeight: 32,
+    });
+
+    expect(outcome.createdIds).toEqual(['MT1']);
+    expect(outcome.failedId).toBe('MT2');
+    expect(outcome.error).toContain('磁盘已满');
+    expect(await backend.readFile('content/map/MT1.json')).toBeDefined();
+    await expect(backend.readFile('content/map/MT2.json')).rejects.toThrow();
+    await expect(backend.readFile('content/map/MT3.json')).rejects.toThrow();
+
+    const parsed = parseTableText(await backend.readFile(MAP_LIST_PATH));
+
+    expect((parsed.value as { maps: readonly string[] }).maps).toEqual(['MT1']);
+  });
+
   // 连建两张地图：五层数组互不共享引用，改第一张的格子不会影响第二张
   it('连建两张地图的五层数组互不共享引用', async () => {
     const backend = new MemoryBackend();

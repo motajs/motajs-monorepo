@@ -115,6 +115,15 @@ function readText(value: unknown): string | undefined {
 }
 
 /**
+ * 把未知错误折叠成可显示的纯文本
+ * @param error 捕获到的错误
+ * @returns 错误文案
+ */
+function toErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
  * 读一个必须为正整数的字段
  * @param value 待读取的值
  * @param field 字段名，仅用于错误文案
@@ -746,19 +755,36 @@ export function createMapCapabilities(
     const createdSummaries: IMapSummary[] = [];
 
     for (const entry of entries) {
-      const record = createNewRecord(
-        entry.id,
-        { id: entry.id, title: entry.title, width: request.width, height: request.height },
-        request.cellWidth,
-        request.cellHeight,
-      );
+      try {
+        const record = createNewRecord(
+          entry.id,
+          { id: entry.id, title: entry.title, width: request.width, height: request.height },
+          request.cellWidth,
+          request.cellHeight,
+        );
 
-      await writeMapRecord(backend, entry.id, record);
+        await writeMapRecord(backend, entry.id, record);
+      } catch (error) {
+        const reason = toErrorMessage(error);
+
+        try {
+          if (createdSummaries.length > 0) await writeSummaries(backend, [...summaries, ...createdSummaries]);
+        } catch (listError) {
+          return { createdIds, failedId: entry.id, error: `${reason}；清单未能更新：${toErrorMessage(listError)}` };
+        }
+
+        return { createdIds, failedId: entry.id, error: reason };
+      }
+
       createdIds.push(entry.id);
       createdSummaries.push({ id: entry.id, title: entry.title });
     }
 
-    await writeSummaries(backend, [...summaries, ...createdSummaries]);
+    try {
+      await writeSummaries(backend, [...summaries, ...createdSummaries]);
+    } catch (error) {
+      return { createdIds, error: `地图文件已创建，但清单更新失败：${toErrorMessage(error)}` };
+    }
 
     return { createdIds };
   };

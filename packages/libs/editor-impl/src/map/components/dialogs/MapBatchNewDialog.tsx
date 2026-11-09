@@ -8,7 +8,7 @@ import {
   MAP_BATCH_TITLE_TEMPLATE_DEFAULT,
   resolveBatchEntries,
 } from '../../model/batchCreate';
-import { IMapBatchCreateRequest } from '../../types';
+import { IMapBatchCreateOutcome, IMapBatchCreateRequest } from '../../types';
 
 // 批量新建弹窗：区间、两个模板、整批共用的宽高与格尺寸都收在本组件。
 // 弹窗只负责收集与校验输入，不读文件、不写文件；真正的创建由面板交给宿主。
@@ -20,6 +20,8 @@ export interface IMapBatchNewDialogProps {
   readonly existingIds: readonly string[];
   /** 面板回填的宿主失败原因；没有失败时为 undefined */
   readonly error?: string;
+  /** 写盘中途失败的结果；没有局部失败时为 undefined */
+  readonly partial?: IMapBatchCreateOutcome;
   /**
    * 提交批量创建请求；失败原因由面板回填到 error
    * @param request 区间、模板与尺寸
@@ -81,6 +83,20 @@ function validateSizes(
  */
 function describeConflicts(conflicts: readonly string[]): string {
   return `地图 id 已存在（不区分大小写）：${conflicts.join('、')}。`;
+}
+
+/**
+ * 把局部失败结果翻译成可显示的文案
+ * @param outcome 写盘中途失败的结果
+ * @returns 局部失败报告
+ */
+function describePartial(outcome: IMapBatchCreateOutcome): string {
+  const created = outcome.createdIds.length === 0 ? '无' : outcome.createdIds.join('、');
+  const reason = outcome.error ?? '未知原因';
+
+  if (outcome.failedId === undefined) return `已创建：${created}；${reason}`;
+
+  return `已创建：${created}；${outcome.failedId} 失败：${reason}`;
 }
 
 /**
@@ -320,6 +336,11 @@ export function MapBatchNewDialog(props: IMapBatchNewDialogProps): ReactElement 
         {dialogError === undefined ? null : (
           <span data-test-id="map-batch-error" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
             {dialogError}
+          </span>
+        )}
+        {props.partial === undefined ? null : (
+          <span data-test-id="map-batch-partial" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+            {describePartial(props.partial)}
           </span>
         )}
         {submitting ? (

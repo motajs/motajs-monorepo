@@ -904,7 +904,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
    * @param kind 要打开的弹窗
    */
   openDialog(kind: MapDialogKind): void {
-    this.publish({ dialog: kind, dialogError: undefined });
+    this.publish({ dialog: kind, dialogError: undefined, dialogPartial: undefined });
   }
 
   /**
@@ -913,7 +913,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
   closeDialog(): void {
     if (this.creating || this.store.state.saving) return;
 
-    this.publish({ dialog: MapDialogKind.None, dialogError: undefined });
+    this.publish({ dialog: MapDialogKind.None, dialogError: undefined, dialogPartial: undefined });
   }
 
   /**
@@ -1149,10 +1149,17 @@ export class MapPanel implements IEditorPanel, IMapPanel {
     if (this.isDirty() && !(await this.save())) return;
 
     this.creating = true;
-    this.publish({ dialogError: undefined, error: undefined, notice: undefined });
+    this.publish({ dialogError: undefined, dialogPartial: undefined, error: undefined, notice: undefined });
 
     try {
       const outcome = await this.capabilities.createMaps(request);
+
+      if (outcome.failedId !== undefined || outcome.error !== undefined) {
+        this.publish({ dialogPartial: outcome });
+        await this.loadSummaries();
+        return;
+      }
+
       const first = outcome.createdIds[0];
 
       this.creating = false;
@@ -1163,7 +1170,7 @@ export class MapPanel implements IEditorPanel, IMapPanel {
 
       this.publish({ notice: `已批量创建 ${outcome.createdIds.length} 张地图` });
     } catch (error) {
-      this.publish({ dialogError: toErrorMessage(error) });
+      this.publish({ dialogError: toErrorMessage(error), dialogPartial: undefined });
     } finally {
       this.creating = false;
     }

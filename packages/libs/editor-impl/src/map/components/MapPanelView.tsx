@@ -892,6 +892,7 @@ export function MapPanelView(props: IMapPanelViewProps): ReactElement {
           open
           existingIds={view.summaries.map((summary) => summary.id)}
           error={view.dialogError}
+          partial={view.dialogPartial}
           onSubmit={async (request): Promise<void> => {
             await props.onCreateMaps?.(request);
           }}
