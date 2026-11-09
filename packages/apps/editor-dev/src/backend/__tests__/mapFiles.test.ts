@@ -282,6 +282,34 @@ describe('演示宿主地图适配器', () => {
     expect(plainSaved.cellHeight).toBe(32);
   });
 
+  // 批量路径按请求里的尺寸写盘，不受宿主默认值影响
+  it('createMaps 写盘尺寸不受宿主默认值影响', async () => {
+    const backend = new MemoryBackend();
+
+    await seedProject(backend, []);
+
+    const capabilities = createMapCapabilities(backend, {
+      tileGroups: TEST_TILE_GROUPS,
+      defaultMapSize: { width: 20, height: 15, cellWidth: 24, cellHeight: 18 },
+    });
+    const outcome = await capabilities.createMaps!({
+      min: 1,
+      max: 2,
+      idTemplate: 'MT${i}',
+      titleTemplate: '第 ${i} 层',
+      width: 3,
+      height: 2,
+      cellWidth: 48,
+      cellHeight: 24,
+    });
+    const saved = await readRecord(backend, 'MT1');
+
+    expect(outcome).toEqual({ createdIds: ['MT1'] });
+    expect(saved.width).toBe(3);
+    expect(saved.cellWidth).toBe(48);
+    expect(saved.cellHeight).toBe(24);
+  });
+
   // 批量默认模板建一张：区间 1..2 按 MT${i} 展开成 MT1，文件与清单同时落地
   it('createMaps 按默认模板建出 MT1 并追加清单', async () => {
     const backend = new MemoryBackend();

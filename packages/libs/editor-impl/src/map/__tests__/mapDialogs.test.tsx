@@ -212,6 +212,24 @@ describe('批量新建弹窗默认尺寸', () => {
     });
   });
 
+  // 只配置格宽时其余三项各自回落到 32
+  it('宿主只配置格宽时其余三项回落到 32', () => {
+    render(
+      <MapBatchNewDialog
+        open
+        defaults={{ cellWidth: 24 }}
+        existingIds={[]}
+        onSubmit={async (): Promise<void> => {}}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-width').value).toBe('32');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-height').value).toBe('32');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-cell-width').value).toBe('24');
+    expect(screen.getByTestId<HTMLInputElement>('map-batch-cell-height').value).toBe('32');
+  });
+
   // 未配置默认尺寸时四个输入框都是 32
   it('未配置默认尺寸时四个输入框都是 32', () => {
     render(
@@ -272,6 +290,23 @@ describe('新建地图弹窗', () => {
     });
 
     expect(onSubmit).toHaveBeenCalledWith({ id: 'MT0', title: '新图', width: 20, height: 15 });
+  });
+
+  // 只配置宽度时高度单独回落到 32，不把整份配置判为无效
+  it('宿主只配置宽度时高度仍回落到 32', () => {
+    render(
+      <MapNewDialog
+        open
+        defaults={{ width: 20 }}
+        existingNames={[]}
+        existingIds={[]}
+        onSubmit={async (): Promise<void> => {}}
+        onCancel={(): void => {}}
+      />,
+    );
+
+    expect(screen.getByTestId<HTMLInputElement>('map-new-width').value).toBe('20');
+    expect(screen.getByTestId<HTMLInputElement>('map-new-height').value).toBe('32');
   });
 
   // 宿主给了上限时提示追加「最大 64 × 48。」，两个数字框也带上对应上限
