@@ -161,10 +161,7 @@ class FakeMonacoEditor {
   /** 内容变化监听集合 */
   private readonly listeners: Set<() => void> = new Set();
 
-  constructor(
-    container: RefObject<HTMLDivElement | null>,
-    currentModel: RefObject<FakeMonacoModel | undefined>,
-  ) {
+  constructor(container: RefObject<HTMLDivElement | null>, currentModel: RefObject<FakeMonacoModel | undefined>) {
     this.container = container;
     this.currentModel = currentModel;
   }
