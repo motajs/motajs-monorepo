@@ -40,6 +40,7 @@
   },
   "dependencies": {
     "@motajs/editor-core": "workspace:*",
+    "@motajs/react-monaco-editor": "workspace:*",
     "@tanstack/react-store": "catalog:default",
     "@tanstack/store": "catalog:default",
     "ajv": "catalog:default",
