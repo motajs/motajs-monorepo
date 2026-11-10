@@ -235,11 +235,12 @@ export class FakeFileSystem implements IEditorFileSystem {
 /**
  * 按注入的文件系统装配一个已初始化的编辑器核心（不注册任何面板类型）
  * @param fs 内存文件系统替身
+ * @param maxUndoStep 最大撤回步数，缺省 100
  * @returns 已初始化的编辑器核心
  */
-export async function createCodeHarness(fs: FakeFileSystem): Promise<EditorCore> {
+export async function createCodeHarness(fs: FakeFileSystem, maxUndoStep: number = 100): Promise<EditorCore> {
   const core = new EditorCore();
 
-  await core.initialize({ fs });
+  await core.initialize({ fs, maxUndoStep });
   return core;
 }

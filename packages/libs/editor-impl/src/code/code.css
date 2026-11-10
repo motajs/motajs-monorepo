@@ -1,0 +1,115 @@
+.ecode-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--editor-bg);
+  color: var(--editor-fg);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ecode-toolbar {
+  flex: 0 0 32px;
+  height: 32px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--editor-border);
+  background: var(--editor-toolbar-bg);
+}
+
+.ecode-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--editor-muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.ecode-toolbar-spacer {
+  flex: 1 1 auto;
+  min-width: 8px;
+}
+
+.ecode-unsaved {
+  flex: 0 0 auto;
+  color: var(--editor-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.ecode-notice {
+  flex: 0 0 24px;
+  height: 24px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--editor-muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--editor-border);
+}
+
+.ecode-notice-error {
+  color: var(--editor-danger, #d4380d);
+}
+
+.ecode-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.ecode-side {
+  flex: 0 1 240px;
+  min-width: 200px;
+  max-width: 240px;
+  display: flex;
+  padding: 8px;
+  overflow: hidden;
+  border-right: 1px solid var(--editor-border);
+  background: var(--editor-bg);
+}
+
+.ecode-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ecode-editor-surface {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ecode-state {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--editor-surface);
+}
+
+.ecode-state-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}

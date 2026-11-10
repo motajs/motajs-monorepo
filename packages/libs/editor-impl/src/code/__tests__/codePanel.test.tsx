@@ -67,8 +67,8 @@ describe('代码面板端到端 tracer', () => {
     expect(input.value).toBe(MAIN_TEXT);
 
     // 两个编辑器 test id 在面板内各只出现一次
-    expect(document.querySelectorAll('[data-test-id="code-editor"]').length).toBe(1);
-    expect(document.querySelectorAll('[data-test-id="code-editor-input"]').length).toBe(1);
+    expect(screen.getAllByTestId('code-editor').length).toBe(1);
+    expect(screen.getAllByTestId('code-editor-input').length).toBe(1);
 
     await act(async (): Promise<void> => {
       fireEvent.change(input, { target: { value: 'export const item200 = 2;\n' } });

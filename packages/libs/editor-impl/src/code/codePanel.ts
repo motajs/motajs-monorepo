@@ -1,0 +1,509 @@
+import { IEditorPanel, IEditorPanelContext, IEditorPanelFactoryParam, IFileEntry } from '@motajs/editor-core';
+import { Store } from '@tanstack/store';
+import { createElement, FC } from 'react';
+import { CodePanelView } from './components';
+import {
+  CODE_DEFAULT_FONT_SIZE,
+  CODE_FONT_SIZE_MAX,
+  CODE_FONT_SIZE_MIN,
+  CODE_PANEL_NAME,
+  DEFAULT_CODE_EXTENSIONS,
+} from './constants';
+import { parseCodeJson } from './monaco/json';
+import { codeExtensionOf, codeLanguageOf, codeModelUriOf } from './monaco/language';
+import {
+  CodePanelMode,
+  CodePanelStatus,
+  ICodeEditorCapabilities,
+  ICodeMonacoModule,
+  ICodePanelTarget,
+  ICodePanelViewState,
+} from './types';
+
+// 代码面板的数据层：文件源模式下读文件、建模型、保存时写回并立刻落盘。
+// 全部可变状态放在实例字段；模块级只有 import 与纯函数，Monaco 只在 initialize 里懒加载。
+
+/** 面板持有的 Monaco 文本模型类型；从封装库的模型作用域推导，避免静态引入 Monaco */
+type CodeEditorModel = ReturnType<InstanceType<ICodeMonacoModule['MonacoModelScope']>['get']>;
+
+/** 面板持有的 Monaco 编辑器实例类型 */
+type CodeEditorInstance = Parameters<ICodeMonacoModule['formatMonacoDocument']>[0];
+
+/** 编辑器内容变化订阅的句柄类型 */
+type CodeEditorSubscription = ReturnType<CodeEditorInstance['onDidChangeModelContent']>;
+
+/**
+ * 取路径的最后一段名
+ * @param path 完整路径
+ * @returns 末段名；路径为空时为空串
+ */
+function baseName(path: string): string {
+  const index = path.lastIndexOf('/');
+
+  return index === -1 ? path : path.slice(index + 1);
+}
+
+/**
+ * 把未知错误折叠成可显示的纯文本
+ * @param error 抛出的错误
+ * @returns 错误文案
+ */
+function toErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export class CodePanel implements IEditorPanel {
+  /** 面板实例标识符，取自 core 生成的实例 id */
+  readonly id: string;
+
+  /** 面板侧上下文，提供资源读写与待写订阅 */
+  private readonly context: IEditorPanelContext;
+
+  /** 宿主注入的代码面板配置 */
+  private readonly capabilities: ICodeEditorCapabilities;
+
+  /** 面板视图状态的订阅源 */
+  private readonly store: Store<ICodePanelViewState>;
+
+  /** 缓存的渲染根组件，构造期创建一次 */
+  private readonly component: FC;
+
+  /** 是否已完成初始化 */
+  private initialized: boolean = false;
+
+  /** 懒加载得到的 Monaco 封装库模块 */
+  private monacoModule?: ICodeMonacoModule;
+
+  /** 模型作用域；初始化后创建，释放时销毁 */
+  private modelScope?: InstanceType<ICodeMonacoModule['MonacoModelScope']>;
+
+  /** 当前 Monaco 模型 */
+  private currentModel?: CodeEditorModel;
+
+  /** 当前编辑器实例，由视图挂载回调写入 */
+  private editorRef?: CodeEditorInstance;
+
+  /** 当前编辑器内容变化订阅 */
+  private modelListenerDispose?: CodeEditorSubscription;
+
+  /** 待写路径订阅的退订函数 */
+  private pendingUnwatch?: () => void;
+
+  /** 编辑器当前文本 */
+  private currentText: string = '';
+
+  /** 最近一次读取或保存成功的基线文本 */
+  private baselineText: string = '';
+
+  /** 当前已成功读取的文件路径 */
+  private currentPath?: string;
+
+  /** 打开参数瞄准的文件路径，供重试使用 */
+  private targetPath?: string;
+
+  /** 是否正在保存 */
+  private saving: boolean = false;
+
+  /** 资源层当前仍在写缓冲里的路径集合 */
+  private pendingPaths: ReadonlySet<string> = new Set();
+
+  /** 当前编辑器字号 */
+  private fontSize: number = CODE_DEFAULT_FONT_SIZE;
+
+  /** 当前编辑器是否加粗 */
+  private bold: boolean = false;
+
+  constructor(param: IEditorPanelFactoryParam, capabilities: ICodeEditorCapabilities) {
+    this.id = param.instanceId;
+    this.context = param.context;
+    this.capabilities = capabilities;
+    this.store = new Store<ICodePanelViewState>({
+      status: CodePanelStatus.Empty,
+      mode: CodePanelMode.FileSource,
+      path: undefined,
+      title: undefined,
+      languageId: undefined,
+      dirty: false,
+      saving: false,
+      notice: undefined,
+      noticeError: false,
+      readOnly: false,
+      monacoReady: false,
+      reloadToken: 0,
+      fontSize: CODE_DEFAULT_FONT_SIZE,
+      bold: false,
+      closeDialog: { open: false },
+      conflict: undefined,
+    });
+    this.component = () =>
+      createElement(CodePanelView, {
+        store: this.store,
+        monaco: this.monacoModule,
+        readModel: (): CodeEditorModel | undefined => this.currentModel,
+        loadChildren: (path: string): Promise<readonly IFileEntry[]> => this.loadChildren(path),
+        filterPath: (path: string): boolean => this.filterPath(path),
+        onOpenFile: (path: string): void => this.handleFileOpen(path),
+        onChangeText: (text: string): void => this.onChangeText(text),
+        onEditorMount: (editor: CodeEditorInstance): void => this.handleEditorMount(editor),
+        onSave: (): void => {
+          void this.save();
+        },
+        onFormat: (): void => {
+          void this.formatDocument();
+        },
+        onRunAction: (actionId: string): void => this.runCommand(actionId),
+        onChangeFontSize: (size: number): void => this.setFontSize(size),
+        onChangeBold: (bold: boolean): void => this.setFontBold(bold),
+        onRetry: (): void => this.retry(),
+        onCloseChoice: (): void => {},
+        onConflictDiscard: (): void => {},
+        onConflictKeep: (): void => {},
+      });
+  }
+
+  /**
+   * 把一组视图状态改动合并进当前状态并通知订阅者
+   * @param changes 要覆盖的字段
+   */
+  private publish(changes: Partial<ICodePanelViewState>): void {
+    this.store.setState({ ...this.store.state, ...changes });
+  }
+
+  /**
+   * 判断当前是否有未保存的改动：内容与基线不同，或该路径仍在写缓冲里
+   * @returns 有未保存改动时为 true
+   */
+  isDirty(): boolean {
+    const path = this.currentPath;
+
+    if (path === undefined) return false;
+
+    return this.currentText !== this.baselineText || this.pendingPaths.has(path);
+  }
+
+  /**
+   * 按当前内容与缓冲状态重算「未保存」并发布
+   */
+  private refreshDirty(): void {
+    this.publish({ dirty: this.isDirty() });
+  }
+
+  /**
+   * 接收待写路径集合：该路径是否仍在写缓冲里是「未保存」的第二来源
+   * @param paths 资源层当前全部待写路径
+   */
+  refreshPendingWrites(paths: readonly string[]): void {
+    this.pendingPaths = new Set(paths);
+
+    const dirty = this.isDirty();
+
+    if (dirty !== this.store.state.dirty) this.publish({ dirty });
+  }
+
+  /**
+   * 读取某目录的直接子条目，并剔除名字以 `.` 开头的条目
+   * @param path 目录路径；根目录为空串
+   * @returns 该目录的直接子条目
+   */
+  private async loadChildren(path: string): Promise<readonly IFileEntry[]> {
+    const entries = await this.context.listDirectory(path);
+
+    return entries.filter((entry) => !entry.name.startsWith('.'));
+  }
+
+  /**
+   * 判断一个文件能否作为代码文件打开：按宿主注入或内置的扩展名集合判定
+   * @param path 文件的规范化相对路径
+   * @returns 可打开时为 true
+   */
+  private filterPath(path: string): boolean {
+    const extensions = this.capabilities.extensions ?? DEFAULT_CODE_EXTENSIONS;
+    const extension = codeExtensionOf(path);
+
+    return extensions.some((candidate) => candidate.toLowerCase() === extension);
+  }
+
+  /**
+   * 编辑器内容变化：更新当前文本并重算未保存标记
+   */
+  private handleContentChange(): void {
+    const model = this.currentModel;
+
+    if (model === undefined) return;
+
+    this.currentText = model.getValue();
+    this.refreshDirty();
+  }
+
+  /**
+   * 编辑器挂载完成：持有实例、写两个 test id，并订阅内容变化
+   * @param editor 挂载完成的编辑器实例
+   */
+  private handleEditorMount(editor: CodeEditorInstance): void {
+    this.editorRef = editor;
+
+    const domNode = editor.getDomNode();
+
+    domNode?.setAttribute('data-test-id', 'code-editor');
+    domNode?.querySelector('textarea')?.setAttribute('data-test-id', 'code-editor-input');
+
+    this.modelListenerDispose?.dispose();
+    this.modelListenerDispose = editor.onDidChangeModelContent((): void => this.handleContentChange());
+  }
+
+  /**
+   * 视图把编辑器文本变化交回面板（供不直接走编辑器监听的渲染实现）
+   * @param text 变化后的整份文本
+   */
+  onChangeText(text: string): void {
+    this.currentText = text;
+    this.refreshDirty();
+  }
+
+  /**
+   * 视图点文件行：转调打开流程
+   * @param path 被点击的文件路径
+   */
+  handleFileOpen(path: string): void {
+    void this.openFile(path);
+  }
+
+  /**
+   * 记录文件源目标路径，不读文件（读文件统一在初始化之后）
+   * @param target 打开参数里的目标
+   */
+  setTarget(target: ICodePanelTarget): void {
+    this.targetPath = target.path;
+  }
+
+  /**
+   * 读取失败后重试当前目标文件
+   */
+  private retry(): void {
+    const path = this.targetPath;
+
+    if (path === undefined) return;
+
+    void this.openFile(path);
+  }
+
+  async initialize(): Promise<void> {
+    if (this.initialized) return;
+
+    this.initialized = true;
+
+    const monacoModule = await import('@motajs/react-monaco-editor');
+
+    this.monacoModule = monacoModule;
+    this.modelScope = new monacoModule.MonacoModelScope();
+    this.pendingUnwatch = this.context.watchPendingChange((paths): void => this.refreshPendingWrites(paths));
+    this.publish({ monacoReady: true });
+
+    const targetPath = this.targetPath;
+
+    if (targetPath === undefined) {
+      this.context.reportResourcePaths([]);
+      return;
+    }
+
+    void this.openFile(targetPath);
+  }
+
+  /**
+   * 打开一个文件：先问是否已在别的标签打开、再拦脏、最后经资源层读取并建模型
+   * @param path 要打开的文件路径
+   */
+  async openFile(path: string): Promise<void> {
+    if (path === this.currentPath && this.store.state.status !== CodePanelStatus.Error) return;
+    if (this.context.focusResourceTab(path)) return;
+    if (this.isDirty()) {
+      this.publish({ notice: '当前文件有未保存的改动，请先保存后再切换文件。', noticeError: true });
+      return;
+    }
+
+    this.currentPath = path;
+    this.targetPath = path;
+    this.publish({
+      status: CodePanelStatus.Loading,
+      path,
+      title: baseName(path),
+      notice: undefined,
+      noticeError: false,
+    });
+
+    try {
+      const resource = await this.context.requestResource(path);
+
+      if (resource === null) {
+        this.publish({ status: CodePanelStatus.Error, notice: '资源不存在', noticeError: true });
+        return;
+      }
+
+      const content = await resource.request();
+
+      if (content === undefined) {
+        this.publish({ status: CodePanelStatus.Error, notice: '资源不存在', noticeError: true });
+        return;
+      }
+
+      const text = typeof content === 'string' ? content : new TextDecoder().decode(content);
+      const extension = codeExtensionOf(path);
+      const language = codeLanguageOf(path, this.capabilities.languageMap);
+      const model = this.modelScope!.get({
+        id: path,
+        value: text,
+        language,
+        uri: codeModelUriOf(this.id, path, extension),
+      });
+
+      this.currentModel = model;
+      this.currentText = text;
+      this.baselineText = text;
+      this.context.reportResourcePaths([path]);
+      this.publish({
+        status: CodePanelStatus.Ready,
+        path,
+        title: baseName(path),
+        languageId: language,
+        dirty: false,
+        notice: undefined,
+        noticeError: false,
+      });
+    } catch (error) {
+      this.publish({
+        status: CodePanelStatus.Error,
+        path,
+        title: baseName(path),
+        notice: toErrorMessage(error),
+        noticeError: true,
+      });
+    }
+  }
+
+  /**
+   * 唯一保存入口：JSON 门禁、写资源缓冲并立刻落盘
+   */
+  async save(): Promise<void> {
+    if (this.saving) return;
+
+    const path = this.currentPath;
+
+    if (path === undefined) return;
+
+    const parsed = parseCodeJson(this.currentText);
+
+    if (this.store.state.languageId === 'json' && !parsed.ok) {
+      this.publish({ notice: `JSON 解析失败，无法保存：${parsed.error ?? '未知解析错误'}`, noticeError: true });
+      return;
+    }
+
+    this.saving = true;
+    const snapshot = this.currentText;
+
+    this.publish({ saving: true, notice: undefined, noticeError: false });
+
+    try {
+      const resource = await this.context.requestResource(path);
+
+      if (resource === null) {
+        this.publish({ saving: false, notice: '保存失败：无法打开资源', noticeError: true });
+        return;
+      }
+
+      await resource.write(snapshot);
+      await this.context.flushResource(path);
+      this.baselineText = snapshot;
+      this.publish({ saving: false, dirty: this.isDirty(), notice: '已保存', noticeError: false });
+    } catch (error) {
+      this.publish({ saving: false, notice: `保存失败：${toErrorMessage(error)}`, noticeError: true });
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  /**
+   * 调封装库的格式化能力处理当前文档
+   */
+  async formatDocument(): Promise<void> {
+    const editor = this.editorRef;
+    const module = this.monacoModule;
+
+    if (editor === undefined || module === undefined) return;
+
+    try {
+      const formatted = await module.formatMonacoDocument(editor);
+
+      if (!formatted) this.publish({ notice: '格式化失败：格式化的结果为空。', noticeError: true });
+    } catch (error) {
+      this.publish({ notice: `格式化失败：${toErrorMessage(error)}`, noticeError: true });
+    }
+  }
+
+  /**
+   * 按 Monaco 动作标识执行编辑器自带动作
+   * @param actionId Monaco 动作标识
+   */
+  runCommand(actionId: string): void {
+    this.editorRef?.getAction(actionId)?.run();
+  }
+
+  /**
+   * 更新编辑器字号；越界或非法值回退到上一个合法值
+   * @param size 新字号
+   */
+  setFontSize(size: number): void {
+    const next = Math.round(size);
+
+    if (!Number.isFinite(next) || next < CODE_FONT_SIZE_MIN || next > CODE_FONT_SIZE_MAX) return;
+
+    this.fontSize = next;
+    this.editorRef?.updateOptions({ fontSize: next });
+    this.publish({ fontSize: next });
+  }
+
+  /**
+   * 切换编辑器加粗
+   * @param bold 是否加粗
+   */
+  setFontBold(bold: boolean): void {
+    this.bold = bold;
+    this.editorRef?.updateOptions({ fontWeight: bold ? 'bold' : 'normal' });
+    this.publish({ bold });
+  }
+
+  render(): FC {
+    return this.component;
+  }
+
+  getTitle(): string {
+    const path = this.currentPath;
+
+    return path === undefined ? CODE_PANEL_NAME : baseName(path);
+  }
+
+  async dispose(): Promise<void> {
+    this.modelListenerDispose?.dispose();
+    this.pendingUnwatch?.();
+    this.modelScope?.dispose();
+
+    this.modelListenerDispose = undefined;
+    this.pendingUnwatch = undefined;
+    this.modelScope = undefined;
+    this.currentModel = undefined;
+    this.editorRef = undefined;
+  }
+
+  async onFocus(): Promise<void> {}
+
+  async onBlur(): Promise<void> {}
+
+  async onSwitchIn(): Promise<void> {}
+
+  async onSwitchOut(): Promise<void> {}
+
+  async onUpdateResource(): Promise<void> {}
+
+  async undo(): Promise<void> {}
+
+  async redo(): Promise<void> {}
+}
