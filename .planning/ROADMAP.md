@@ -762,7 +762,7 @@ Plans:
   2. 保存后代码生效，且行为与现状一致。
   3. 用户可在该能力内打开 / 切换对应代码文件。
 
-**Plans:** 1/13 plans executed
+**Plans:** 2/13 plans executed
 Plans:
 
 **Wave 1 — 命名与接口（零源码改动）**
@@ -771,7 +771,7 @@ Plans:
 
 **Wave 2 — 跨包接缝与 code 域声明（仅类型）**
 
-- [ ] 05-02-PLAN.md — `src/react` 片段请求 / 打开器 + `src/code` 类型 / 常量 / 桶 + workspace 依赖
+- [x] 05-02-PLAN.md — `src/react` 片段请求 / 打开器 + `src/code` 类型 / 常量 / 桶 + workspace 依赖
 
 **Wave 3 — 纯逻辑**
 
@@ -885,7 +885,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
 | 4.4. 地图编辑器细节收尾 (INSERTED) | 9/9 | Complete | 2026-11-09 |
 | 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 16/16 | Complete | 2026-11-09 |
-| 5. 代码编辑 | 1/13 | In Progress|  |
+| 5. 代码编辑 | 2/13 | In Progress|  |
 | 6. 事件编辑器 | 0/TBD | Not started | - |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
