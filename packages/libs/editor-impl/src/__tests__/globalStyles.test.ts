@@ -1,10 +1,18 @@
+/// <reference types="node" />
 import '../global.css';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import editorDevMainSource from '../../../../apps/editor-dev/src/main.tsx?raw';
 import globalCss from '../global.css?inline';
 import editorImplIndexSource from '../index.ts?raw';
 
 // 「按钮文字不可选中」这条规则的唯一实体在 global.css；两个入口只负责加载，不复制规则体
+
+/** 开发宿主入口的源码文本（按本文件所在目录解析路径，不依赖工作目录；避免跨包相对导入边） */
+const editorDevMainSource = readFileSync(
+  resolve(import.meta.dirname, '../../../../apps/editor-dev/src/main.tsx'),
+  'utf8',
+);
 
 /** 两个加载点的文件名与源码文本，用于断言入口里没有第二份规则体 */
 const ENTRY_SOURCES: readonly (readonly [string, string])[] = [

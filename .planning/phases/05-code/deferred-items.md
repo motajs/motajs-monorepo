@@ -2,7 +2,9 @@
 
 > 由执行 Plan 05-02 时记录；本文件只登记**不属于当前计划**、按 scope boundary 未修复的问题。
 
-## 1. `coreBoundaries` 的既有跨包测试边（未修复）
+## 1. `coreBoundaries` 的既有跨包测试边（已解决）
+
+- **已解决（2026-11-10）：** `packages/libs/editor-impl/src/__tests__/globalStyles.test.ts` 不再用 `?raw` 跨包相对导入，改为 `readFileSync(resolve(import.meta.dirname, ...))` 读取开发宿主入口源码（断言内容未变）；`node scripts/verify/coreBoundaries.js` 现已 exit 0。如下为当初登记的原记录。
 
 - **命令：** `node scripts/verify/coreBoundaries.js`
 - **结果：** exit 1
