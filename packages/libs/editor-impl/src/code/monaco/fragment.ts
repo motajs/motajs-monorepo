@@ -26,25 +26,42 @@ export interface ICodeFragmentMarkerSpan {
 
 /**
  * 拼接用于语法检查的文本
- * @param _fragment 用户可见的片段文本
- * @param _wrapper 片段两侧的包裹文本；缺省时原样返回片段
+ * @param fragment 用户可见的片段文本
+ * @param wrapper 片段两侧的包裹文本；缺省时原样返回片段
  * @returns 前缀 + 片段 + 后缀
  */
-export function composeFragmentText(_fragment: string, _wrapper?: ICodeFragmentWrapper): string {
-  return _fragment;
+export function composeFragmentText(fragment: string, wrapper?: ICodeFragmentWrapper): string {
+  if (wrapper === undefined) return fragment;
+
+  return `${wrapper.prefix}${fragment}${wrapper.suffix}`;
 }
 
 /**
  * 把检查文本上的诊断裁剪并换算到片段坐标
- * @param _diagnostics 检查文本上的诊断列表
- * @param _prefixLength 前缀长度（UTF-16 码元）
- * @param _fragmentLength 片段长度（UTF-16 码元）
+ * @param diagnostics 检查文本上的诊断列表
+ * @param prefixLength 前缀长度（UTF-16 码元）
+ * @param fragmentLength 片段长度（UTF-16 码元）
  * @returns 与片段相交的诊断，起止都夹到 `[0, fragmentLength]`；片段外的诊断被丢弃
  */
 export function clipDiagnosticsToFragment(
-  _diagnostics: readonly ICodeFragmentDiagnostic[],
-  _prefixLength: number,
-  _fragmentLength: number,
+  diagnostics: readonly ICodeFragmentDiagnostic[],
+  prefixLength: number,
+  fragmentLength: number,
 ): ICodeFragmentMarkerSpan[] {
-  return [];
+  const spans: ICodeFragmentMarkerSpan[] = [];
+
+  for (const diagnostic of diagnostics) {
+    const start = diagnostic.start - prefixLength;
+    const end = diagnostic.start + diagnostic.length - prefixLength;
+
+    if (end <= 0 || start >= fragmentLength) continue;
+
+    spans.push({
+      start: Math.max(0, start),
+      end: Math.min(fragmentLength, end),
+      message: diagnostic.message,
+    });
+  }
+
+  return spans;
 }
