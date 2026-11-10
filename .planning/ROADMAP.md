@@ -762,7 +762,52 @@ Plans:
   2. 保存后代码生效，且行为与现状一致。
   3. 用户可在该能力内打开 / 切换对应代码文件。
 
-**Plans**: TBD
+**Plans:** 13 plans
+Plans:
+
+**Wave 1 — 命名与接口（零源码改动）**
+
+- [ ] 05-01-PLAN.md — `INTERFACE-NAME.md`（Plan 02–13 全部命名登记）+ 命名确认 checkpoint
+
+**Wave 2 — 跨包接缝与 code 域声明（仅类型）**
+
+- [ ] 05-02-PLAN.md — `src/react` 片段请求 / 打开器 + `src/code` 类型 / 常量 / 桶 + workspace 依赖
+
+**Wave 3 — 纯逻辑**
+
+- [ ] 05-03-PLAN.md — 语言映射 / 片段裁剪 / JSON 门禁（三份纯函数 + 单测）
+
+**Wave 4 — Tracer**
+
+- [ ] 05-04-PLAN.md — 端到端 tracer：注册面板 → 打开文件 → 编辑 → 保存 → 立刻读回
+
+**Wave 5 — 并行三条（文件源 / 视图 / 旧打开器退役）**
+
+- [ ] 05-05-PLAN.md — 文件源导航与保存语义（脏 / 阻止切换 / 快照 / 重建 / 并发）
+- [ ] 05-07-PLAN.md — 工具栏 / 外观 / 状态块 / 命令下拉 / `.ecode-*` 样式
+- [ ] 05-10-PLAN.md — 删除旧 `ICodeEditorOpener`，表格两个调用点改走注入源 + 2 份测试迁移
+
+**Wave 6 — 外部变化与关闭 / 表格测试迁移**
+
+- [ ] 05-06-PLAN.md — 外部干净重读 / 冲突 / 删除两态 / 关闭三态 / `onSwitchOut`
+- [ ] 05-13-PLAN.md — 迁移剩余 3 份表格测试（`duplicatePath` / `panelSync.uat` / `schemaMode`）
+
+**Wave 7 — 诊断**
+
+- [ ] 05-08-PLAN.md — 面板自算语法诊断（语法开、语义关）+ JSONC 选项
+
+**Wave 8 — 注入源**
+
+- [ ] 05-09-PLAN.md — 注入源模式（`onSave` / `onCancel` / 只读 / 片段范围 marker）
+
+**Wave 9 — 开发宿主**
+
+- [ ] 05-11-PLAN.md — 注册面板 / 演示文件 / 打开器 / 片段菜单 / 删除旧 Provider / 端到端重写
+
+**Wave 10 — 收口**
+
+- [ ] 05-12-PLAN.md — 三包测试 / typecheck / 四门禁 / lint / format + VALIDATION 回填 + UAT 清单
+
 **UI hint**: yes
 
 ### Phase 6: 事件编辑器
