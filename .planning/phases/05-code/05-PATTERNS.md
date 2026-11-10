@@ -24,8 +24,8 @@
 | `src/code/codePanelType.ts` | config（工厂） | static | `src/map/mapPanelType.ts` | exact |
 | `src/code/index.ts` | barrel | — | `src/shared/fileBrowser/index.ts`、`src/shared/panelDialogs/index.ts` | exact |
 | `src/code/code.css` | style | — | `src/shared/fileBrowser/file-browser.css`（同族普通 CSS） | role-match |
-| `src/code/components/CodePanelView.tsx` | component | request-response（Store 驱动） | `src/explorer/components/FileExplorerView.tsx` ＋ `src/table/components/*`（`useStore`） | role-match |
-| `src/code/components/CodeToolbar.tsx` | component | static（props 回调） | `src/map/components/MapToolbar` / `src/table/components/TableToolbar` | role-match |
+| `src/code/components/CodePanelView.tsx` | component | request-response（Store 驱动） | `src/explorer/components/FileExplorerView.tsx` ＋ `src/shared/schemaForm/components/*`（`useStore`） | role-match |
+| `src/code/components/CodeToolbar.tsx` | component | static（props 回调） | `src/map/components/MapToolbar` / `src/shared/schemaForm/components/TableToolbar` | role-match |
 | `src/code/components/CodeAppearancePopover.tsx` | component | static | 无同形（`antd` Popover + `InputNumber` + `Checkbox`，新面） | partial |
 | `src/code/components/CodeStatusBlock.tsx` | component | static | `src/explorer/components/FileExplorerView.tsx` 的空 / 错分支 | partial |
 | `src/code/components/index.ts` | barrel | — | `packages/libs/editor-impl/src/explorer/components/index.ts` | exact |
@@ -36,7 +36,7 @@
 | `src/code/__tests__/codePanelType.test.ts` | test | unit | `src/table/__tests__/*` 里对 `tablePanelType` 的断言 | role-match |
 | `src/code/__tests__/codePanel.test.tsx` | test | integration（jsdom，无 Monaco） | `src/table/__tests__/fixtures.ts` 装配 + `src/table/__tests__/manualSave.uat.test.tsx` | role-match |
 | `src/code/__tests__/codePanel.modes.test.tsx` | test | integration | 同上 | role-match |
-| `src/code/__tests__/fakeMonaco.ts` | test helper | — | **无同形**（`editor-impl` / `editor-dev` 内 Monaco 零引用） | no-analog |
+| `src/code/__tests__/fakeMonaco.tsx` | test helper | — | **无同形**（`editor-impl` / `editor-dev` 内 Monaco 零引用） | no-analog |
 
 ### B. 修改 —— `editor-impl` 既有能力
 
@@ -260,7 +260,7 @@ export class TablePanel implements IEditorPanel, ITablePanel {
 
 **代码面板的 `initialize()` 还要做两件额外的事**（这两件都是「面板行为」，不是模块副作用）：
 1. `this.monacoModule = await import('@motajs/react-monaco-editor');`（见 §5）；
-2. 一次性、幂等配置 `jsonDefaults.setDiagnosticsOptions(...)`（见 §6）。**绝不能放在模块顶层**（`coreModuleState` 不拦，但 `P-11 模块无副作用` 与「模块求值期副作用」的既有教训都禁止）。
+2. 一次性、幂等配置 `jsonDefaults.setDiagnosticsOptions(...)`（`jsonDefaults` 由封装库 `@motajs/react-monaco-editor` 从 `monaco-editor/languages/features/json/register` 转出；封装库的 `monaco` 导出没有顶层 `json`；见 §6）。**绝不能放在模块顶层**（`coreModuleState` 不拦，但 `P-11 模块无副作用` 与「模块求值期副作用」的既有教训都禁止）。
 
 #### 2.4 关闭三态：`onRequestClose` → `PanelCloseDialog` → `settleCloseDialog`（`tablePanel.ts:880-968`）
 
@@ -965,7 +965,7 @@ export function parseTableText(text: string): ITableTextParseResult {
 
 #### 6.3 Monaco 侧的 JSON 诊断选项（`initialize()` 里一次性、幂等）
 
-出厂默认（`monaco-editor@0.56.0` 的 `languages/features/json/register.js:31-40`）是 `comments: "error"`、`trailingCommas: "error"`——与本阶段「jsonc 允许注释与尾逗号」相反。推荐设置（**入口是 `monaco.json.jsonDefaults`；`monaco.languages.json` 在 0.56 只是 `{ deprecated: true }` 空壳**）：
+出厂默认（`monaco-editor@0.56.0` 的 `languages/features/json/register.js:31-40`）是 `comments: "error"`、`trailingCommas: "error"`——与本阶段「jsonc 允许注释与尾逗号」相反。推荐设置（**入口是封装库重新导出的 `jsonDefaults`**：`@motajs/react-monaco-editor` 从 `monaco-editor/languages/features/json/register` 转出；`monaco.languages.json` 在 0.56 只是 `{ deprecated: true }` 空壳，**封装库的 `monaco` 导出也没有顶层 `json`**，所以不要写 `monaco.json.jsonDefaults`）：
 
 ```ts
 jsonDefaults.setDiagnosticsOptions({
