@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: 04.4.1
-current_phase_name: uat
+current_phase: 05
+current_phase_name: 代码编辑
 current_plan: 18
-status: Phase Complete
+status: executing
 stopped_at: Phase 5 UI-SPEC approved
-last_updated: "2026-11-10T06:41:35.597Z"
+last_updated: "2026-11-10T11:54:23.003Z"
 last_activity: 2026-11-09
 last_activity_desc: Phase 04.4 追溯收口：04.4-09 的验收由 04.4.1 取代并已收口（用户回复「pass」），04.4 与 04.4.1 均置 Complete
-state_head: 4d0ee44d78d3408dc47328237943cf54ff84771b
+state_head: cb296cab1b6fa0ea7fc9f9e8aa142613f243cbc9
 progress:
   total_phases: 13
   completed_phases: 0
-  total_plans: 238
+  total_plans: 251
   completed_plans: 231
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
@@ -31,10 +31,10 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 04.4.1 (uat) — Complete（Plan 01–12、14–18 已收口；06 / 13 被 18 取代；最近完成的阶段）
+Phase: 05 (代码编辑) — READY TO EXECUTE
 Current Plan: 18（已完成；用户 I / J / K 人工验收回复「pass」）
-Total Plans in Phase: 16
-Status: Phase Complete —— 04.4 与 04.4.1 均已收口（04.4 的 9/9 计划完成，04.4-09 的验收并入 04.4.1 并由 04.4.1-18 收口）
+Total Plans in Phase: 13
+Status: Ready to execute
 Next step: 进入 Phase 5（代码编辑）前先讨论 / 规划
 Last activity: 2026-11-09 - Phase 04.4 追溯收口：04.4-09 标 `status: superseded`（Task 1 全量门禁 2026-11-05 完成，Task 2 人工验收并入 04.4.1，用户回复「pass」），04.4 / 04.4.1 两行进度均置 Complete
 
