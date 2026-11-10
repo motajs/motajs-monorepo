@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 05
 current_phase_name: 代码编辑
-current_plan: 18
+current_plan: 2
 status: executing
 stopped_at: Phase 5 UI-SPEC approved
-last_updated: "2026-11-10T11:54:23.003Z"
-last_activity: 2026-11-09
-last_activity_desc: Phase 04.4 追溯收口：04.4-09 的验收由 04.4.1 取代并已收口（用户回复「pass」），04.4 与 04.4.1 均置 Complete
-state_head: cb296cab1b6fa0ea7fc9f9e8aa142613f243cbc9
+last_updated: "2026-11-10T13:01:14.084Z"
+last_activity: 2026-11-10
+last_activity_desc: Phase 05 execution started
+state_head: 0cca95bb6bceec49450d1042de6bb319fb0ce048
 progress:
   total_phases: 13
   completed_phases: 0
   total_plans: 251
-  completed_plans: 231
+  completed_plans: 232
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 04.4.1 — 地图编辑器 UAT 收尾修复（16 个有效计划全部完成并已验收；06 / 13 由 18 取代）；Phase 04.4 已同步收口（04.4-09 的验收由 04.4.1 取代）。下一步按 ROADMAP 顺序进入 Phase 5（代码编辑）
+**Current focus:** Phase 05 — 代码编辑
 
 ## Current Position
 
-Phase: 05 (代码编辑) — READY TO EXECUTE
-Current Plan: 18（已完成；用户 I / J / K 人工验收回复「pass」）
+Phase: 05 (代码编辑) — EXECUTING
+Current Plan: 2
 Total Plans in Phase: 13
 Status: Ready to execute
 Next step: 进入 Phase 5（代码编辑）前先讨论 / 规划
-Last activity: 2026-11-09 - Phase 04.4 追溯收口：04.4-09 标 `status: superseded`（Task 1 全量门禁 2026-11-05 完成，Task 2 人工验收并入 04.4.1，用户回复「pass」），04.4 / 04.4.1 两行进度均置 Complete
+Last activity: 2026-11-10 — Phase 05 execution started
 
 Progress: [██████████] 96%
 
