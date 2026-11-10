@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { usePromiseValue } from '@motajs/react-hooks';
+import { usePromiseValue } from '../core/async';
 import { useServiceWorkerContainerEventAsEffect } from './event';
 
 export const useServiceWorker = (path: string, options?: RegistrationOptions) => {
