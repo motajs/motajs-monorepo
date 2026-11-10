@@ -7,6 +7,47 @@ export interface ICodeEditorOpenRequest {
   readonly content: string;
 }
 
+export interface ICodeFragmentWrapper {
+  /** 片段前缀文本，拼在片段内容之前一并参与语法检查 */
+  readonly prefix: string;
+
+  /** 片段后缀文本，拼在片段内容之后一并参与语法检查 */
+  readonly suffix: string;
+}
+
+/**
+ * 注入源保存回调：参数是用户可见的片段文本，返回的 Promise 拒绝即表示保存失败
+ */
+export type CodeFragmentSaveHandler = (text: string) => Promise<void>;
+
+/**
+ * 注入源取消回调：用户选择「不保存关闭」时调用，让调用方不必继续等待
+ */
+export type CodeFragmentCancelHandler = () => void;
+
+export interface ICodeFragmentOpenRequest {
+  /** 标签页标题 */
+  readonly title: string;
+
+  /** 打开时显示的初始片段内容 */
+  readonly content: string;
+
+  /** Monaco 语言 id；缺省时按扩展名或标题推导 */
+  readonly language?: string;
+
+  /** 模型 URI 的扩展名，如 `.tsx`；需要语法检查时应显式给出 */
+  readonly extension?: string;
+
+  /** 片段两侧的包裹文本；缺省时注入源只做高亮、不报语法错误 */
+  readonly wrapper?: ICodeFragmentWrapper;
+
+  /** 保存回调；缺省时注入源为只读 */
+  readonly onSave?: CodeFragmentSaveHandler;
+
+  /** 取消回调；用户选择「不保存关闭」时调用 */
+  readonly onCancel?: CodeFragmentCancelHandler;
+}
+
 export interface IEventEditorOpenRequest {
   /** 事件编辑器的标题，如字段名 */
   readonly title: string;

@@ -4,6 +4,7 @@ import {
   IAssetPickerOpenRequest,
   IAssetPickerResult,
   ICodeEditorOpenRequest,
+  ICodeFragmentOpenRequest,
   IEventEditorOpenRequest,
   IMultiSelectOpenRequest,
   IMultiSelectResult,
@@ -22,6 +23,17 @@ export interface ICodeEditorOpener {
    * @returns 用户确认后的内容；用户取消时为 null
    */
   open(request: ICodeEditorOpenRequest): Promise<string | null>;
+}
+
+export interface ICodePanelOpener {
+  /**
+   * 在代码面板里打开一个注入源标签
+   *
+   * 每次调用都新开一个标签，不参与路径去重；编辑结果经请求里的 `onSave` / `onCancel` 回传，
+   * 本方法返回时标签已经创建，但不等用户编辑完成。
+   * @param request 注入源打开请求，携带标题、内容与可选的保存 / 取消回调
+   */
+  open(request: ICodeFragmentOpenRequest): void;
 }
 
 export interface IEventEditorOpener {
@@ -90,6 +102,8 @@ export interface IAssetEditorCapabilities {
 export interface ITableEditorCapabilities {
   /** 代码编辑器打开器；缺省时代码编辑能力不可用 */
   readonly codeEditor?: ICodeEditorOpener;
+  /** 代码面板打开器；缺省时代码编辑能力不可用 */
+  readonly codePanel?: ICodePanelOpener;
   /** 事件编辑器打开器；缺省时事件编辑能力不可用 */
   readonly eventEditor?: IEventEditorOpener;
   /** 通用多选打开器；缺省时多选能力不可用 */
