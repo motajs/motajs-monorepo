@@ -1,10 +1,11 @@
 ---
 phase: "5"
 slug: "code"
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-11-10"
+reviewed_at: "2026-11-10"
 ---
 
 # Phase 5 — UI Design Contract / 代码编辑（Monaco 面板）
@@ -654,6 +655,13 @@ justify-content: center; gap: 8px; padding: 24px; text-align: center; background
 
 适用状态考虑已解决：**25 覆盖（23 显式，2 兜底），7 不适用（记录原因），2 未决（见 §Open Questions）**。
 
+> **探针记录（2026-11-10）。** `ui-consideration-probe.cjs` 对 9 个表面（工具栏 / 通知行 / 文件源右栏 / 文件源左栏 /
+> 常用命令下拉 / 外观浮层 / 关闭三态弹窗 / 冲突弹窗 / 注入源编辑器区）的运行结果为 **9 个全部 `unclassified`、
+> resolved 0**。原因是该探针按英文关键词（form / list / menu / media…）匹配，本文为中文，一个 cue 都没命中——
+> 属分类器语言限制，不是界面缺状态。随后由编排器人工核对分类（nav+action / static-content / media /
+> list-collection / menu / form），逐项与下表对应，确认无遗漏；用户已确认「保留现有表，补记探针结果」。
+> 下表为最终状态覆盖记录。
+
 | 类别 | 元素 | 状态 | 解决 / 原因 |
 |------|------|------|-------------|
 | empty | 编辑器区（media / static-content） | ✅ 覆盖 | 未选文件时渲染「尚未选择文件」状态块，左栏浏览器仍可导航；不是空白框。 |
@@ -761,13 +769,14 @@ justify-content: center; gap: 8px; padding: 24px; text-align: center; background
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved (2026-11-10) — 3 non-blocking recommendations recorded by the checker:
+统一「保存中…」/「正在保存…」措辞；Q1 / Q3 在规划阶段前正式定案；可选补一句主视觉锚点。
 
