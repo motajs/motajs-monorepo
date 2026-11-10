@@ -1,4 +1,4 @@
-import { ICodeFragmentWrapper } from '../react/types';
+import { ICodeFragmentWrapper } from '../../react/types';
 
 // 片段包裹与诊断裁剪的纯函数：不接触 Monaco、DOM 或文件系统。
 
