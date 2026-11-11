@@ -36,6 +36,21 @@ interface ITestContext extends IEditorPanelContext {
 
   /** 每次 `reportResourcePaths` 收到的整份路径集合 */
   readonly reportedPaths: readonly (readonly IResourceIdentifier[])[];
+
+  /** 每次订阅得到的待写回调（包装了「订阅时立刻回调一次」的记录） */
+  readonly pendingListeners: PendingChangeListener[];
+
+  /** 每次待写回调收到的路径集合 */
+  readonly pendingListenerCalls: readonly (readonly string[])[];
+
+  /** `focusResourceTab` 的固定返回值 */
+  focusResult: boolean;
+
+  /** 设置后 `flushResource` 会先等这个闸门；用来制造保存进行中的状态 */
+  flushGate: Promise<void> | undefined;
+
+  /** 为真时 `flushResource` 抛错；用来验证落盘失败分支 */
+  failFlush: boolean;
 }
 
 interface IPanelHarness {
@@ -61,11 +76,18 @@ function createTestContext(core: EditorCore): ITestContext {
   const requestedPaths: IResourceIdentifier[] = [];
   const createdPaths: IResourceIdentifier[] = [];
   const reportedPaths: IResourceIdentifier[][] = [];
+  const pendingListeners: PendingChangeListener[] = [];
+  const pendingListenerCalls: string[][] = [];
 
   const context: ITestContext = {
     requestedPaths,
     createdPaths,
     reportedPaths,
+    pendingListeners,
+    pendingListenerCalls,
+    focusResult: false,
+    flushGate: undefined,
+    failFlush: false,
     requestResource: async (identifier): Promise<IResource | null> => {
       requestedPaths.push(identifier);
       return core.resourceSystem.requestResource(identifier);
@@ -77,11 +99,23 @@ function createTestContext(core: EditorCore): ITestContext {
     deleteResource: (identifier): Promise<void> => core.resourceSystem.deleteResource(identifier),
     moveResource: (source, destination): Promise<void> => core.resourceSystem.moveResource(source, destination),
     listDirectory: (path) => core.resourceSystem.listDirectory(path),
-    flushResource: (identifier): Promise<void> => core.resourceSystem.flushContent(identifier),
+    flushResource: async (identifier): Promise<void> => {
+      if (context.flushGate !== undefined) await context.flushGate;
+      if (context.failFlush) throw new Error('flush failed');
+
+      await core.resourceSystem.flushContent(identifier);
+    },
     discardPendingResource: (identifier): void => core.resourceSystem.discardPendingContent(identifier),
-    watchPendingChange: (listener: PendingChangeListener): (() => void) =>
-      core.resourceSystem.watchPendingChange(listener),
-    focusResourceTab: (): boolean => false,
+    watchPendingChange: (listener): (() => void) => {
+      const wrapped: PendingChangeListener = (paths): void => {
+        pendingListenerCalls.push([...paths]);
+        listener(paths);
+      };
+
+      pendingListeners.push(wrapped);
+      return core.resourceSystem.watchPendingChange(wrapped);
+    },
+    focusResourceTab: (): boolean => context.focusResult,
     reportResourcePaths: (identifiers): void => {
       reportedPaths.push([...identifiers]);
     },
@@ -240,6 +274,186 @@ describe('代码面板保存语义', () => {
 
     expect((screen.getByTestId('code-editor-input') as HTMLTextAreaElement).value).toBe(EDITED_TEXT);
     expect(screen.getByTestId('code-editor')).toBeTruthy();
+    expect(harness.panel.isDirty()).toBe(true);
+  });
+
+  // 内容等于基线且没有待写时，保存是静默无操作：不写、不改通知行、按钮保持禁用
+  it('内容未改动时保存是静默无操作', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+
+    const writeSpy = vi.spyOn(harness.core.resourceSystem, 'writeContent');
+    const noticeBefore = currentNotice();
+    const button = screen.getByTestId('code-save') as HTMLButtonElement;
+
+    expect(button.disabled).toBe(true);
+
+    await act(async (): Promise<void> => {
+      await harness.panel.save();
+    });
+
+    expect(writeSpy).not.toHaveBeenCalled();
+    expect(currentNotice()).toBe(noticeBefore);
+    expect(harness.panel.isDirty()).toBe(false);
+    expect(await fs.readFile(ITEM_PATH)).toBe(ITEM_TEXT);
+  });
+
+  // json 解析失败时拒绝保存：不写、不改基线、草稿仍在
+  it('json 解析失败时拒绝保存且不写盘', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed('src/data/config.json', '{"a":1}\n');
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, 'src/data/config.json');
+
+    const writeSpy = vi.spyOn(harness.core.resourceSystem, 'writeContent');
+
+    await changeText('{ "a": }\n');
+    await clickSave();
+
+    await waitFor(() => {
+      expect(currentNotice()).toMatch(/^JSON 解析失败，无法保存：/);
+    });
+
+    expect(writeSpy).not.toHaveBeenCalled();
+    expect(harness.context.createdPaths).toEqual([]);
+    expect((screen.getByTestId('code-editor-input') as HTMLTextAreaElement).value).toBe('{ "a": }\n');
+    expect(harness.panel.isDirty()).toBe(true);
+    expect(await fs.readFile('src/data/config.json')).toBe('{"a":1}\n');
+  });
+
+  // jsonc 的注释与尾逗号不算失败：保存成功并逐字写回
+  it('jsonc 带注释与尾逗号时可以保存', async () => {
+    const fs = new FakeFileSystem();
+    const jsonc = '{\n  // 名称\n  "name": "item",\n}\n';
+
+    fs.seed('src/data/config.jsonc', jsonc);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, 'src/data/config.jsonc');
+
+    const next = '{\n  // 名称\n  "name": "item2",\n}\n';
+
+    await changeText(next);
+    await clickSave();
+
+    await waitFor(() => {
+      expect(currentNotice()).toBe('已保存');
+    });
+
+    expect(await fs.readFile('src/data/config.jsonc')).toBe(next);
+  });
+
+  // 保存进行中再次保存被忽略：只写一次，按钮保持 loading
+  it('保存进行中再次保存被忽略且只写一次', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText(EDITED_TEXT);
+
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    harness.context.flushGate = gate;
+
+    const writeSpy = vi.spyOn(harness.core.resourceSystem, 'writeContent');
+
+    await clickSave();
+    await waitFor(() => {
+      expect(screen.getByTestId('code-save').textContent).toBe('保存中…');
+    });
+
+    const second = harness.panel.save();
+
+    await act(async (): Promise<void> => {
+      await second;
+    });
+    expect(writeSpy).toHaveBeenCalledTimes(1);
+
+    await act(async (): Promise<void> => {
+      release();
+      await gate;
+    });
+
+    await waitFor(() => {
+      expect(currentNotice()).toBe('已保存');
+    });
+    expect(writeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  // flush 失败：草稿与脏标记保留，标签内容不清空
+  it('flush 失败时保留草稿与脏标记', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText(EDITED_TEXT);
+
+    harness.context.failFlush = true;
+    await clickSave();
+
+    await waitFor(() => {
+      expect(currentNotice()).toMatch(/^保存失败：/);
+    });
+
+    expect((screen.getByTestId('code-editor-input') as HTMLTextAreaElement).value).toBe(EDITED_TEXT);
+    expect(harness.panel.isDirty()).toBe(true);
+    expect(screen.getByTestId('code-editor')).toBeTruthy();
+
+    // 清掉排进缓冲的待写，避免 5 秒定时器在用例结束后才写盘
+    harness.core.resourceSystem.discardPendingContent(ITEM_PATH);
+  });
+
+  // 保存期间继续输入：基线只抬到保存时快照，新输入仍算脏
+  it('保存期间继续输入时新内容仍算脏', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText('export const item200 = 1;\n// first\n');
+
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    harness.context.flushGate = gate;
+
+    const saving = harness.panel.save();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('code-save').textContent).toBe('保存中…');
+    });
+
+    // 保存还没结算时用户继续输入
+    await changeText('export const item200 = 1;\n// second\n');
+
+    await act(async (): Promise<void> => {
+      release();
+      await gate;
+      await saving;
+    });
+
+    await waitFor(() => {
+      expect(currentNotice()).toBe('已保存');
+    });
+
+    // 落盘的是保存时快照；基线也停在这个快照上，因此新输入仍算脏
+    expect(await fs.readFile(ITEM_PATH)).toBe('export const item200 = 1;\n// first\n');
     expect(harness.panel.isDirty()).toBe(true);
   });
 });
