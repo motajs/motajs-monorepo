@@ -56,7 +56,7 @@ export function CapabilityProvider(props: ITableCapabilitiesProviderProps): Reac
   };
 
   const capabilities: ITableEditorCapabilities = {
-    codeEditor: provided?.codeEditor ?? ambient.codeEditor,
+    codePanel: provided?.codePanel ?? ambient.codePanel,
     eventEditor: provided?.eventEditor ?? ambient.eventEditor,
     multiSelect: provided?.multiSelect ?? ambient.multiSelect ?? openMultiSelect,
     pointSelect: provided?.pointSelect ?? ambient.pointSelect ?? openPointSelect,

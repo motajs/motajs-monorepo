@@ -1,4 +1,4 @@
-import { ICodeEditorOpener, ITablePanelOpener } from '../react/capabilities';
+import { ICodePanelOpener, ITablePanelOpener } from '../react/capabilities';
 import { ITablePreset } from '../react/types';
 import { IEditableContentProps } from '../shared/editable/types';
 import { TablePanelStatus } from '../shared/schemaForm/components/TableGrid';
@@ -132,9 +132,9 @@ export interface ITableEditableProps extends IEditableContentProps<ITableDocumen
 
   /**
    * 透传给表格网格的「在代码编辑器中打开」回调
-   * @param opener 表格网格构造的代码编辑器打开器
+   * @param opener 表格网格构造的注入源代码面板打开器
    */
-  onOpenInCodeEditor?(opener: ICodeEditorOpener): void;
+  onOpenInCodeEditor?(opener: ICodePanelOpener): void;
 
   /**
    * 透传给表格网格的「关闭本栏」回调

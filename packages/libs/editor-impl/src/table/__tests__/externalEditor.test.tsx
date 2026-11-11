@@ -3,13 +3,7 @@ import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/edit
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deriveSchemaPath, tablePanelType, TableExternalEditor, TablePanel } from '..';
-import {
-  CapabilityProvider,
-  ICodeEditorOpenRequest,
-  ICodeFragmentOpenRequest,
-  ICodePanelOpener,
-  ITableEditorCapabilities,
-} from '../../react';
+import { CapabilityProvider, ICodeFragmentOpenRequest, ICodePanelOpener, ITableEditorCapabilities } from '../../react';
 import { createTableHarness, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -224,20 +218,20 @@ describe('外部编辑器分发', () => {
     await setTarget(panel, 't');
 
     const multiSelect = { open: vi.fn(async () => ({ ids: ['a'] })) };
-    const codeEditor = { open: vi.fn(async (): Promise<string | null> => 'x') };
+    const codePanel = { open: vi.fn() };
 
-    renderWithCapabilities(system, { multiSelect, codeEditor });
+    renderWithCapabilities(system, { multiSelect, codePanel });
 
     await clickAction('pic', '编辑');
     await savePanel(panel);
 
     expect(multiSelect.open).toHaveBeenCalledTimes(1);
-    expect(codeEditor.open).not.toHaveBeenCalled();
+    expect(codePanel.open).not.toHaveBeenCalled();
     expect(await readData(system, 't')).toEqual({ pic: ['a'] });
   });
 
-  // `x-editor: Code` 的「编辑」打开独立面板打开器，返回值经校验后可撤销路径写回
-  it('code 字段打开独立面板并经可撤销路径提交', async () => {
+  // `x-editor: Code` 的「编辑」打开注入源面板，保存文本经校验后可撤销路径写回
+  it('code 字段打开注入源面板并经可撤销路径提交', async () => {
     const fs = new FakeFileSystem();
 
     seed(
@@ -251,21 +245,25 @@ describe('外部编辑器分发', () => {
 
     await setTarget(panel, 't');
 
-    const requests: ICodeEditorOpenRequest[] = [];
-    const codeEditor = {
-      open: vi.fn(async (request: ICodeEditorOpenRequest): Promise<string | null> => {
-        requests.push(request);
-        return 'new';
-      }),
-    };
+    const { opener, requests } = createCodePanelOpener();
 
-    renderWithCapabilities(system, { codeEditor });
+    renderWithCapabilities(system, { codePanel: opener });
 
     await clickAction('script', '编辑');
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toEqual({
+      title: 'script',
+      content: 'old',
+      onSave: expect.any(Function),
+      onCancel: expect.any(Function),
+    });
+
+    await act(async () => {
+      await requests[0].onSave!('new');
+    });
     await savePanel(panel);
 
-    expect(codeEditor.open).toHaveBeenCalledTimes(1);
-    expect(requests[0]).toEqual({ title: 'script', content: 'old' });
     expect(await readData(system, 't')).toEqual({ script: 'new' });
 
     await system.undoSystem.undo();
@@ -273,7 +271,38 @@ describe('外部编辑器分发', () => {
     expect(await readData(system, 't')).toEqual({ script: 'old' });
   });
 
-  // 双击行与「编辑」按钮走同一条分发：双击代码字段同样打开面板
+  // 用户取消时回传 undefined，字段值与资源都不变、不出现行内拒绝
+  it('取消字段编辑时字段值不变', async () => {
+    const fs = new FakeFileSystem();
+
+    seed(
+      fs,
+      't',
+      { script: 'old' },
+      { type: 'object', properties: { script: { type: 'string', 'x-editor': TableExternalEditor.Code } } },
+    );
+    const system = await createTableHarness(fs);
+    const panel = await openPanel(system);
+
+    await setTarget(panel, 't');
+
+    const { opener, requests } = createCodePanelOpener();
+
+    renderWithCapabilities(system, { codePanel: opener });
+
+    await clickAction('script', '编辑');
+
+    await act(async () => {
+      requests[0].onCancel!();
+    });
+
+    expect(screen.queryByTestId('table-error-script')).toBeNull();
+
+    await savePanel(panel);
+    expect(await readData(system, 't')).toEqual({ script: 'old' });
+  });
+
+  // 双击行与「编辑」按钮走同一条分发：双击代码字段同样打开注入源面板
   it('双击代码字段同样打开面板', async () => {
     const fs = new FakeFileSystem();
 
@@ -288,13 +317,13 @@ describe('外部编辑器分发', () => {
 
     await setTarget(panel, 't');
 
-    const codeEditor = { open: vi.fn(async (): Promise<string | null> => null) };
+    const codePanel = { open: vi.fn() };
 
-    renderWithCapabilities(system, { codeEditor });
+    renderWithCapabilities(system, { codePanel });
 
     await doubleClickRow('script');
 
-    expect(codeEditor.open).toHaveBeenCalledTimes(1);
+    expect(codePanel.open).toHaveBeenCalledTimes(1);
   });
 
   // 能力缺失时「编辑」按钮禁用并在 title 中给出中文提示
@@ -336,8 +365,8 @@ describe('外部编辑器分发', () => {
     expect(button.getAttribute('title')).toBe('未注入剪贴板能力');
   });
 
-  // D-30 的「在代码编辑器中打开」与字段级代码编辑复用同一个代码编辑器打开器
-  it('整份文件打开与字段级代码编辑复用同一个代码编辑器打开器', async () => {
+  // D-22 的「在代码编辑器中打开」与字段级代码编辑复用同一个注入源打开器
+  it('整份文件打开与字段级代码编辑共用同一个注入源打开器', async () => {
     const fs = new FakeFileSystem();
 
     seed(
@@ -351,15 +380,9 @@ describe('外部编辑器分发', () => {
 
     await setTarget(panel, 't');
 
-    const requests: ICodeEditorOpenRequest[] = [];
-    const codeEditor = {
-      open: vi.fn(async (request: ICodeEditorOpenRequest): Promise<string | null> => {
-        requests.push(request);
-        return null;
-      }),
-    };
+    const { opener, requests } = createCodePanelOpener();
 
-    renderWithCapabilities(system, { codeEditor });
+    renderWithCapabilities(system, { codePanel: opener });
 
     await openToolbarMenu();
 
@@ -368,9 +391,17 @@ describe('外部编辑器分发', () => {
     });
     await clickAction('script', '编辑');
 
-    expect(codeEditor.open).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      requests[1].onCancel!();
+    });
+
+    expect(requests).toHaveLength(2);
     expect(requests[0].title).toBe(tableDataPath('t'));
+    expect(requests[0].language).toBe('json');
+    expect(requests[0].extension).toBe('jsonc');
     expect(requests[1].title).toBe('script');
+    expect(requests[1].language).toBeUndefined();
+    expect(requests[1].extension).toBeUndefined();
   });
 });
 

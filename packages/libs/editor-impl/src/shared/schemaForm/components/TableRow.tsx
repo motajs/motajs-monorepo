@@ -40,7 +40,7 @@ export interface ITableRowProps {
  * @returns 对应打开器已注入时为 true
  */
 function isExternalEditorAvailable(editor: TableExternalEditor, capabilities: ITableEditorCapabilities): boolean {
-  if (editor === TableExternalEditor.Code) return capabilities.codeEditor !== undefined;
+  if (editor === TableExternalEditor.Code) return capabilities.codePanel !== undefined;
   if (editor === TableExternalEditor.Event) return capabilities.eventEditor !== undefined;
   if (editor === TableExternalEditor.Material) return capabilities.multiSelect !== undefined;
   if (editor === TableExternalEditor.MultiSelect) return capabilities.multiSelect !== undefined;
@@ -144,13 +144,19 @@ async function openExternalEditor(
   const value = row.value;
 
   if (editor === TableExternalEditor.Code) {
-    const opener = capabilities.codeEditor;
+    const opener = capabilities.codePanel;
 
     if (opener === undefined) return undefined;
 
-    const text = await opener.open({ title, content: toEditorContent(value) });
-
-    return text === null ? undefined : text;
+    // 字段值可能是任意字符串，不传 language / extension：注入源按纯文本只做高亮，不套 JSON 保存门禁
+    return new Promise<unknown>((resolve) => {
+      opener.open({
+        title,
+        content: toEditorContent(value),
+        onSave: async (text: string): Promise<void> => resolve(text),
+        onCancel: (): void => resolve(undefined),
+      });
+    });
   }
 
   if (editor === TableExternalEditor.Event) {

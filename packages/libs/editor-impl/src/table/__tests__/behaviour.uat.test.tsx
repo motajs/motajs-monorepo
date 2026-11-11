@@ -3,7 +3,7 @@ import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/edit
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deriveSchemaPath, TableExternalEditor, tablePanelType, TablePanel } from '..';
-import { CapabilityProvider, ITableEditorCapabilities } from '../../react';
+import { CapabilityProvider, ICodeFragmentOpenRequest, ICodePanelOpener, ITableEditorCapabilities } from '../../react';
 import { createTableHarness, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -120,6 +120,21 @@ async function gutterAdd(field: string, name: string): Promise<void> {
   });
 }
 
+/**
+ * 造一个只捕获打开请求的注入源打开器
+ * @returns 打开器本身，以及它收到的全部请求
+ */
+function createCodePanelOpener(): { readonly opener: ICodePanelOpener; readonly requests: ICodeFragmentOpenRequest[] } {
+  const requests: ICodeFragmentOpenRequest[] = [];
+  const opener: ICodePanelOpener = {
+    open: (request): void => {
+      requests.push(request);
+    },
+  };
+
+  return { opener, requests };
+}
+
 describe('B1 值校验失败的可见拒绝', () => {
   // 外部编辑器返回不满足字段 schema 的值时落行内拒绝，且不把非法值写回资源
   it('外部编辑器返回非法值时行内拒绝且不写回', async () => {
@@ -136,11 +151,15 @@ describe('B1 值校验失败的可见拒绝', () => {
 
     await setTarget(panel, 't');
 
-    const codeEditor = { open: vi.fn(async (): Promise<string | null> => '不是数字') };
+    const { opener, requests } = createCodePanelOpener();
 
-    renderWithCapabilities(system, { codeEditor });
+    renderWithCapabilities(system, { codePanel: opener });
 
     await clickAction('level', '编辑');
+
+    await act(async () => {
+      await requests[0].onSave!('不是数字');
+    });
 
     expect(screen.getByTestId('table-error-level')).not.toBeNull();
     expect(await readData(system, 't')).toEqual({ level: 1 });
@@ -161,11 +180,16 @@ describe('B1 值校验失败的可见拒绝', () => {
 
     await setTarget(panel, 't');
 
-    const codeEditor = { open: vi.fn(async (): Promise<string | null> => 'new') };
+    const { opener, requests } = createCodePanelOpener();
 
-    renderWithCapabilities(system, { codeEditor });
+    renderWithCapabilities(system, { codePanel: opener });
 
     await clickAction('script', '编辑');
+
+    await act(async () => {
+      await requests[0].onSave!('new');
+    });
+
     await savePanel(panel);
 
     expect(screen.queryByTestId('table-error-script')).toBeNull();

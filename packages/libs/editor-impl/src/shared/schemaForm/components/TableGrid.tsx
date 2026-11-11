@@ -1,6 +1,6 @@
 import { Button, Input, Spin } from 'antd';
 import { createElement, memo, ReactElement, useMemo, useState } from 'react';
-import { ICodeEditorOpener, ITablePanelOpener, useTableCapabilities } from '../../../react';
+import { ICodePanelOpener, ITablePanelOpener, useTableCapabilities } from '../../../react';
 import { ITableRowNode, TableEditMode } from '../types';
 import { getParentFieldPath, getShortField, parseFieldPath } from '../model/fieldPath';
 import { buildSchemaPresentation } from '../model/schemaPresentation';
@@ -45,8 +45,8 @@ export type TableGridOpenHandler = (key: string) => void;
 /** 一次「编辑 Schema」请求的处理函数，携带表格面板打开器 */
 export type TableGridOpenSchemaHandler = (opener: ITablePanelOpener) => void;
 
-/** 一次「在代码编辑器中打开」请求的处理函数，携带代码编辑器打开器 */
-export type TableGridOpenCodeHandler = (opener: ICodeEditorOpener) => void;
+/** 一次「在代码编辑器中打开」请求的处理函数，携带注入源代码面板打开器 */
+export type TableGridOpenCodeHandler = (opener: ICodePanelOpener) => void;
 
 export interface ITableGridProps {
   /** 当前数据加载状态 */
@@ -73,7 +73,7 @@ export interface ITableGridProps {
   readonly title?: string;
   /** 「编辑 Schema」回调，由能力接缝的表格面板打开器驱动 */
   readonly onOpenSchema?: TableGridOpenSchemaHandler;
-  /** 「在代码编辑器中打开」回调，由能力接缝的代码编辑器打开器驱动 */
+  /** 「在代码编辑器中打开」回调，由能力接缝的代码面板打开器驱动 */
   readonly onOpenInCodeEditor?: TableGridOpenCodeHandler;
   /** 「关闭本栏表格」回调；缺省时工具栏不显示 ✕ */
   readonly onCloseColumn?: () => void;
@@ -570,9 +570,9 @@ export const TableGrid = memo(function TableGrid(props: ITableGridProps): ReactE
 
           if (opener !== undefined) props.onOpenSchema?.(opener);
         },
-        codeButtonEnabled: capabilities.codeEditor !== undefined,
+        codeButtonEnabled: capabilities.codePanel !== undefined,
         onOpenInCodeEditor: (): void => {
-          const opener = capabilities.codeEditor;
+          const opener = capabilities.codePanel;
 
           if (opener !== undefined) props.onOpenInCodeEditor?.(opener);
         },
