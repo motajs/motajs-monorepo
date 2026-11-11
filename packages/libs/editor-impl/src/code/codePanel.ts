@@ -387,7 +387,7 @@ export class CodePanel implements IEditorPanel {
   }
 
   /**
-   * 唯一保存入口：JSON 门禁、存在性探测、写资源缓冲并立刻落盘
+   * 唯一保存入口：未改动短路、JSON 门禁、存在性探测、写资源缓冲并立刻落盘
    *
    * 存在性只能由 `IResource.request()` 判定：`IEditorPanelContext.requestResource` 永远返回句柄，
    * 只有真正请求内容时缺失文件才会抛错。文件已被外部删除时改走 `IEditorPanelContext.createResource`
@@ -399,6 +399,9 @@ export class CodePanel implements IEditorPanel {
     const path = this.currentPath;
 
     if (path === undefined) return;
+
+    // 未改动短路：内容等于基线且没有待写时静默返回，不写盘、不改基线、不动通知行
+    if (!this.isDirty()) return;
 
     const parsed = parseCodeJson(this.currentText);
 

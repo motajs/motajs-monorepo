@@ -105,8 +105,8 @@ describe('代码面板端到端 tracer', () => {
     expect(core.shellSystem.listTabs().length).toBe(1);
   });
 
-  // 零字节的代码文件可打开，并可保存为空字符串
-  it('零字节文件可打开并以空字符串保存', async () => {
+  // 零字节文件可打开；未改动时保存是静默无操作，磁盘仍为空字符串
+  it('零字节文件可打开且未改动时保存无操作', async () => {
     const fs = new FakeFileSystem();
 
     fs.seed('src/empty.ts', '');
@@ -118,17 +118,15 @@ describe('代码面板端到端 tracer', () => {
     await act(async (): Promise<void> => {
       fireEvent.keyDown(screen.getByTestId('code-panel'), { key: 's', ctrlKey: true });
     });
+    await flush();
 
-    await waitFor(() => {
-      expect(screen.getByTestId('code-notice').textContent).toBe('已保存');
-    });
-
+    expect(screen.getByTestId('code-notice').textContent).toBe('');
     expect(await fs.readFile('src/empty.ts')).toBe('');
     expect(core.shellSystem.listTabs().length).toBe(1);
   });
 
-  // 含 CRLF 的文件保存后逐字保留 CRLF，不做换行归一化
-  it('含 CRLF 的文件保存后仍逐字保留 CRLF', async () => {
+  // 含 CRLF 的文件读入后逐字保留 CRLF：换行归一化不在面板这一层发生
+  it('含 CRLF 的文件读入后逐字保留 CRLF', async () => {
     const fs = new FakeFileSystem();
 
     fs.seed('src/crlf.ts', 'const a = 1;\r\nconst b = 2;\r\n');
@@ -136,15 +134,7 @@ describe('代码面板端到端 tracer', () => {
 
     await screen.findByTestId('code-editor');
 
-    await act(async (): Promise<void> => {
-      fireEvent.keyDown(screen.getByTestId('code-panel'), { key: 's', ctrlKey: true });
-    });
-
-    await waitFor(() => {
-      expect(screen.getByTestId('code-notice').textContent).toBe('已保存');
-    });
-
-    expect(await fs.readFile('src/crlf.ts')).toBe('const a = 1;\r\nconst b = 2;\r\n');
+    expect(await core.resourceSystem.readContent('src/crlf.ts')).toBe('const a = 1;\r\nconst b = 2;\r\n');
     expect(core.shellSystem.listTabs().length).toBe(1);
   });
 });
