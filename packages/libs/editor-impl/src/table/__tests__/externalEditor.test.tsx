@@ -517,4 +517,22 @@ describe('表格工具栏的注入源代码面板', () => {
     expect(await readData(system, 't')).toEqual({ script: 'old' });
     expect(await readData(system, 'other')).toEqual({ script: 'other' });
   });
+
+  // 未注入 codePanel 时「在代码编辑器中打开」菜单项禁用
+  it('未注入 codePanel 时工具栏菜单项禁用', async () => {
+    const fs = new FakeFileSystem();
+
+    seed(fs, 't', { script: 'old' }, { type: 'object', properties: { script: { type: 'string' } } });
+    const system = await createTableHarness(fs);
+    const panel = await openPanel(system);
+
+    await setTarget(panel, 't');
+    renderWithCapabilities(system, {});
+
+    await openToolbarMenu();
+
+    const item = screen.getByTestId('table-open-code').closest('[role="menuitem"]');
+
+    expect(item?.getAttribute('aria-disabled')).toBe('true');
+  });
 });
