@@ -96,6 +96,14 @@ export class FakeMonacoModel {
   }
 
   /**
+   * 取模型文本长度
+   * @returns 字符数
+   */
+  getValueLength(): number {
+    return this.value.length;
+  }
+
+  /**
    * 按字符偏移取行列
    * @param offset 字符偏移
    * @returns 行号与列号
@@ -302,28 +310,112 @@ export function MonacoEditor(props: IFakeMonacoEditorProps): ReactElement {
   );
 }
 
-/**
- * 造一个空诊断的 TypeScript worker 替身
- * @returns 只返回空诊断列表的 worker
- */
-async function createEmptyWorker(): Promise<Record<string, () => Promise<readonly unknown[]>>> {
-  return {
-    getSyntacticDiagnostics: async (): Promise<readonly unknown[]> => [],
-    getSemanticDiagnostics: async (): Promise<readonly unknown[]> => [],
+export interface IFakeWorkerDiagnostic {
+  /** 诊断起始偏移 */
+  readonly start: number;
+
+  /** 诊断长度 */
+  readonly length: number;
+
+  /** 诊断文案，可能是字符串或分段链 */
+  readonly messageText: unknown;
+}
+
+interface IFakeLanguageWorker {
+  /** 返回预置的语法诊断 */
+  getSyntacticDiagnostics(uri: string): Promise<readonly IFakeWorkerDiagnostic[]>;
+
+  /** 记录调用并抛错，保证面板从不请求语义诊断 */
+  getSemanticDiagnostics(uri: string): Promise<readonly IFakeWorkerDiagnostic[]>;
+}
+
+/** 假 worker 工厂：忽略传入的 uri，直接给出同一份 worker */
+type FakeWorkerFactory = (uri?: unknown) => Promise<IFakeLanguageWorker>;
+
+export class FakeWorkerController {
+  /** 任意模型都会返回的语法诊断 */
+  private diagnostics: readonly IFakeWorkerDiagnostic[] = [];
+
+  /** 是否让 worker 创建抛错 */
+  private failing: boolean = false;
+
+  /** 挂起开关：非空时 worker 创建会等它解决 */
+  private gate?: Promise<void>;
+
+  /** 打开挂起开关的回调 */
+  private openGate?: () => void;
+
+  /** 语义诊断被请求的次数 */
+  semanticCalls: number = 0;
+
+  /**
+   * 预置任意模型都会返回的语法诊断
+   * @param diagnostics 诊断列表
+   */
+  setDiagnostics(diagnostics: readonly IFakeWorkerDiagnostic[]): void {
+    this.diagnostics = diagnostics;
+  }
+
+  /** 让后续 worker 创建抛错 */
+  fail(): void {
+    this.failing = true;
+  }
+
+  /** 挂起后续 worker 创建，直到 release 被调用 */
+  hold(): void {
+    this.gate = new Promise<void>((resolve): void => {
+      this.openGate = resolve;
+    });
+  }
+
+  /** 释放被挂起的 worker 创建 */
+  release(): void {
+    this.openGate?.();
+    this.gate = undefined;
+    this.openGate = undefined;
+  }
+
+  /** 复位全部预置与计数 */
+  reset(): void {
+    this.diagnostics = [];
+    this.failing = false;
+    this.gate = undefined;
+    this.openGate = undefined;
+    this.semanticCalls = 0;
+  }
+
+  readonly createWorker = async (): Promise<FakeWorkerFactory> => {
+    const gate = this.gate;
+
+    if (gate !== undefined) await gate;
+    if (this.failing) throw new Error('fake worker: failed');
+
+    return async (): Promise<IFakeLanguageWorker> => ({
+      getSyntacticDiagnostics: async (): Promise<readonly IFakeWorkerDiagnostic[]> => this.diagnostics,
+      getSemanticDiagnostics: async (): Promise<readonly IFakeWorkerDiagnostic[]> => {
+        this.semanticCalls += 1;
+        throw new Error('fake worker: semantic diagnostics must not be requested');
+      },
+    });
   };
 }
+
+export const fakeWorker = new FakeWorkerController();
 
 export const monaco = Object.freeze({
   editor: Object.freeze({ setModelMarkers: vi.fn() }),
   MarkerSeverity: Object.freeze({ Error: 8 }),
   typescript: Object.freeze({
-    getTypeScriptWorker: createEmptyWorker,
-    getJavaScriptWorker: createEmptyWorker,
+    getTypeScriptWorker: vi.fn((): Promise<FakeWorkerFactory> => fakeWorker.createWorker()),
+    getJavaScriptWorker: vi.fn((): Promise<FakeWorkerFactory> => fakeWorker.createWorker()),
     typescriptDefaults: Object.freeze({ setDiagnosticsOptions: vi.fn() }),
   }),
 });
 
-export const jsonDefaults = Object.freeze({ setDiagnosticsOptions: vi.fn() });
+export const jsonDefaults = Object.freeze({
+  diagnosticsOptions: Object.freeze({}),
+  setDiagnosticsOptions: vi.fn(),
+});
 
 /**
  * 格式化替身：永远成功
