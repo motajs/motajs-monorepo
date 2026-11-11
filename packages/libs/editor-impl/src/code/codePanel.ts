@@ -1,4 +1,10 @@
-import { IEditorPanel, IEditorPanelContext, IEditorPanelFactoryParam, IFileEntry } from '@motajs/editor-core';
+import {
+  IEditorPanel,
+  IEditorPanelContext,
+  IEditorPanelFactoryParam,
+  IFileEntry,
+  ResourceContent,
+} from '@motajs/editor-core';
 import { Store } from '@tanstack/store';
 import { createElement, FC } from 'react';
 import { CodePanelView } from './components';
@@ -381,7 +387,11 @@ export class CodePanel implements IEditorPanel {
   }
 
   /**
-   * 唯一保存入口：JSON 门禁、写资源缓冲并立刻落盘
+   * 唯一保存入口：JSON 门禁、存在性探测、写资源缓冲并立刻落盘
+   *
+   * 存在性只能由 `IResource.request()` 判定：`IEditorPanelContext.requestResource` 永远返回句柄，
+   * 只有真正请求内容时缺失文件才会抛错。文件已被外部删除时改走 `IEditorPanelContext.createResource`
+   * 按原路径重建（D-26），这是唯一绕过 5 秒写缓冲的例外——不建索引左栏就看不到该行。
    */
   async save(): Promise<void> {
     if (this.saving) return;
@@ -405,15 +415,35 @@ export class CodePanel implements IEditorPanel {
     try {
       const resource = await this.context.requestResource(path);
 
-      if (resource === null) {
-        this.publish({ saving: false, notice: '保存失败：无法打开资源', noticeError: true });
-        return;
+      if (resource === null) throw new Error('无法打开资源');
+
+      let existing: ResourceContent | undefined;
+
+      try {
+        existing = await resource.request();
+      } catch {
+        existing = undefined;
       }
 
-      await resource.write(snapshot);
+      if (existing === undefined) {
+        const created = await this.context.createResource(path, snapshot);
+
+        if (created === null) throw new Error('无法重建已删除的文件');
+      } else {
+        await resource.write(snapshot);
+      }
+
       await this.context.flushResource(path);
+
+      // 基线只抬到「保存时的快照」：保存期间继续输入的内容仍然算脏（与 MapPanel.save 同口径）
       this.baselineText = snapshot;
-      this.publish({ saving: false, dirty: this.isDirty(), notice: '已保存', noticeError: false });
+      this.publish({
+        saving: false,
+        dirty: this.isDirty(),
+        reloadToken: this.store.state.reloadToken + 1,
+        notice: '已保存',
+        noticeError: false,
+      });
     } catch (error) {
       this.publish({ saving: false, notice: `保存失败：${toErrorMessage(error)}`, noticeError: true });
     } finally {
