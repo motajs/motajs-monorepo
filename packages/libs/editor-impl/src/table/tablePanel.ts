@@ -25,7 +25,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ICodeEditorOpener, ITablePanelOpener, useTableCapabilities } from '../react';
+import { ICodePanelOpener, ITablePanelOpener, useTableCapabilities } from '../react';
 import {
   ITableCloseDialogState,
   ITableDocument,
@@ -250,7 +250,7 @@ interface ITablePanelViewProps {
   /** 某栏的「编辑 Schema」回调 */
   readonly onOpenSchema: (columnIndex: number, opener: ITablePanelOpener) => void;
   /** 某栏的「在代码编辑器中打开」回调 */
-  readonly onOpenInCodeEditor: (columnIndex: number, opener: ICodeEditorOpener) => void;
+  readonly onOpenInCodeEditor: (columnIndex: number, opener: ICodePanelOpener) => void;
   /** 某栏的「关闭本栏表格」回调 */
   readonly onCloseColumn: (columnIndex: number) => void;
   /** 某栏确认「剥离注释后打开」的回调 */
@@ -301,7 +301,7 @@ interface ITableColumnProps {
   /** 该栏的「编辑 Schema」回调 */
   readonly onOpenSchema: (columnIndex: number, opener: ITablePanelOpener) => void;
   /** 该栏的「在代码编辑器中打开」回调 */
-  readonly onOpenInCodeEditor: (columnIndex: number, opener: ICodeEditorOpener) => void;
+  readonly onOpenInCodeEditor: (columnIndex: number, opener: ICodePanelOpener) => void;
   /** 该栏的「关闭本栏表格」回调 */
   readonly onCloseColumn: (columnIndex: number) => void;
   /** 该栏确认「剥离注释后打开」的回调 */
@@ -487,7 +487,7 @@ function TableColumn(props: ITableColumnProps): ReactElement {
     [props.onOpenSchema, props.columnIndex],
   );
   const onOpenInCodeEditor = useCallback(
-    (opener: ICodeEditorOpener): void => props.onOpenInCodeEditor(props.columnIndex, opener),
+    (opener: ICodePanelOpener): void => props.onOpenInCodeEditor(props.columnIndex, opener),
     [props.onOpenInCodeEditor, props.columnIndex],
   );
   const onCloseColumn = useCallback(
@@ -1394,36 +1394,52 @@ export class TablePanel implements IEditorPanel, ITablePanel {
   }
 
   /**
-   * 在注入的代码编辑器中打开某一栏当前视图对应的资源内容，并把确认返回的整份内容写回（D-30）
-   * @param opener 组合根注入的代码编辑器打开器
+   * 在注入源代码面板中打开某一栏当前视图对应的资源内容，并在保存回调里解析写回（D-22 / D-30）
+   *
+   * 保存文本是不可信输入：先过 `parseTableText` 门禁，不合规或不是对象就抛错，由代码面板显示
+   * 「保存失败：{原因}」，不写资源、不改表格数据。
+   *
+   * 保存回调按数据路径重新定位栏，不闭包捕获栏序号：面板可能已换表或关栏，写到别的栏比不写更糟
+   * （RESEARCH Pitfall 12）。找不到该路径的栏时同样抛错。
+   * @param opener 组合根注入的代码面板打开器
    * @param columnIndex 目标栏序号（0 基），省略为第 0 栏
    */
-  async openCurrentViewInCodeEditor(opener: ICodeEditorOpener, columnIndex: number = 0): Promise<void> {
+  async openCurrentViewInCodeEditor(opener: ICodePanelOpener, columnIndex: number = 0): Promise<void> {
     const column = this.columnAt(columnIndex);
     const target = column.target;
 
     if (target === null) return;
 
     const content = serializeTableText(column.data, column.prefix);
-    const result = await opener.open({ title: target.dataPath, content });
 
-    if (result === null) return;
+    opener.open({
+      title: target.dataPath,
+      content,
+      language: 'json',
+      extension: 'jsonc',
+      onSave: async (text: string): Promise<void> => {
+        const parsed = parseTableText(text);
 
-    const parsed = parseTableText(result);
+        if (parsed.status !== TableTextParseStatus.Conforming || !isRecord(parsed.value)) {
+          throw new Error('内容不是合法的 JSON，未写回。');
+        }
 
-    if (parsed.status !== TableTextParseStatus.Conforming || !isRecord(parsed.value)) {
-      this.publishError(columnIndex, '内容不是合法的 JSON，未写回。');
-      return;
-    }
+        const foundIndex = this.findColumnByPath(target.dataPath, -1);
 
-    column.prefix = parsed.prefix;
-    column.unsaved = true;
+        if (foundIndex === -1) throw new Error('表格已关闭，无法写回。');
 
-    this.context.addUndoContext(this, {
-      type: TableUndoType.Replace,
-      data: { columnIndex, path: '', previousValue: column.data, nextValue: parsed.value },
+        const found = this.columnAt(foundIndex);
+
+        found.prefix = parsed.prefix;
+        found.unsaved = true;
+
+        this.context.addUndoContext(this, {
+          type: TableUndoType.Replace,
+          data: { columnIndex: foundIndex, path: '', previousValue: found.data, nextValue: parsed.value },
+        });
+        this.applyData(foundIndex, parsed.value);
+      },
     });
-    this.applyData(columnIndex, parsed.value);
   }
 
   /**

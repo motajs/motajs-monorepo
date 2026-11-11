@@ -3,7 +3,13 @@ import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/edit
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deriveSchemaPath, tablePanelType, TableExternalEditor, TablePanel } from '..';
-import { CapabilityProvider, ICodeEditorOpenRequest, ITableEditorCapabilities } from '../../react';
+import {
+  CapabilityProvider,
+  ICodeEditorOpenRequest,
+  ICodeFragmentOpenRequest,
+  ICodePanelOpener,
+  ITableEditorCapabilities,
+} from '../../react';
 import { createTableHarness, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -106,6 +112,21 @@ async function doubleClickRow(field: string): Promise<void> {
     fireEvent.click(screen.getByTestId(`table-row-${field}`));
     fireEvent.click(screen.getByTestId(`table-row-${field}`));
   });
+}
+
+/**
+ * 造一个只捕获打开请求的注入源打开器
+ * @returns 打开器本身，以及它收到的全部请求
+ */
+function createCodePanelOpener(): { readonly opener: ICodePanelOpener; readonly requests: ICodeFragmentOpenRequest[] } {
+  const requests: ICodeFragmentOpenRequest[] = [];
+  const opener: ICodePanelOpener = {
+    open: (request): void => {
+      requests.push(request);
+    },
+  };
+
+  return { opener, requests };
 }
 
 describe('操作列显示规则', () => {
@@ -350,5 +371,119 @@ describe('外部编辑器分发', () => {
     expect(codeEditor.open).toHaveBeenCalledTimes(2);
     expect(requests[0].title).toBe(tableDataPath('t'));
     expect(requests[1].title).toBe('script');
+  });
+});
+
+describe('表格工具栏的注入源代码面板', () => {
+  // 打开请求携带数据路径、序列化内容，语言为 json、扩展名为 jsonc
+  it('打开请求携带数据路径、序列化内容与 json / jsonc', async () => {
+    const fs = new FakeFileSystem();
+
+    seed(
+      fs,
+      't',
+      { script: 'old' },
+      { type: 'object', properties: { script: { type: 'string', 'x-editor': TableExternalEditor.Code } } },
+    );
+    const system = await createTableHarness(fs);
+    const panel = await openPanel(system);
+
+    await setTarget(panel, 't');
+
+    const { opener, requests } = createCodePanelOpener();
+
+    await panel.openCurrentViewInCodeEditor(opener);
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].title).toBe(tableDataPath('t'));
+    expect(requests[0].content).toBe(JSON.stringify({ script: 'old' }, null, 2));
+    expect(requests[0].language).toBe('json');
+    expect(requests[0].extension).toBe('jsonc');
+  });
+
+  // 保存合法文本后写回资源、表格显示未保存，撤销一次即回到旧数据
+  it('保存合法文本后写回、标记未保存并可撤销', async () => {
+    const fs = new FakeFileSystem();
+
+    seed(
+      fs,
+      't',
+      { script: 'old' },
+      { type: 'object', properties: { script: { type: 'string', 'x-editor': TableExternalEditor.Code } } },
+    );
+    const system = await createTableHarness(fs);
+    const panel = await openPanel(system);
+
+    await setTarget(panel, 't');
+    renderWithCapabilities(system, {});
+
+    const { opener, requests } = createCodePanelOpener();
+
+    await panel.openCurrentViewInCodeEditor(opener);
+
+    await act(async () => {
+      await requests[0].onSave!('{\n  "script": "new"\n}');
+    });
+
+    expect(screen.getByTestId('table-unsaved')).not.toBeNull();
+
+    await savePanel(panel);
+    expect(await readData(system, 't')).toEqual({ script: 'new' });
+
+    expect(await system.undoSystem.undo()).toBe(true);
+    await savePanel(panel);
+    expect(await readData(system, 't')).toEqual({ script: 'old' });
+  });
+
+  // 保存非法文本时 Promise 拒绝，资源不变，且不留下任何撤销记录
+  it('保存非法文本时拒绝且不写回、不登记撤销', async () => {
+    const fs = new FakeFileSystem();
+
+    seed(
+      fs,
+      't',
+      { script: 'old' },
+      { type: 'object', properties: { script: { type: 'string', 'x-editor': TableExternalEditor.Code } } },
+    );
+    const system = await createTableHarness(fs);
+    const panel = await openPanel(system);
+
+    await setTarget(panel, 't');
+
+    const { opener, requests } = createCodePanelOpener();
+
+    await panel.openCurrentViewInCodeEditor(opener);
+
+    await expect(requests[0].onSave!('{not json')).rejects.toThrow('内容不是合法的 JSON');
+
+    expect(await system.undoSystem.undo()).toBe(false);
+
+    await savePanel(panel);
+    expect(await readData(system, 't')).toEqual({ script: 'old' });
+  });
+
+  // 保存前本栏已换成另一张表：按数据路径找不到原栏时拒绝，绝不写到别的表
+  it('保存前本栏已换表时拒绝写回且不动其它表', async () => {
+    const fs = new FakeFileSystem();
+    const schema = { type: 'object', properties: { script: { type: 'string' } } };
+
+    seed(fs, 't', { script: 'old' }, schema);
+    seed(fs, 'other', { script: 'other' }, schema);
+
+    const system = await createTableHarness(fs);
+    const panel = await openPanel(system);
+
+    await setTarget(panel, 't');
+
+    const { opener, requests } = createCodePanelOpener();
+
+    await panel.openCurrentViewInCodeEditor(opener);
+    await setTarget(panel, 'other');
+
+    await expect(requests[0].onSave!('{\n  "script": "new"\n}')).rejects.toThrow('表格已关闭');
+
+    await savePanel(panel);
+    expect(await readData(system, 't')).toEqual({ script: 'old' });
+    expect(await readData(system, 'other')).toEqual({ script: 'other' });
   });
 });
