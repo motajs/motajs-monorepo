@@ -1,8 +1,9 @@
 import { EditorCore, EditorFileChangeKind, IEditorPanelContext, IFileEntry, IResource } from '@motajs/editor-core';
-import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CodePanel } from '../codePanel';
+import { MonacoEditor as FakeMonacoEditor } from './fakeMonaco';
 import { createCodeHarness, FakeFileSystem } from './fixtures';
 
 vi.mock('@motajs/react-monaco-editor', () => import('./fakeMonaco'));
@@ -21,6 +22,20 @@ const ITEM_TEXT = 'export const item200 = 1;\n';
 
 /** 编辑后的草稿文本 */
 const EDITED_TEXT = 'export const item200 = 2;\n';
+
+/** 第二个文件路径 */
+const OTHER_PATH = 'src/content/other.ts';
+
+/** 第二个文件文本 */
+const OTHER_TEXT = 'export const other = 1;\n';
+
+/** 有改动时切换文件被拒的固定文案 */
+const SWITCH_REFUSED = '当前文件有未保存的改动，请先保存后再切换文件。';
+
+interface IFocusableEditor {
+  /** 聚焦编辑器 */
+  focus(): void;
+}
 
 interface IPanelHarness {
   /** 内存文件系统替身 */
@@ -103,6 +118,28 @@ async function openAndRender(harness: IPanelHarness, path: string): Promise<void
     await harness.panel.openFile(path);
   });
   await renderPanel(harness);
+}
+
+/**
+ * 把 Monaco 替身编辑器原型上的 focus 换成可计数的替身
+ * @returns 记录 focus 调用次数的替身
+ */
+function spyOnEditorFocus(): ReturnType<typeof vi.fn> {
+  const spy = vi.fn();
+  let prototype: IFocusableEditor | undefined;
+  const probe = render(
+    createElement(FakeMonacoEditor, {
+      getEditorInstance: (editor): void => {
+        if (editor !== undefined) prototype = Object.getPrototypeOf(editor);
+      },
+    }),
+  );
+
+  probe.unmount();
+
+  if (prototype !== undefined) vi.spyOn(prototype, 'focus').mockImplementation((): void => spy());
+
+  return spy;
 }
 
 // 每个用例结束后卸载已挂载的组件并还原替身，避免 DOM 累积与跨用例污染
@@ -257,10 +294,73 @@ describe('代码面板根视图', () => {
     });
     await flush();
 
-    expect(notice.textContent).toBe('当前文件有未保存的改动，请先保存后再切换文件。');
+    expect(notice.textContent).toBe(SWITCH_REFUSED);
     expect(notice.getAttribute('role')).toBe('alert');
     expect(notice.getAttribute('aria-live')).toBe('assertive');
     expect(notice.getAttribute('data-state')).toBe('error');
-    expect(notice.getAttribute('title')).toBe('当前文件有未保存的改动，请先保存后再切换文件。');
+    expect(notice.getAttribute('title')).toBe(SWITCH_REFUSED);
+  });
+
+  // 焦点：就绪后、切换文件成功后、保存结束后都回到 Monaco；被拒切换不抢走左栏焦点
+  it('焦点在就绪、切换与保存结束后回到编辑器', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    fs.seed(OTHER_PATH, OTHER_TEXT);
+    const focusSpy = spyOnEditorFocus();
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await screen.findByTestId('code-editor');
+    await flush();
+
+    const afterReady = focusSpy.mock.calls.length;
+
+    expect(afterReady).toBeGreaterThan(0);
+
+    await act(async (): Promise<void> => {
+      await harness.panel.openFile(OTHER_PATH);
+    });
+    await flush();
+
+    const afterSwitch = focusSpy.mock.calls.length;
+
+    expect(afterSwitch).toBeGreaterThan(afterReady);
+
+    await act(async (): Promise<void> => {
+      fireEvent.change(screen.getByTestId('code-editor-input'), { target: { value: `${OTHER_TEXT}// x` } });
+    });
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('code-save'));
+    });
+    await flush();
+    await waitFor(() => expect(screen.getByTestId('code-notice').textContent).toBe('已保存'));
+
+    const afterSave = focusSpy.mock.calls.length;
+
+    expect(afterSave).toBeGreaterThan(afterSwitch);
+
+    await act(async (): Promise<void> => {
+      fireEvent.change(screen.getByTestId('code-editor-input'), { target: { value: `${OTHER_TEXT}// dirty` } });
+    });
+    const afterDirty = focusSpy.mock.calls.length;
+
+    await act(async (): Promise<void> => {
+      await harness.panel.openFile('src/content/third.ts');
+    });
+    await flush();
+
+    expect(screen.getByTestId('code-notice').textContent).toBe(SWITCH_REFUSED);
+    expect(focusSpy.mock.calls.length).toBe(afterDirty);
+  });
+
+  // 未选文件时焦点落在面板根（根带 tabIndex=-1）
+  it('未选文件时焦点落在面板根', async () => {
+    const fs = new FakeFileSystem();
+    const harness = await createPanelHarness(fs);
+
+    await renderPanel(harness);
+
+    expect(window.document.activeElement).toBe(screen.getByTestId('code-panel'));
   });
 });
