@@ -3,7 +3,7 @@ import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/edit
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deriveSchemaPath, ITablePanelTarget, tablePanelType, TablePanel } from '..';
-import { ICodeEditorOpener } from '../../react';
+import { ICodeFragmentOpenRequest, ICodePanelOpener } from '../../react';
 import { createTableHarness, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -204,14 +204,21 @@ describe('代码编辑器写回与撤销 / 重做也走同面板同步（P18 / P
     setWindowWidth(1000);
 
     const { container } = render(createElement(system.shellSystem.render()));
-    const codeEditor: ICodeEditorOpener = {
-      open: vi.fn(async (): Promise<string | null> =>
-        JSON.stringify({ type: 'object', properties: { a: { type: 'number' } } }),
-      ),
+    const requests: ICodeFragmentOpenRequest[] = [];
+    const opener: ICodePanelOpener = {
+      open: (request): void => {
+        requests.push(request);
+      },
     };
 
     await act(async () => {
-      await panel.openCurrentViewInCodeEditor(codeEditor, 1);
+      await panel.openCurrentViewInCodeEditor(opener, 1);
+    });
+
+    expect(requests).toHaveLength(1);
+
+    await act(async () => {
+      await requests[0].onSave!(JSON.stringify({ type: 'object', properties: { a: { type: 'number' } } }));
     });
     await panel.save(1);
     await flush();

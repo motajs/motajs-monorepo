@@ -3,7 +3,7 @@ import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/edit
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deriveSchemaPath, ITablePanelTarget, tablePanelType, TablePanel } from '..';
-import { ICodeEditorOpener } from '../../react';
+import { ICodeFragmentOpenRequest, ICodePanelOpener } from '../../react';
 import { createTableHarness, FakeFileSystem } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -334,12 +334,21 @@ describe('同一个面板内一栏一条路径（D-28 / D-29）', () => {
 
     const { container } = render(createElement(system.shellSystem.render()));
 
-    const codeEditor: ICodeEditorOpener = {
-      open: vi.fn(async (): Promise<string | null> => JSON.stringify({ a: '1', b: '2' })),
+    const requests: ICodeFragmentOpenRequest[] = [];
+    const opener: ICodePanelOpener = {
+      open: (request): void => {
+        requests.push(request);
+      },
     };
 
     await act(async () => {
-      await panel.openCurrentViewInCodeEditor(codeEditor, 0);
+      await panel.openCurrentViewInCodeEditor(opener, 0);
+    });
+
+    expect(requests).toHaveLength(1);
+
+    await act(async () => {
+      await requests[0].onSave!(JSON.stringify({ a: '1', b: '2' }));
     });
 
     expect(panel['columns'][0].unsaved).toBe(true);
