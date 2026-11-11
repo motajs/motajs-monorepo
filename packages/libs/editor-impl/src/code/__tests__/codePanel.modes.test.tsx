@@ -110,7 +110,7 @@ afterEach(() => {
 describe('代码面板注入源模式：保存', () => {
   // 打开片段：没有左栏与文件浏览器，模式标记为「片段编辑」，编辑器初值是片段文本
   it('打开片段后只有 Monaco 且模式标记为片段编辑', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
 
     await openFragment({
       title: 'item200',
@@ -130,7 +130,7 @@ describe('代码面板注入源模式：保存', () => {
 
   // 改一处再点保存：onSave 只收到可见片段文本（不含包裹前缀 / 后缀），成功后未保存标记消失
   it('保存只把可见片段交给 onSave', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
 
     await openFragment({
       title: 'item200',
@@ -162,7 +162,7 @@ describe('代码面板注入源模式：保存', () => {
 
   // 保存失败：通知行红字显示原因，内容与未保存标记都保留，标签不关闭
   it('保存失败时保留内容与标签', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {
       throw new Error('远程只读');
     });
 
@@ -192,7 +192,7 @@ describe('代码面板注入源模式：保存', () => {
 
   // 空片段是合法的：编辑器为空，Ctrl+S 保存时 onSave 收到空字符串
   it('空片段可以保存空字符串', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
 
     await openFragment({ title: 'empty', content: '', language: 'typescript', extension: 'ts', onSave });
 
@@ -260,7 +260,7 @@ describe('代码面板注入源模式：只读与关闭信号', () => {
 
   // 干净状态点 ✕：不弹三态框，onRequestClose 返回 Discard，外壳投递 onDiscard 后 onCancel 恰好调用一次
   it('干净关闭回调 onCancel 一次且不调用 onSave', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
     const onCancel = vi.fn();
     const harness = await openFragment({
       title: 'item200',
@@ -283,7 +283,7 @@ describe('代码面板注入源模式：只读与关闭信号', () => {
 
   // 脏状态点 ✕ 选「不保存关闭」：标签立即关闭、无 toast、onCancel 一次、onSave 未调用
   it('不保存关闭回调 onCancel 一次且不调用 onSave', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
     const onCancel = vi.fn();
     const harness = await openFragment({
       title: 'item200',
@@ -319,7 +319,7 @@ describe('代码面板注入源模式：只读与关闭信号', () => {
 
   // 「保存并关闭」：先 onSave；成功才关闭，且不回调 onCancel
   it('保存并关闭成功后不回调 onCancel', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
     const onCancel = vi.fn();
     const harness = await openFragment({
       title: 'item200',
@@ -354,7 +354,7 @@ describe('代码面板注入源模式：只读与关闭信号', () => {
 
   // 「取消」：标签与内容不变，onCancel 未调用
   it('取消关闭后标签与内容都不变', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
     const onCancel = vi.fn();
     const harness = await openFragment({
       title: 'item200',
@@ -389,7 +389,7 @@ describe('代码面板注入源模式：只读与关闭信号', () => {
 
   // 切走标签：注入源是显式保存模型，onSwitchOut 不调用 onSave
   it('切走标签不调用 onSave', async () => {
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
     const onCancel = vi.fn();
     const harness = await openFragment({
       title: 'item200',
@@ -477,7 +477,7 @@ describe('代码面板注入源模式：片段范围 marker', () => {
   it('只显示片段范围内的 marker 且不改写可见模型', async () => {
     const prefix = 'export const item200 = ';
     const suffix = ';';
-    const onSave = vi.fn(async (_text: string): Promise<void> => {});
+    const onSave = vi.fn<(text: string) => Promise<void>>(async (): Promise<void> => {});
     const scopeSpy = vi.spyOn(fake.MonacoModelScope.prototype, 'get');
 
     fake.fakeWorker.setDiagnostics([
