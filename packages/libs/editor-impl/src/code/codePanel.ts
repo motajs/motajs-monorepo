@@ -115,6 +115,12 @@ export class CodePanel implements IEditorPanel {
   /** 资源层当前仍在写缓冲里的路径集合 */
   private pendingPaths: ReadonlySet<string> = new Set();
 
+  /** 待处理冲突对应的外部变化种类；没有冲突时 undefined */
+  private conflictKind?: EditorFileChangeKind;
+
+  /** 待处理冲突对应的外部原文；删除冲突或没有冲突时为 undefined */
+  private conflictText?: string;
+
   /** 当前编辑器字号 */
   private fontSize: number = CODE_DEFAULT_FONT_SIZE;
 
@@ -164,8 +170,8 @@ export class CodePanel implements IEditorPanel {
         onChangeBold: (bold: boolean): void => this.setFontBold(bold),
         onRetry: (): void => this.retry(),
         onCloseChoice: (): void => {},
-        onConflictDiscard: (): void => {},
-        onConflictKeep: (): void => {},
+        onConflictDiscard: (): void => this.discardConflict(),
+        onConflictKeep: (): void => this.keepConflict(),
       });
   }
 
@@ -512,6 +518,103 @@ export class CodePanel implements IEditorPanel {
   }
 
   /**
+   * 记录一条待决的外部冲突并让共享冲突弹窗打开（同一个槽位同时服务「改」与「删」）
+   * @param path 发生外部变化的当前文件路径
+   * @param kind 变化种类
+   * @param text 冲突时读到的外部原文；删除冲突为 undefined
+   */
+  private openConflict(path: string, kind: EditorFileChangeKind, text: string | undefined): void {
+    this.conflictKind = kind;
+    this.conflictText = text;
+    this.publish({ conflict: { path } });
+  }
+
+  /**
+   * 清掉待决冲突与弹窗；不清草稿、不改基线
+   */
+  private clearConflict(): void {
+    this.conflictKind = undefined;
+    this.conflictText = undefined;
+    this.publish({ conflict: undefined });
+  }
+
+  /**
+   * 冲突弹窗选「放弃我的改动并刷新」：先丢弃该路径还没落盘的内容，再换外部那一份
+   *
+   * 丢弃必须发生在换内容之前：待写条目留着的话，5 秒后会把被放弃的草稿写回磁盘，等于用旧草稿
+   * 覆盖用户刚接受的外部内容。删除冲突改走「已删除」态。
+   */
+  private discardConflict(): void {
+    const path = this.currentPath;
+    const kind = this.conflictKind;
+    const text = this.conflictText;
+
+    this.clearConflict();
+
+    if (path === undefined) return;
+
+    this.context.discardPendingResource(path);
+
+    if (kind === EditorFileChangeKind.Delete) {
+      this.enterDeletedState();
+      return;
+    }
+
+    if (text === undefined) {
+      this.publish({ notice: '读取外部改动失败，已保留你的改动', noticeError: true });
+      return;
+    }
+
+    this.applyExternalText(path, text);
+  }
+
+  /**
+   * 冲突弹窗选「保留我的改动，下次保存覆盖」：草稿留着，只把基线换成外部内容
+   *
+   * 换基线之后当前草稿仍与基线不同，因此「未保存」保留；下一次保存写入草稿、覆盖外部修改。
+   * 删除冲突没有可换的外部内容，基线与草稿都不动，保存时按原路径重建文件（D-26）。
+   */
+  private keepConflict(): void {
+    const kind = this.conflictKind;
+    const text = this.conflictText;
+
+    this.clearConflict();
+
+    if (kind === EditorFileChangeKind.Change && text !== undefined) this.baselineText = text;
+
+    this.publish({ dirty: this.isDirty() });
+  }
+
+  /**
+   * 当前文件被外部删除：干净就进「文件已被删除」态，有草稿则先弹冲突弹窗
+   * @param path 被删除的当前文件路径
+   */
+  private handleExternalDelete(path: string): void {
+    if (this.isDirty()) {
+      this.openConflict(path, EditorFileChangeKind.Delete, undefined);
+      return;
+    }
+
+    this.enterDeletedState();
+  }
+
+  /**
+   * 切到「文件已被删除」态：卸载编辑器、让左栏重读，并释放本标签对该路径的占用
+   */
+  private enterDeletedState(): void {
+    this.currentModel = undefined;
+    this.context.reportResourcePaths([]);
+    this.publish({
+      status: CodePanelStatus.Deleted,
+      dirty: false,
+      saving: false,
+      notice: undefined,
+      noticeError: false,
+      reloadToken: this.store.state.reloadToken + 1,
+    });
+  }
+
+  /**
    * 调封装库的格式化能力处理当前文档
    */
   async formatDocument(): Promise<void> {
@@ -594,11 +697,19 @@ export class CodePanel implements IEditorPanel {
   async onUpdateResource(): Promise<void> {}
 
   /**
+   * 外壳复用标签前询问：本面板是否正卡在一个还没表态的外部冲突里
+   * @returns 冲突弹窗开着时为 true
+   */
+  hasPendingConflict(): boolean {
+    return this.store.state.conflict !== undefined;
+  }
+
+  /**
    * 资源层报告某个路径发生变化：当前文件按变化种类处理，其它路径只让左栏重读
    *
    * 只有非当前路径、或当前内容与外部内容相同时才是安全的：前者不碰编辑器，后者是编辑器自己写盘的
    * 回声（外部内容 === 当前文本），两者都不重读、不弹冲突框。当前文件真有外部改动时，干净则静默重读，
-   * 脏则交给冲突弹窗，删除则进入删除两态。
+   * 脏则交给冲突弹窗，删除则进入删除两态；冲突弹窗开着期间同一路径的重复通知直接丢弃，一次变化只处理一次。
    * @param identifier 资源统一标识符
    * @param kind 变化种类
    */
@@ -610,7 +721,12 @@ export class CodePanel implements IEditorPanel {
       return;
     }
 
-    if (kind === EditorFileChangeKind.Delete) return;
+    if (this.store.state.conflict !== undefined) return;
+
+    if (kind === EditorFileChangeKind.Delete) {
+      this.handleExternalDelete(path);
+      return;
+    }
 
     const text = await this.readExternalText(path);
 
@@ -620,7 +736,11 @@ export class CodePanel implements IEditorPanel {
     }
 
     if (text === this.currentText) return;
-    if (this.isDirty()) return;
+
+    if (this.isDirty()) {
+      this.openConflict(path, kind, text);
+      return;
+    }
 
     this.applyExternalText(path, text);
   }
