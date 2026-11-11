@@ -828,28 +828,31 @@ Plans:
 
 Plans:
 
-**Wave 1 — 命名与接口（零源码改动）**
+**Wave 1 — 命名登记 + 阻塞确认（零源码改动）**
 
 - [ ] 05.1-01-PLAN.md — `INTERFACE-NAME.md`（Plan 02–07 全部命名登记）+ 命名确认 checkpoint
 
-**Wave 2 — Tracer：外壳投递 + 锚点选中**
+**Wave 2 — 纯类型声明（零行为）**
 
-- [ ] 05.1-02-PLAN.md — 去重命中把打开参数交给持有者（含已是活动标签）+ `locateAnchorRange` + 面板选中端到端
+- [ ] 05.1-02-PLAN.md — 所有新类型 / 新成员 / 新常量一次声明 + `ICodePanelOpener.openRange` 必选（5 份表格测试共 10 处替身补齐）+ 最小初始化
 
-**Wave 3 — 打开器契约 ∥ 主题**
+**Wave 3 — tracer：外壳投递 + 锚点定位 + 面板选中**
 
-- [ ] 05.1-03-PLAN.md — `ICodePanelOpener.openRange`（必选）+ 7 份表格测试替身补齐
-- [ ] 05.1-04-PLAN.md — 主题跟随外壳（`CodePanelTheme` + `ICodeEditorCapabilities.theme` + 初始化应用一次）
+- [ ] 05.1-03-PLAN.md — 去重命中把带 `selection` 参数的打开请求交给持有者（含已是活动标签）+ `locateAnchorRange` + `readCodeRangeOpenParam` + 面板选中端到端
 
-**Wave 4 — 开发宿主演示**
+**Wave 4 — 主题应用**
 
-- [ ] 05.1-05-PLAN.md — 两个片段菜单改为「跳到文件并选中」，退役拼回逻辑 + 端到端用例
+- [ ] 05.1-04-PLAN.md — 主题跟随外壳（`CodePanel.applyTheme` + `ICodeEditorCapabilities.theme` + 初始化应用一次）
 
-**Wave 5 — 外部修改入口**
+**Wave 5 — `openRange` 实现 + 片段菜单改造**
+
+- [ ] 05.1-05-PLAN.md — `createCodePanelOpener.openRange` 真实实现 + 两个片段菜单改为「跳到文件并选中」，退役拼回逻辑 + 端到端用例
+
+**Wave 6 — 开发宿主「后台改文件」入口**
 
 - [ ] 05.1-06-PLAN.md — 「在后台修改 item.ts」菜单（直写内存后端）+ 干净静默重读 / 脏弹冲突两态
 
-**Wave 6 — 收口**
+**Wave 7 — UAT 清单 + 全量门禁**
 
 - [ ] 05.1-07-PLAN.md — `05.1-UAT.md` 人工验收清单 + UI-SPEC 主题段修订 + 全量门禁
 
