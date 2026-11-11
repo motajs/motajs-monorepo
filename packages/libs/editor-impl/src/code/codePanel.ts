@@ -1,8 +1,10 @@
 import {
+  EditorFileChangeKind,
   IEditorPanel,
   IEditorPanelContext,
   IEditorPanelFactoryParam,
   IFileEntry,
+  IResourceIdentifier,
   ResourceContent,
 } from '@motajs/editor-core';
 import { Store } from '@tanstack/store';
@@ -455,6 +457,61 @@ export class CodePanel implements IEditorPanel {
   }
 
   /**
+   * 经资源层读取一个路径的当前文本
+   *
+   * 必须走 `IResource.request()`：`IEditorPanelContext.requestResource` 永远返回句柄，
+   * 只有真正请求内容时缺失文件才会抛错，读取失败与文件不存在都归成 undefined。
+   * @param path 要读取的路径
+   * @returns 文本内容；资源不存在或读取失败时为 undefined
+   */
+  private async readExternalText(path: string): Promise<string | undefined> {
+    try {
+      const resource = await this.context.requestResource(path);
+
+      if (resource === null) return undefined;
+
+      const content = await resource.request();
+
+      if (content === undefined) return undefined;
+
+      return typeof content === 'string' ? content : new TextDecoder().decode(content);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * 用外部文本替换当前内容与基线；编辑器不重挂，Monaco 的视图状态（光标 / 滚动位置）保持不变
+   * @param path 当前文件路径
+   * @param text 外部文本
+   */
+  private applyExternalText(path: string, text: string): void {
+    this.currentText = text;
+    this.baselineText = text;
+
+    const model = this.currentModel;
+
+    if (model === undefined) {
+      // 编辑器已被卸载（此前进入过「文件已被删除」态）：按新内容重新打开，避免停在「就绪但没有模型」
+      this.currentPath = undefined;
+      void this.openFile(path);
+      return;
+    }
+
+    if (model.getValue() !== text) model.setValue(text);
+
+    // 外部内容不在视图状态里，视图用的浅比较不会因它重画；递增左栏令牌既让文件浏览器重读目录，
+    // 也保证这一帧真的重渲（编辑器实例不重建，Monaco 视图状态因此保留）
+    this.publish({
+      status: CodePanelStatus.Ready,
+      dirty: this.isDirty(),
+      notice: undefined,
+      noticeError: false,
+      reloadToken: this.store.state.reloadToken + 1,
+    });
+  }
+
+  /**
    * 调封装库的格式化能力处理当前文档
    */
   async formatDocument(): Promise<void> {
@@ -535,6 +592,38 @@ export class CodePanel implements IEditorPanel {
   async onSwitchOut(): Promise<void> {}
 
   async onUpdateResource(): Promise<void> {}
+
+  /**
+   * 资源层报告某个路径发生变化：当前文件按变化种类处理，其它路径只让左栏重读
+   *
+   * 只有非当前路径、或当前内容与外部内容相同时才是安全的：前者不碰编辑器，后者是编辑器自己写盘的
+   * 回声（外部内容 === 当前文本），两者都不重读、不弹冲突框。当前文件真有外部改动时，干净则静默重读，
+   * 脏则交给冲突弹窗，删除则进入删除两态。
+   * @param identifier 资源统一标识符
+   * @param kind 变化种类
+   */
+  async onResourceChange(identifier: IResourceIdentifier, kind: EditorFileChangeKind): Promise<void> {
+    const path = this.currentPath;
+
+    if (path === undefined || identifier !== path) {
+      this.publish({ reloadToken: this.store.state.reloadToken + 1 });
+      return;
+    }
+
+    if (kind === EditorFileChangeKind.Delete) return;
+
+    const text = await this.readExternalText(path);
+
+    if (text === undefined) {
+      this.publish({ notice: '读取外部改动失败，已保留你的改动', noticeError: true });
+      return;
+    }
+
+    if (text === this.currentText) return;
+    if (this.isDirty()) return;
+
+    this.applyExternalText(path, text);
+  }
 
   async undo(): Promise<void> {}
 
