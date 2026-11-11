@@ -3,7 +3,6 @@ import {
   IAssetCategory,
   IAssetPickerOpenRequest,
   IAssetPickerResult,
-  ICodeEditorOpenRequest,
   ICodeFragmentOpenRequest,
   IEventEditorOpenRequest,
   IMultiSelectOpenRequest,
@@ -15,15 +14,6 @@ import {
 
 // 注入式能力接缝：表格经此触达外部编辑器与宿主能力，而不导入宿主或引擎代码。
 // 每个能力都可缺省，缺省时表格优雅降级；本文件只声明契约，不实现任何组件。
-
-export interface ICodeEditorOpener {
-  /**
-   * 在代码编辑器中打开一份内容并返回编辑结果
-   * @param request 打开请求，携带标题与待编辑的整份内容
-   * @returns 用户确认后的内容；用户取消时为 null
-   */
-  open(request: ICodeEditorOpenRequest): Promise<string | null>;
-}
 
 export interface ICodePanelOpener {
   /**
@@ -100,8 +90,6 @@ export interface IAssetEditorCapabilities {
 }
 
 export interface ITableEditorCapabilities {
-  /** 代码编辑器打开器；缺省时代码编辑能力不可用 */
-  readonly codeEditor?: ICodeEditorOpener;
   /** 代码面板打开器；缺省时代码编辑能力不可用 */
   readonly codePanel?: ICodePanelOpener;
   /** 事件编辑器打开器；缺省时事件编辑能力不可用 */

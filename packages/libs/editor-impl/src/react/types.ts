@@ -1,12 +1,5 @@
 import { ITableSchemaNode } from '../shared/schemaForm/types';
 
-export interface ICodeEditorOpenRequest {
-  /** 代码编辑器的标题，如字段名或文件名 */
-  readonly title: string;
-  /** 要在代码编辑器中打开的整份内容 */
-  readonly content: string;
-}
-
 export interface ICodeFragmentWrapper {
   /** 片段前缀文本，拼在片段内容之前一并参与语法检查 */
   readonly prefix: string;
