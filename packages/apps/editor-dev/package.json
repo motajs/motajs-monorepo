@@ -12,6 +12,7 @@
     "@motajs/config": "workspace:*",
     "@motajs/editor-core": "workspace:*",
     "@motajs/editor-impl": "workspace:*",
+    "@motajs/react-monaco-editor": "workspace:*",
     "@testing-library/react": "16.3.2",
     "@types/react": "catalog:default",
     "@types/react-dom": "19.3.0",

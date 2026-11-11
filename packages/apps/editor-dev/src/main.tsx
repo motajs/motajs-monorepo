@@ -3,11 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { EditorCore, IEditorPanelType } from '@motajs/editor-core';
 import '@motajs/editor-impl';
 import { AssetCapabilityProvider } from '@motajs/editor-impl/asset';
+import { createCodePanelType } from '@motajs/editor-impl/code';
 import { createFileExplorerPanelType } from '@motajs/editor-impl/explorer';
 import { tablePanelType } from '@motajs/editor-impl/table';
 import { MemoryBackend } from './backend/memoryBackend';
 import { ASSET_DEMO_CATEGORIES, registerAssetDemo, seedAssetDemo, seedUnregisteredAssetDemo } from './demo/assetDemo';
-import { DevCodeEditorProvider } from './demo/devCodeEditor';
+import { createCodePanelOpener, seedCodeDemo } from './demo/codeDemo';
 import { registerDevMenu } from './demo/devMenu';
 import { DEMO_PANEL_TYPE, DEMO_SAMPLE_CONTENT, DEMO_SAMPLE_PATH } from './demo/demoPanel';
 import { registerMapDemo, seedMapDemo } from './demo/mapDemo';
@@ -40,8 +41,11 @@ backend.seed(TABLE_DEMO_COMMENTED_SCHEMA_PATH, TABLE_DEMO_SAMPLE_SCHEMA);
 await seedAssetDemo(backend);
 seedUnregisteredAssetDemo(backend);
 await seedMapDemo(backend);
+seedCodeDemo(backend);
 core.shellSystem.registerPanelType(DEMO_PANEL_TYPE);
 core.shellSystem.registerPanelType(tablePanelType);
+core.shellSystem.registerPanelType(createCodePanelType({}));
+const codePanelOpener = createCodePanelOpener(core);
 registerDevMenu(core);
 registerAssetDemo(core);
 registerMapDemo(core, backend);
@@ -66,10 +70,11 @@ createRoot(document.getElementById('root')!).render(
   createElement(AssetCapabilityProvider, {
     access: core.resourceSystem,
     categories: ASSET_DEMO_CATEGORIES,
-    capabilities: { tablePanel: createTablePanelOpener(core), tablePresets: TABLE_PRESETS },
-    children: createElement(DevCodeEditorProvider, {
-      capabilities: {},
-      children: createElement(core.shellSystem.render()),
-    }),
+    capabilities: {
+      tablePanel: createTablePanelOpener(core),
+      tablePresets: TABLE_PRESETS,
+      codePanel: codePanelOpener,
+    },
+    children: createElement(core.shellSystem.render()),
   }),
 );

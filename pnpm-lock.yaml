@@ -438,6 +438,9 @@ importers:
       '@motajs/editor-impl':
         specifier: workspace:*
         version: link:../../libs/editor-impl
+      '@motajs/react-monaco-editor':
+        specifier: workspace:*
+        version: link:../../libs/react-monaco-editor
       '@testing-library/react':
         specifier: 16.3.2
         version: 16.3.2(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.2.9))(@types/react@19.2.9)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
