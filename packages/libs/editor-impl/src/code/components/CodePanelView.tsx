@@ -1,9 +1,10 @@
 import { useStore } from '@tanstack/react-store';
-import { Button, Spin } from 'antd';
-import { createElement, KeyboardEvent, ReactElement } from 'react';
+import { createElement, KeyboardEvent, ReactElement, useEffect, useRef } from 'react';
 import { FileBrowser } from '../../shared/fileBrowser';
 import { ExternalChangeDialog, PanelCloseDialog } from '../../shared/panelDialogs';
-import { CodePanelMode, CodePanelStatus, ICodeMonacoModule, ICodePanelViewProps } from '../types';
+import { CodePanelMode, CodePanelStatus, ICodeMonacoModule, ICodePanelViewProps, ICodePanelViewState } from '../types';
+import { CodeStatusBlock } from './CodeStatusBlock';
+import { CodeToolbar } from './CodeToolbar';
 import '../code.css';
 
 // 代码面板根视图：工具栏 / 通知行 / 左栏共享文件浏览器 / 右栏编辑器或状态块。
@@ -12,67 +13,59 @@ import '../code.css';
 /** 面板持有的 Monaco 文本模型类型；从封装库的模型作用域推导，避免静态引入 Monaco */
 type CodeEditorModel = ReturnType<InstanceType<ICodeMonacoModule['MonacoModelScope']>['get']>;
 
+/** 面板持有的 Monaco 编辑器实例类型 */
+type CodeEditorInstance = Parameters<ICodeMonacoModule['formatMonacoDocument']>[0];
+
+/** 编辑器内容字体族：与旧编辑器一致，UI 字体仍继承宿主 */
+const MONACO_FONT_FAMILY = '"SFMono-Regular", Consolas, monospace';
+
 interface ICodePanelViewComponentProps extends ICodePanelViewProps {
   /** 读取当前 Monaco 模型；每次渲染时重新取，避免模型随状态切换后视图仍持旧值 */
   readonly readModel?: () => CodeEditorModel | undefined;
 }
 
 /**
- * 按状态渲染右栏的状态块
+ * 判断保存按钮当前是否可用
  * @param state 当前面板状态
- * @param onRetry 读取失败后的重试回调
- * @returns 居中的状态块元素
+ * @returns 可点保存时为 true
  */
-function createStatusBlock(state: ICodePanelViewProps['store']['state'], onRetry: () => void): ReactElement {
-  if (state.status === CodePanelStatus.Loading) {
-    return (
-      <div className="ecode-state" data-test-id="code-loading">
-        <Spin size="small" />
-        <span>正在读取文件…</span>
-      </div>
-    );
-  }
+function canSaveOf(state: ICodePanelViewState): boolean {
+  return state.dirty && !state.saving && state.status === CodePanelStatus.Ready && !state.readOnly;
+}
 
-  if (state.status === CodePanelStatus.Error) {
-    return (
-      <div className="ecode-state" data-test-id="code-error">
-        <div className="ecode-state-title" title={state.notice ?? ''}>
-          文件读取失败
-        </div>
-        <div>请稍后重试。</div>
-        <Button size="small" autoInsertSpace={false} data-test-id="code-error-retry" onClick={onRetry}>
-          重试
-        </Button>
-      </div>
-    );
-  }
+/**
+ * 计算保存按钮禁用时的原因；禁用原因只放 title，不进入通知行
+ * @param state 当前面板状态
+ * @returns 禁用原因；按钮可用或正在保存时为 undefined
+ */
+function saveDisabledReasonOf(state: ICodePanelViewState): string | undefined {
+  if (state.saving) return undefined;
+  if (!state.dirty) return '没有需要保存的改动。';
+  if (state.status === CodePanelStatus.Empty) return '请先选择一个文件。';
+  if (state.status === CodePanelStatus.Error) return '请稍后重试。';
+  if (state.status === CodePanelStatus.Deleted) return '这个文件已不在项目中，请从左侧选择其他文件。';
+  if (state.readOnly) return '只读';
 
-  if (state.status === CodePanelStatus.Deleted) {
-    return (
-      <div className="ecode-state" data-test-id="code-deleted">
-        <div className="ecode-state-title">文件已被删除</div>
-        <div>这个文件已不在项目中，请从左侧选择其他文件。</div>
-      </div>
-    );
-  }
+  return undefined;
+}
 
-  if (state.status === CodePanelStatus.Ready) {
-    return (
-      <div className="ecode-state" data-test-id="code-loading">
-        <Spin size="small" />
-        <span>正在准备编辑器…</span>
-      </div>
-    );
-  }
+/**
+ * 判断格式化按钮当前是否可用
+ * @param state 当前面板状态
+ * @param hasEditor 右栏是否已挂载编辑器
+ * @returns 可点格式化时为 true
+ */
+function canFormatOf(state: ICodePanelViewState, hasEditor: boolean): boolean {
+  return hasEditor && state.languageId !== 'plaintext' && !state.saving && !state.readOnly;
+}
 
-  return (
-    <div className="ecode-state" data-test-id="code-empty">
-      <div className="ecode-state-title" data-test-id="code-empty-title">
-        尚未选择文件
-      </div>
-      <div>在左侧文件列表中点击一个文件开始编辑。</div>
-    </div>
-  );
+/**
+ * 计算格式化按钮禁用时的原因；只有纯文本需要解释
+ * @param state 当前面板状态
+ * @returns 禁用原因；其余禁用情形显然，返回 undefined
+ */
+function formatDisabledReasonOf(state: ICodePanelViewState): string | undefined {
+  return state.languageId === 'plaintext' ? '纯文本无法格式化。' : undefined;
 }
 
 /**
@@ -82,40 +75,32 @@ function createStatusBlock(state: ICodePanelViewProps['store']['state'], onRetry
  */
 export function CodePanelView(props: ICodePanelViewComponentProps): ReactElement {
   const state = useStore(props.store);
-  const model = props.readModel?.();
   const monaco = props.monaco;
-  const showEditor =
+  const model = props.readModel?.();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<CodeEditorInstance | undefined>(undefined);
+  const hasEditor =
     state.status === CodePanelStatus.Ready && state.monacoReady && monaco !== undefined && model !== undefined;
 
-  let main: ReactElement;
+  // 焦点规则：就绪且未在保存时回到 Monaco；其余状态落在面板根。
+  // 被拒切换只改通知行、不改 path / status / saving，依赖不变，因此不会抢走左栏焦点。
+  useEffect((): void => {
+    if (state.status === CodePanelStatus.Ready && editorRef.current !== undefined) {
+      if (!state.saving) editorRef.current.focus();
+      return;
+    }
 
-  if (showEditor && monaco !== undefined && model !== undefined) {
-    const options = {
-      readOnly: state.readOnly,
-      fontSize: state.fontSize,
-      fontWeight: state.bold ? 'bold' : 'normal',
-      automaticLayout: true,
-      minimap: { enabled: false },
-    };
-    const editor = createElement(monaco.MonacoEditor, {
-      model,
-      options,
-      style: { width: '100%', height: '100%' },
-      onMount: (instance): void => props.onEditorMount(instance),
-    });
+    panelRef.current?.focus();
+  }, [state.path, state.status, state.saving]);
 
-    main = (
-      <div className="ecode-main" data-test-id="code-main">
-        <div className="ecode-editor-surface">{editor}</div>
-      </div>
-    );
-  } else {
-    main = (
-      <div className="ecode-main" data-test-id="code-main">
-        {createStatusBlock(state, props.onRetry)}
-      </div>
-    );
-  }
+  const handleEditorInstance = (editor?: CodeEditorInstance): void => {
+    editorRef.current = editor;
+  };
+
+  const handleEditorMount = (editor: CodeEditorInstance): void => {
+    editorRef.current = editor;
+    props.onEditorMount(editor);
+  };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!(event.ctrlKey || event.metaKey)) return;
@@ -125,6 +110,50 @@ export function CodePanelView(props: ICodePanelViewComponentProps): ReactElement
     props.onSave();
   };
 
+  const notice = state.notice ?? '';
+  const noticeRole = notice === '' ? undefined : state.noticeError ? 'alert' : 'status';
+  const noticeLive = notice === '' ? undefined : state.noticeError ? 'assertive' : 'polite';
+
+  let main: ReactElement;
+
+  if (hasEditor && monaco !== undefined && model !== undefined) {
+    const options = {
+      fontFamily: MONACO_FONT_FAMILY,
+      fontSize: state.fontSize,
+      fontWeight: state.bold ? 'bold' : 'normal',
+      lineNumbers: 'on',
+      minimap: { enabled: false },
+      wordWrap: 'on',
+      scrollBeyondLastLine: false,
+      semanticHighlighting: { enabled: true },
+      readOnly: state.readOnly,
+      automaticLayout: true,
+    } as const;
+    const editor = createElement(monaco.MonacoEditor, {
+      model,
+      options,
+      style: { width: '100%', height: '100%' },
+      onMount: handleEditorMount,
+      getEditorInstance: handleEditorInstance,
+    });
+
+    main = (
+      <div className="ecode-main">
+        <div className="ecode-editor-surface">{editor}</div>
+      </div>
+    );
+  } else {
+    main = (
+      <div className="ecode-main">
+        <CodeStatusBlock
+          status={state.status === CodePanelStatus.Ready ? CodePanelStatus.Loading : state.status}
+          title={state.notice}
+          onRetry={props.onRetry}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       className="ecode-panel"
@@ -132,36 +161,41 @@ export function CodePanelView(props: ICodePanelViewComponentProps): ReactElement
       aria-label="代码编辑器"
       tabIndex={-1}
       data-test-id="code-panel"
+      ref={panelRef}
       onKeyDown={onKeyDown}
     >
-      <div className="ecode-toolbar" data-test-id="code-toolbar">
-        <Button
-          type="primary"
-          size="small"
-          autoInsertSpace={false}
-          loading={state.saving}
-          disabled={!state.dirty || state.saving}
-          data-test-id="code-save"
-          onClick={props.onSave}
-        >
-          {state.saving ? '保存中…' : '保存'}
-        </Button>
-        <span className="ecode-path" data-test-id="code-path" title={state.path ?? ''}>
-          {state.path ?? ''}
-        </span>
-        <span className="ecode-toolbar-spacer" />
-        {state.dirty ? (
-          <span className="ecode-unsaved" data-test-id="code-unsaved">
-            未保存
-          </span>
-        ) : null}
-      </div>
-      <div className={`ecode-notice${state.noticeError ? ' ecode-notice-error' : ''}`} data-test-id="code-notice">
-        {state.notice ?? ''}
+      <CodeToolbar
+        mode={state.mode}
+        path={state.path}
+        dirty={state.dirty}
+        saving={state.saving}
+        canSave={canSaveOf(state)}
+        saveDisabledReason={saveDisabledReasonOf(state)}
+        canFormat={canFormatOf(state, hasEditor)}
+        formatDisabledReason={formatDisabledReasonOf(state)}
+        canRunAction={hasEditor && !state.readOnly}
+        readOnly={state.readOnly}
+        fontSize={state.fontSize}
+        bold={state.bold}
+        onSave={props.onSave}
+        onFormat={props.onFormat}
+        onRunAction={props.onRunAction}
+        onChangeFontSize={props.onChangeFontSize}
+        onChangeBold={props.onChangeBold}
+      />
+      <div
+        className={`ecode-notice${state.noticeError ? ' ecode-notice-error' : ''}`}
+        data-test-id="code-notice"
+        data-state={state.noticeError ? 'error' : undefined}
+        role={noticeRole}
+        aria-live={noticeLive}
+        title={notice === '' ? undefined : notice}
+      >
+        {notice}
       </div>
       <div className="ecode-body" data-test-id="code-body">
-        <div className="ecode-side" data-test-id="code-side">
-          {state.mode === CodePanelMode.FileSource ? (
+        {state.mode === CodePanelMode.FileSource ? (
+          <div className="ecode-side" data-test-id="code-side">
             <FileBrowser
               testIdPrefix="code-browser"
               directory=""
@@ -170,8 +204,8 @@ export function CodePanelView(props: ICodePanelViewComponentProps): ReactElement
               onOpen={props.onOpenFile}
               reloadToken={state.reloadToken}
             />
-          ) : null}
-        </div>
+          </div>
+        ) : null}
         {main}
       </div>
       <PanelCloseDialog
