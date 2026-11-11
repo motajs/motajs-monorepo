@@ -56,6 +56,17 @@
   line-height: 1.4;
 }
 
+.ecode-command-caret {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-left: 4px;
+  border-top: 4px solid currentColor;
+  border-right: 3px solid transparent;
+  border-left: 3px solid transparent;
+  vertical-align: middle;
+}
+
 .ecode-toolbar-spacer {
   flex: 1 1 auto;
   min-width: 8px;
