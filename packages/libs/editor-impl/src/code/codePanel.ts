@@ -19,7 +19,9 @@ import {
   CODE_PANEL_NAME,
   DEFAULT_CODE_EXTENSIONS,
 } from './constants';
+import { ICodeFragmentOpenRequest } from '../react/types';
 import { publishSyntaxDiagnostics } from './monaco/diagnostics';
+import { composeFragmentText } from './monaco/fragment';
 import { parseCodeJson } from './monaco/json';
 import { codeExtensionOf, codeLanguageOf, codeModelUriOf } from './monaco/language';
 import {
@@ -149,6 +151,15 @@ export class CodePanel implements IEditorPanel {
   /** 语法诊断请求序号，用于丢弃晚到的旧结果 */
   private diagnosticsToken: number = 0;
 
+  /** 注入源打开请求；文件源模式下为 undefined */
+  private fragmentRequest?: ICodeFragmentOpenRequest;
+
+  /** 注入源可见模型的扩展名；决定模型地址与语法检查语言 */
+  private fragmentExtension: string = 'txt';
+
+  /** 注入源诊断用的隐藏检查模型；没有包裹模板或尚未初始化时为 undefined */
+  private checkModel?: CodeEditorModel;
+
   constructor(param: IEditorPanelFactoryParam, capabilities: ICodeEditorCapabilities) {
     this.id = param.instanceId;
     this.context = param.context;
@@ -212,6 +223,8 @@ export class CodePanel implements IEditorPanel {
    * @returns 有未保存改动时为 true
    */
   isDirty(): boolean {
+    if (this.store.state.mode === CodePanelMode.FragmentSource) return this.currentText !== this.baselineText;
+
     const path = this.currentPath;
 
     if (path === undefined) return false;
@@ -271,7 +284,22 @@ export class CodePanel implements IEditorPanel {
 
     this.currentText = model.getValue();
     this.refreshDirty();
+    this.syncCheckModel();
     this.scheduleDiagnostics();
+  }
+
+  /**
+   * 同步注入源隐藏检查模型的内容：没有包裹模板时不建检查模型
+   */
+  private syncCheckModel(): void {
+    const wrapper = this.fragmentRequest?.wrapper;
+    const checkModel = this.checkModel;
+
+    if (wrapper === undefined || checkModel === undefined) return;
+
+    const next = composeFragmentText(this.currentText, wrapper);
+
+    if (checkModel.getValue() !== next) checkModel.setValue(next);
   }
 
   /**
@@ -297,6 +325,8 @@ export class CodePanel implements IEditorPanel {
   onChangeText(text: string): void {
     this.currentText = text;
     this.refreshDirty();
+    this.syncCheckModel();
+    this.scheduleDiagnostics();
   }
 
   /**
@@ -313,6 +343,80 @@ export class CodePanel implements IEditorPanel {
    */
   setTarget(target: ICodePanelTarget): void {
     this.targetPath = target.path;
+  }
+
+  /**
+   * 接收注入源请求并切到注入源模式；真正建模型在 `CodePanel.initialize` 里
+   * @param request 注入源打开请求
+   */
+  setFragment(request: ICodeFragmentOpenRequest): void {
+    this.fragmentRequest = request;
+    this.fragmentExtension = this.resolveFragmentExtension(request);
+    this.publish({
+      mode: CodePanelMode.FragmentSource,
+      status: CodePanelStatus.Loading,
+      path: undefined,
+      title: this.fragmentTitleOf(),
+      languageId: this.resolveFragmentLanguage(request),
+      readOnly: request.onSave === undefined,
+      dirty: false,
+      notice: undefined,
+      noticeError: false,
+    });
+  }
+
+  /**
+   * 取注入源的标签页名；调用方给了 title 就用它，否则回退面板显示名
+   * @returns 标签页标题
+   */
+  private fragmentTitleOf(): string {
+    const request = this.fragmentRequest;
+
+    if (request === undefined || request.title.length === 0) return CODE_PANEL_NAME;
+
+    return request.title;
+  }
+
+  /**
+   * 按请求推导注入源的语言 id：显式语言优先，其次按扩展名 / 标题查映射，最后回退纯文本
+   * @param request 注入源打开请求
+   * @returns Monaco 语言 id
+   */
+  private resolveFragmentLanguage(request: ICodeFragmentOpenRequest): string {
+    if (request.language !== undefined) return request.language;
+
+    const identifier =
+      request.extension === undefined
+        ? request.title
+        : `${request.title}.${this.normalizeExtension(request.extension)}`;
+
+    return codeLanguageOf(identifier, this.capabilities.languageMap);
+  }
+
+  /**
+   * 按请求推导注入源模型扩展名：显式扩展名优先，其次按语言给默认值
+   * @param request 注入源打开请求
+   * @returns 不带前导点的扩展名
+   */
+  private resolveFragmentExtension(request: ICodeFragmentOpenRequest): string {
+    if (request.extension !== undefined) return this.normalizeExtension(request.extension);
+
+    const language = request.language ?? 'plaintext';
+
+    if (language === 'typescript') return 'ts';
+    if (language === 'javascript') return 'js';
+    if (language === 'json') return 'json';
+
+    return 'txt';
+  }
+
+  /**
+   * 去掉扩展名前导点
+   * @param extension 调用方给的扩展名
+   * @returns 不带前导点的扩展名
+   */
+  private normalizeExtension(extension: string): string {
+    return extension.startsWith('.') ? extension.slice(1) : extension;
   }
 
   /**
@@ -400,6 +504,9 @@ export class CodePanel implements IEditorPanel {
 
     if (model === undefined || monacoModule === undefined) return;
 
+    // 注入源没有包裹模板时只做高亮，不请求 worker、不发 marker
+    if (this.store.state.mode === CodePanelMode.FragmentSource && this.fragmentRequest?.wrapper === undefined) return;
+
     this.cancelDiagnosticsTimer();
 
     const token = ++this.diagnosticsToken;
@@ -417,12 +524,20 @@ export class CodePanel implements IEditorPanel {
    * @param token 本次请求序号
    */
   private async runDiagnostics(monacoModule: ICodeMonacoModule, model: CodeEditorModel, token: number): Promise<void> {
+    const fragment = this.store.state.mode === CodePanelMode.FragmentSource;
+    const wrapper = fragment ? this.fragmentRequest?.wrapper : undefined;
+    const checkModel = fragment ? (this.checkModel ?? model) : model;
+
     await publishSyntaxDiagnostics({
       monaco: monacoModule,
-      checkModel: model,
+      checkModel,
       languageId: this.store.state.languageId ?? model.getLanguageId(),
       markerModel: model,
-      isCurrent: (): boolean => token === this.diagnosticsToken && this.currentModel === model,
+      fragmentWrapper: wrapper,
+      isCurrent: (): boolean =>
+        token === this.diagnosticsToken &&
+        this.currentModel === model &&
+        (!fragment || this.checkModel === checkModel),
     });
   }
 
@@ -439,6 +554,13 @@ export class CodePanel implements IEditorPanel {
     this.pendingUnwatch = this.context.watchPendingChange((paths): void => this.refreshPendingWrites(paths));
     this.publish({ monacoReady: true });
 
+    const fragment = this.fragmentRequest;
+
+    if (fragment !== undefined) {
+      this.initializeFragment(fragment);
+      return;
+    }
+
     const targetPath = this.targetPath;
 
     if (targetPath === undefined) {
@@ -447,6 +569,52 @@ export class CodePanel implements IEditorPanel {
     }
 
     void this.openFile(targetPath);
+  }
+
+  /**
+   * 建立注入源的可见模型与隐藏检查模型，并进入就绪态；不读任何文件
+   * @param request 注入源打开请求
+   */
+  private initializeFragment(request: ICodeFragmentOpenRequest): void {
+    const title = this.fragmentTitleOf();
+    const language = this.store.state.languageId ?? 'plaintext';
+    const extension = this.fragmentExtension;
+    const modelScope = this.modelScope!;
+    const visible = modelScope.get({
+      id: `${this.id}:fragment`,
+      value: request.content,
+      language,
+      uri: codeModelUriOf(this.id, title, extension),
+    });
+
+    this.currentModel = visible;
+    this.currentText = request.content;
+    this.baselineText = request.content;
+
+    const wrapper = request.wrapper;
+
+    this.checkModel =
+      wrapper === undefined
+        ? undefined
+        : modelScope.get({
+            id: `${this.id}:check`,
+            value: composeFragmentText(request.content, wrapper),
+            language,
+            uri: codeModelUriOf(`${this.id}:check`, title, extension),
+          });
+
+    this.context.reportResourcePaths([]);
+    this.publish({
+      status: CodePanelStatus.Ready,
+      mode: CodePanelMode.FragmentSource,
+      title,
+      languageId: language,
+      dirty: false,
+      readOnly: request.onSave === undefined,
+      notice: undefined,
+      noticeError: false,
+    });
+    this.scheduleDiagnostics();
   }
 
   /**
@@ -533,6 +701,8 @@ export class CodePanel implements IEditorPanel {
   async save(): Promise<string | undefined> {
     if (this.saving) return '保存尚未结束';
 
+    if (this.store.state.mode === CodePanelMode.FragmentSource) return this.saveFragment();
+
     const path = this.currentPath;
 
     if (path === undefined) return '没有可保存的文件';
@@ -590,6 +760,51 @@ export class CodePanel implements IEditorPanel {
         notice: '已保存',
         noticeError: false,
       });
+      return undefined;
+    } catch (error) {
+      const message = toErrorMessage(error);
+
+      this.publish({ saving: false, notice: `保存失败：${message}`, noticeError: true });
+      return message;
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  /**
+   * 注入源保存：先过 JSON 门禁，再把可见片段交给调用方的 `onSave`；失败保留内容与脏标记
+   * @returns 保存失败的原因；成功、没有保存回调或无需保存时为 undefined
+   */
+  private async saveFragment(): Promise<string | undefined> {
+    const request = this.fragmentRequest;
+    const onSave = request?.onSave;
+
+    if (request === undefined || onSave === undefined) return undefined;
+
+    // 保存期间不再补发诊断：作废待发与在途请求
+    this.cancelDiagnosticsTimer();
+    this.diagnosticsToken += 1;
+
+    const parsed = parseCodeJson(this.currentText);
+
+    if (this.store.state.languageId === 'json' && !parsed.ok) {
+      const message = `JSON 解析失败，无法保存：${parsed.error ?? '未知解析错误'}`;
+
+      this.publish({ notice: message, noticeError: true });
+      return message;
+    }
+
+    this.saving = true;
+    const snapshot = this.currentText;
+
+    this.publish({ saving: true, notice: '正在保存…', noticeError: false });
+
+    try {
+      await onSave(snapshot);
+
+      // 基线只抬到「保存时的快照」：保存期间继续输入的内容仍然算脏
+      this.baselineText = snapshot;
+      this.publish({ saving: false, dirty: this.isDirty(), notice: '已保存', noticeError: false });
       return undefined;
     } catch (error) {
       const message = toErrorMessage(error);
@@ -878,6 +1093,8 @@ export class CodePanel implements IEditorPanel {
   }
 
   getTitle(): string {
+    if (this.store.state.mode === CodePanelMode.FragmentSource) return this.fragmentTitleOf();
+
     const path = this.currentPath;
 
     return path === undefined ? CODE_PANEL_NAME : baseName(path);
@@ -893,6 +1110,7 @@ export class CodePanel implements IEditorPanel {
     this.pendingUnwatch = undefined;
     this.modelScope = undefined;
     this.currentModel = undefined;
+    this.checkModel = undefined;
     this.editorRef = undefined;
   }
 
@@ -930,7 +1148,11 @@ export class CodePanel implements IEditorPanel {
    * @returns 保存并关闭 / 不保存关闭 / 取消关闭
    */
   async onRequestClose(): Promise<PanelCloseChoice> {
-    if (!this.isDirty()) return PanelCloseChoice.Save;
+    if (!this.isDirty()) {
+      // 注入源干净关闭必须返回 Discard：只有 Discard 会让外壳投递 onDiscard，
+      // 从而回调调用方的 onCancel；返回 Save 会让调用方的 Promise 永远悬着
+      return this.store.state.mode === CodePanelMode.FragmentSource ? PanelCloseChoice.Discard : PanelCloseChoice.Save;
+    }
 
     this.publishCloseDialog({ open: true, saving: false });
 
@@ -940,13 +1162,20 @@ export class CodePanel implements IEditorPanel {
   }
 
   /**
-   * 用户选择「不保存关闭」时由外壳投递：清掉待写与草稿，使随后的释放成为空操作
+   * 用户选择「不保存关闭」时由外壳投递：文件源清掉待写与草稿；注入源清掉草稿并回调调用方取消
    *
    * 先丢弃该路径还没落盘的内容，否则 5 秒后定时器会把刚被丢弃的改动写回磁盘。
    */
   onDiscard(): void {
     this.closeDialogResolve = undefined;
     this.publishCloseDialog({ open: false });
+
+    if (this.store.state.mode === CodePanelMode.FragmentSource) {
+      this.discardDraft();
+      this.fragmentRequest?.onCancel?.();
+      return;
+    }
+
     this.discardCurrentDraft();
   }
 
@@ -983,6 +1212,8 @@ export class CodePanel implements IEditorPanel {
    * @param kind 变化种类
    */
   async onResourceChange(identifier: IResourceIdentifier, kind: EditorFileChangeKind): Promise<void> {
+    if (this.store.state.mode === CodePanelMode.FragmentSource) return;
+
     const path = this.currentPath;
 
     if (path === undefined || identifier !== path) {

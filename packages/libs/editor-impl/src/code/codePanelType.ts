@@ -1,5 +1,6 @@
 import { IEditorPanelFactoryParam, IEditorPanelType } from '@motajs/editor-core';
 import { createElement, ReactNode } from 'react';
+import { ICodeFragmentOpenRequest } from '../react/types';
 import { CodePanel } from './codePanel';
 import { CODE_PANEL_NAME, CODE_PANEL_TYPE_ID, DEFAULT_CODE_EXTENSIONS } from './constants';
 import { codeExtensionOf } from './monaco/language';
@@ -64,6 +65,11 @@ export function createCodePanelType(capabilities: ICodeEditorCapabilities): IEdi
         const target = param.openParam.target;
 
         if (isCodePanelTarget(target)) panel.setTarget(target);
+
+        // 注入源请求含函数，工厂只按存在性转交，形状由 CodePanel 自己解释
+        const fragment = param.openParam.fragment;
+
+        if (fragment !== undefined) panel.setFragment(fragment as ICodeFragmentOpenRequest);
       }
 
       return panel;
