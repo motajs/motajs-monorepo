@@ -6,12 +6,12 @@ current_phase_name: 代码编辑
 current_plan: 13
 status: verifying
 stopped_at: Phase 5 executed; machine verification passed; awaiting nine-step human UAT
-last_updated: "2026-11-11T09:29:41.166Z"
+last_updated: "2026-11-11T09:46:07.720Z"
 last_activity: 2026-11-10
 last_activity_desc: Phase 05 execution started
-state_head: b4595ed7e89a181655bf4a3a665708c0df37e323
+state_head: 6c80c9e1f66684526aa833f6142272c1d4bf7d4d
 progress:
-  total_phases: 13
+  total_phases: 14
   completed_phases: 1
   total_plans: 251
   completed_plans: 244
@@ -35,7 +35,7 @@ Phase: 05 (代码编辑) — EXECUTING
 Current Plan: 13
 Total Plans in Phase: 13
 Status: Phase complete — ready for verification
-Next step: 进入 Phase 5（代码编辑）前先讨论 / 规划
+Next step: /gsd-plan-phase 05.1
 Last activity: 2026-11-10 — Phase 05 execution started
 
 Progress: [██████████] 96%
@@ -684,6 +684,7 @@ Recent decisions affecting current work:
 - Phase 04.2 inserted after Phase 4: 面板内容解耦与文件资源管理器（设计重构） (URGENT)
 - Phase 04.4 inserted after Phase 04.3: 地图编辑器细节收尾 (URGENT)
 - Phase 04.4.1 inserted after Phase 04.4: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (URGENT)
+- Phase 05.1 inserted after Phase 5: 代码编辑 UAT 修复：片段跳转并选中、主题跟随外壳、开发宿主外部修改入口 (URGENT)
 
 ## Deferred Items
 
