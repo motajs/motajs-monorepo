@@ -762,7 +762,7 @@ Plans:
   2. 保存后代码生效，且行为与现状一致。
   3. 用户可在该能力内打开 / 切换对应代码文件。
 
-**Plans:** 9/13 plans executed
+**Plans:** 10/13 plans executed
 Plans:
 
 **Wave 1 — 命名与接口（零源码改动）**
@@ -785,7 +785,7 @@ Plans:
 
 - [x] 05-05-PLAN.md — 文件源导航与保存语义（脏 / 阻止切换 / 快照 / 重建 / 并发）
 - [x] 05-07-PLAN.md — 工具栏 / 外观 / 状态块 / 命令下拉 / `.ecode-*` 样式
-- [ ] 05-10-PLAN.md — 删除旧 `ICodeEditorOpener`，表格两个调用点改走注入源 + 2 份测试迁移
+- [x] 05-10-PLAN.md — 删除旧 `ICodeEditorOpener`，表格两个调用点改走注入源 + 2 份测试迁移
 
 **Wave 6 — 外部变化与关闭 / 表格测试迁移**
 
@@ -885,7 +885,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
 | 4.4. 地图编辑器细节收尾 (INSERTED) | 9/9 | Complete | 2026-11-09 |
 | 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 16/16 | Complete | 2026-11-09 |
-| 5. 代码编辑 | 9/13 | In Progress|  |
+| 5. 代码编辑 | 10/13 | In Progress|  |
 | 6. 事件编辑器 | 0/TBD | Not started | - |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
