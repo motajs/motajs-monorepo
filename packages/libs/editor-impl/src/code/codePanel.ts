@@ -535,9 +535,7 @@ export class CodePanel implements IEditorPanel {
       markerModel: model,
       fragmentWrapper: wrapper,
       isCurrent: (): boolean =>
-        token === this.diagnosticsToken &&
-        this.currentModel === model &&
-        (!fragment || this.checkModel === checkModel),
+        token === this.diagnosticsToken && this.currentModel === model && (!fragment || this.checkModel === checkModel),
     });
   }
 
