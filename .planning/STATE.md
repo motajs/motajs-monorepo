@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: 05
-current_phase_name: 代码编辑
-current_plan: 13
-status: verifying
+current_phase: "05.1"
+current_phase_name: 代码编辑 UAT 修复
+current_plan: 2
+status: executing
 stopped_at: Phase 5 executed; machine verification passed; awaiting nine-step human UAT
-last_updated: "2026-11-11T09:46:07.720Z"
-last_activity: 2026-11-10
-last_activity_desc: Phase 05 execution started
-state_head: 6c80c9e1f66684526aa833f6142272c1d4bf7d4d
+last_updated: "2026-11-11T13:16:49.541Z"
+last_activity: 2026-11-11
+last_activity_desc: Phase 05.1 execution started
+state_head: e4950e7892f53fd9a8a9cfa760da6d9b42886c8b
 progress:
   total_phases: 14
   completed_phases: 1
-  total_plans: 251
-  completed_plans: 244
+  total_plans: 258
+  completed_plans: 245
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 05 — 代码编辑
+**Current focus:** Phase 05.1 — 代码编辑 UAT 修复
 
 ## Current Position
 
-Phase: 05 (代码编辑) — EXECUTING
-Current Plan: 13
-Total Plans in Phase: 13
-Status: Phase complete — ready for verification
+Phase: 05.1 (代码编辑 UAT 修复) — EXECUTING
+Current Plan: 2
+Total Plans in Phase: 7
+Status: Ready to execute
 Next step: /gsd-plan-phase 05.1
-Last activity: 2026-11-10 — Phase 05 execution started
+Last activity: 2026-11-11 — Phase 05.1 execution started
 
 Progress: [██████████] 96%
 
