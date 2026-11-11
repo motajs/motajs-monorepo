@@ -15,9 +15,11 @@ import {
   CODE_DEFAULT_FONT_SIZE,
   CODE_FONT_SIZE_MAX,
   CODE_FONT_SIZE_MIN,
+  CODE_MARKER_OWNER,
   CODE_PANEL_NAME,
   DEFAULT_CODE_EXTENSIONS,
 } from './constants';
+import { publishSyntaxDiagnostics } from './monaco/diagnostics';
 import { parseCodeJson } from './monaco/json';
 import { codeExtensionOf, codeLanguageOf, codeModelUriOf } from './monaco/language';
 import {
@@ -41,6 +43,9 @@ type CodeEditorInstance = Parameters<ICodeMonacoModule['formatMonacoDocument']>[
 
 /** 编辑器内容变化订阅的句柄类型 */
 type CodeEditorSubscription = ReturnType<CodeEditorInstance['onDidChangeModelContent']>;
+
+/** 语法诊断的防抖时长（毫秒） */
+const CODE_DIAGNOSTICS_DEBOUNCE_MS = 300;
 
 /**
  * 取路径的最后一段名
@@ -131,6 +136,18 @@ export class CodePanel implements IEditorPanel {
 
   /** 当前编辑器是否加粗 */
   private bold: boolean = false;
+
+  /** 是否已关闭 Monaco 全局 TypeScript 诊断适配器 */
+  private tsDiagnosticsConfigured: boolean = false;
+
+  /** 是否已配置 JSON / JSONC 诊断选项 */
+  private jsonDiagnosticsConfigured: boolean = false;
+
+  /** 语法诊断防抖定时器句柄；没有待发请求时 undefined */
+  private diagnosticsTimer?: number;
+
+  /** 语法诊断请求序号，用于丢弃晚到的旧结果 */
+  private diagnosticsToken: number = 0;
 
   constructor(param: IEditorPanelFactoryParam, capabilities: ICodeEditorCapabilities) {
     this.id = param.instanceId;
@@ -254,6 +271,7 @@ export class CodePanel implements IEditorPanel {
 
     this.currentText = model.getValue();
     this.refreshDirty();
+    this.scheduleDiagnostics();
   }
 
   /**
@@ -308,6 +326,106 @@ export class CodePanel implements IEditorPanel {
     void this.openFile(path);
   }
 
+  /**
+   * 一次性压掉 Monaco 全局 TypeScript 诊断适配器，并放行 JSON / JSONC 的注释与尾逗号
+   *
+   * 0.56 的 `typescriptDefaults` 出厂三项诊断全开，不关掉的话 `.ts` / `.tsx` 模型会被内置适配器
+   * 画出语义 / 类型错误；关掉之后语法波浪线只由本面板的 `publishSyntaxDiagnostics` 补回。
+   * 旧编辑器的 JavaScript 诊断默认值与封装库的 `setup.ts` 完全不动：旧编辑器只用 javascript / json / plaintext 模型。
+   * @param monacoModule 懒加载得到的 Monaco 封装库模块
+   */
+  private configureDiagnostics(monacoModule: ICodeMonacoModule): void {
+    if (!this.tsDiagnosticsConfigured) {
+      this.tsDiagnosticsConfigured = true;
+      monacoModule.monaco.typescript.typescriptDefaults.setDiagnosticsOptions({
+        noSyntaxValidation: true,
+        noSemanticValidation: true,
+        noSuggestionDiagnostics: true,
+      });
+    }
+
+    if (!this.jsonDiagnosticsConfigured) {
+      this.jsonDiagnosticsConfigured = true;
+      monacoModule.jsonDefaults.setDiagnosticsOptions({
+        ...monacoModule.jsonDefaults.diagnosticsOptions,
+        validate: true,
+        allowComments: true,
+        comments: 'ignore',
+        trailingCommas: 'ignore',
+        schemas: [],
+        enableSchemaRequest: false,
+        schemaRequest: 'ignore',
+        schemaValidation: 'ignore',
+      });
+    }
+  }
+
+  /**
+   * 清掉待发的语法诊断定时器
+   */
+  private cancelDiagnosticsTimer(): void {
+    if (this.diagnosticsTimer === undefined) return;
+
+    window.clearTimeout(this.diagnosticsTimer);
+    this.diagnosticsTimer = undefined;
+  }
+
+  /**
+   * 清空本面板 owner 在指定模型上的 marker
+   * @param model 要清理的模型
+   */
+  private clearDiagnostics(model?: CodeEditorModel): void {
+    const monacoModule = this.monacoModule;
+
+    if (monacoModule === undefined || model === undefined) return;
+
+    monacoModule.monaco.editor.setModelMarkers(model, CODE_MARKER_OWNER, []);
+  }
+
+  /**
+   * 切换模型 / 释放面板前复位诊断：取消定时器、作废旧请求序号并清空当前模型的 marker
+   */
+  private resetDiagnostics(): void {
+    this.cancelDiagnosticsTimer();
+    this.diagnosticsToken += 1;
+    this.clearDiagnostics(this.currentModel);
+  }
+
+  /**
+   * 安排一次语法诊断：取消上一个定时器并把本次请求序号加一
+   */
+  private scheduleDiagnostics(): void {
+    const model = this.currentModel;
+    const monacoModule = this.monacoModule;
+
+    if (model === undefined || monacoModule === undefined) return;
+
+    this.cancelDiagnosticsTimer();
+
+    const token = ++this.diagnosticsToken;
+
+    this.diagnosticsTimer = window.setTimeout((): void => {
+      this.diagnosticsTimer = undefined;
+      void this.runDiagnostics(monacoModule, model, token);
+    }, CODE_DIAGNOSTICS_DEBOUNCE_MS);
+  }
+
+  /**
+   * 向 worker 要一次语法诊断并发布 marker
+   * @param monacoModule 懒加载得到的 Monaco 封装库模块
+   * @param model 本次要检查的模型
+   * @param token 本次请求序号
+   */
+  private async runDiagnostics(monacoModule: ICodeMonacoModule, model: CodeEditorModel, token: number): Promise<void> {
+    await publishSyntaxDiagnostics({
+      monaco: monacoModule,
+      checkModel: model,
+      languageId: this.store.state.languageId ?? model.getLanguageId(),
+      markerModel: model,
+      isCurrent: (): boolean => token === this.diagnosticsToken && this.currentModel === model,
+    });
+  }
+
   async initialize(): Promise<void> {
     if (this.initialized) return;
 
@@ -316,6 +434,7 @@ export class CodePanel implements IEditorPanel {
     const monacoModule = await import('@motajs/react-monaco-editor');
 
     this.monacoModule = monacoModule;
+    this.configureDiagnostics(monacoModule);
     this.modelScope = new monacoModule.MonacoModelScope();
     this.pendingUnwatch = this.context.watchPendingChange((paths): void => this.refreshPendingWrites(paths));
     this.publish({ monacoReady: true });
@@ -344,6 +463,7 @@ export class CodePanel implements IEditorPanel {
 
     this.currentPath = path;
     this.targetPath = path;
+    this.resetDiagnostics();
     this.publish({
       status: CodePanelStatus.Loading,
       path,
@@ -390,6 +510,7 @@ export class CodePanel implements IEditorPanel {
         notice: undefined,
         noticeError: false,
       });
+      this.scheduleDiagnostics();
     } catch (error) {
       this.publish({
         status: CodePanelStatus.Error,
@@ -418,6 +539,10 @@ export class CodePanel implements IEditorPanel {
 
     // 未改动短路：内容等于基线且没有待写时静默返回，不写盘、不改基线、不动通知行
     if (!this.isDirty()) return undefined;
+
+    // 保存期间不再补发诊断：作废待发与在途请求，避免落盘动作与 worker 计算互相拖慢
+    this.cancelDiagnosticsTimer();
+    this.diagnosticsToken += 1;
 
     const parsed = parseCodeJson(this.currentText);
 
@@ -685,6 +810,7 @@ export class CodePanel implements IEditorPanel {
    * 切到「文件已被删除」态：卸载编辑器、让左栏重读，并释放本标签对该路径的占用
    */
   private enterDeletedState(): void {
+    this.resetDiagnostics();
     this.currentModel = undefined;
     this.context.reportResourcePaths([]);
     this.publish({
@@ -758,6 +884,7 @@ export class CodePanel implements IEditorPanel {
   }
 
   async dispose(): Promise<void> {
+    this.resetDiagnostics();
     this.modelListenerDispose?.dispose();
     this.pendingUnwatch?.();
     this.modelScope?.dispose();
