@@ -762,7 +762,7 @@ Plans:
   2. 保存后代码生效，且行为与现状一致。
   3. 用户可在该能力内打开 / 切换对应代码文件。
 
-**Plans:** 7/13 plans executed
+**Plans:** 8/13 plans executed
 Plans:
 
 **Wave 1 — 命名与接口（零源码改动）**
@@ -794,7 +794,7 @@ Plans:
 
 **Wave 7 — 诊断**
 
-- [ ] 05-08-PLAN.md — 面板自算语法诊断（语法开、语义关）+ JSONC 选项
+- [x] 05-08-PLAN.md — 面板自算语法诊断（语法开、语义关）+ JSONC 选项
 
 **Wave 8 — 注入源**
 
@@ -885,7 +885,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
 | 4.4. 地图编辑器细节收尾 (INSERTED) | 9/9 | Complete | 2026-11-09 |
 | 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 16/16 | Complete | 2026-11-09 |
-| 5. 代码编辑 | 7/13 | In Progress|  |
+| 5. 代码编辑 | 8/13 | In Progress|  |
 | 6. 事件编辑器 | 0/TBD | Not started | - |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
