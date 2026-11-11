@@ -1,5 +1,6 @@
 import './localization/zh-cn';
 import * as monacoApi from 'monaco-editor/editor/editor.api';
+import * as monacoJson from 'monaco-editor/languages/features/json/register';
 import * as monacoTypeScript from 'monaco-editor/languages/features/typescript/register';
 import { initializeMonaco } from './setup';
 
@@ -178,6 +179,7 @@ export function revealMonacoPosition(
 }
 
 export const monaco = { ...monacoApi, typescript: monacoTypeScript };
+export const jsonDefaults = monacoJson.jsonDefaults;
 export type MonacoEditorInstance = monacoApi.editor.IStandaloneCodeEditor;
 export type MonacoTextModel = monacoApi.editor.ITextModel;
 export type MonacoMarker = monacoApi.editor.IMarker;

@@ -7,6 +7,7 @@ export {
   attachMonacoTypeSemanticHighlighting,
   formatMonacoDocument,
   getMonacoDiagnostics,
+  jsonDefaults,
   monaco,
   revealMonacoPosition,
   setMonacoTheme,
