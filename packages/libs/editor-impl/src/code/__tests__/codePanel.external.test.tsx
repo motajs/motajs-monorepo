@@ -38,6 +38,9 @@ const OTHER_PATH = 'other.ts';
 /** 另一个文件的初始文本 */
 const OTHER_TEXT = 'export const other = 1;\n';
 
+/** 与当前文件同目录的兄弟文件路径 */
+const SIBLING_PATH = 'src/content/other.ts';
+
 interface IExternalTestContext extends IEditorPanelContext {
   /** 每次 `requestResource` 收到的路径 */
   readonly requestedPaths: IResourceIdentifier[];
@@ -184,6 +187,24 @@ function currentEditorText(): string {
 }
 
 /**
+ * 取通知行当前文本
+ * @returns 通知行文本；没有文案时为空串
+ */
+function currentNotice(): string {
+  return screen.getByTestId('code-notice').textContent ?? '';
+}
+
+/**
+ * 点一次保存按钮
+ * @returns 无返回值的 Promise
+ */
+async function clickSave(): Promise<void> {
+  await act(async (): Promise<void> => {
+    fireEvent.click(screen.getByTestId('code-save'));
+  });
+}
+
+/**
  * 把磁盘内容换成外部文本，并让资源层看见这次变化（作废缓存），再投递一次变化事件
  * @param harness 面板测试装置
  * @param path 变化的路径
@@ -284,6 +305,248 @@ describe('代码面板外部变化', () => {
     await deliverChange(harness, ITEM_PATH, EDITED_TEXT, EditorFileChangeKind.Change);
 
     expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    expect(currentEditorText()).toBe(EDITED_TEXT);
+    expect(harness.panel.isDirty()).toBe(true);
+  });
+
+  // 本地有草稿时收到当前文件的外部修改：弹共享冲突弹窗，且弹窗期间同一变化只处理一次
+  it('脏时外部修改弹冲突弹窗且只处理一次', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText(EDITED_TEXT);
+
+    await deliverChange(harness, ITEM_PATH, EXTERNAL_TEXT, EditorFileChangeKind.Change);
+
+    expect(screen.queryAllByTestId('panel-conflict-dialog')).toHaveLength(1);
+    expect(harness.panel.hasPendingConflict()).toBe(true);
+
+    // 打开时读一次、冲突时读一次
+    const reads = harness.context.requestedPaths.filter((path) => path === ITEM_PATH).length;
+
+    expect(reads).toBe(2);
+
+    await deliverChange(harness, ITEM_PATH, EXTERNAL_TEXT, EditorFileChangeKind.Change);
+
+    // 弹窗还开着时重复投递：不再读外部内容、不再弹第二个框
+    expect(harness.context.requestedPaths.filter((path) => path === ITEM_PATH).length).toBe(2);
+    expect(screen.queryAllByTestId('panel-conflict-dialog')).toHaveLength(1);
+    expect(currentEditorText()).toBe(EDITED_TEXT);
+  });
+
+  // 冲突选「放弃我的改动并刷新」：丢弃待写、重读外部内容、清掉草稿与冲突
+  it('冲突选放弃后重读外部内容并清掉草稿', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText(EDITED_TEXT);
+    await deliverChange(harness, ITEM_PATH, EXTERNAL_TEXT, EditorFileChangeKind.Change);
+
+    fireEvent.click(screen.getByTestId('panel-conflict-discard'));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    });
+
+    expect(currentEditorText()).toBe(EXTERNAL_TEXT);
+    expect(harness.panel.isDirty()).toBe(false);
+    expect(harness.panel.hasPendingConflict()).toBe(false);
+    expect(harness.context.discardedPaths).toContain(ITEM_PATH);
+  });
+
+  // 冲突选「保留我的改动，下次保存覆盖」：草稿留着、基线换成外部内容，下一次保存写入草稿
+  it('冲突选保留后下一次保存覆盖外部内容', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText(EDITED_TEXT);
+    await deliverChange(harness, ITEM_PATH, EXTERNAL_TEXT, EditorFileChangeKind.Change);
+
+    fireEvent.click(screen.getByTestId('panel-conflict-keep'));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    });
+
+    expect(currentEditorText()).toBe(EDITED_TEXT);
+    expect(harness.panel.isDirty()).toBe(true);
+
+    await clickSave();
+
+    await waitFor(() => {
+      expect(currentNotice()).toBe('已保存');
+    });
+
+    expect(await fs.readFile(ITEM_PATH)).toBe(EDITED_TEXT);
+  });
+
+  // 干净时外部删除：切「文件已被删除」状态块、编辑器卸载、左栏该行消失、路径登记清空
+  it('干净时外部删除进入已删除态并释放路径', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    fs.seed(OTHER_PATH, OTHER_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('code-browser-entry-src'));
+    });
+    await screen.findByTestId('code-browser-entry-src/content');
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('code-browser-entry-src/content'));
+    });
+    await screen.findByTestId(`code-browser-entry-${ITEM_PATH}`);
+
+    await act(async (): Promise<void> => {
+      await harness.core.resourceSystem.deleteResource(ITEM_PATH);
+    });
+    await act(async (): Promise<void> => {
+      await harness.panel.onResourceChange(ITEM_PATH, EditorFileChangeKind.Delete);
+    });
+
+    expect(screen.getByTestId('code-deleted')).toBeTruthy();
+    expect(screen.queryByTestId('code-editor')).toBeNull();
+    expect(harness.panel.isDirty()).toBe(false);
+    expect(harness.context.reportedPaths[harness.context.reportedPaths.length - 1]).toEqual([]);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId(`code-browser-entry-${ITEM_PATH}`)).toBeNull();
+    });
+  });
+
+  // 脏时外部删除选「放弃」：丢掉待写与草稿，进入已删除态
+  it('脏时外部删除选放弃进入已删除态', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText(EDITED_TEXT);
+
+    await act(async (): Promise<void> => {
+      await harness.core.resourceSystem.deleteResource(ITEM_PATH);
+    });
+    await act(async (): Promise<void> => {
+      await harness.panel.onResourceChange(ITEM_PATH, EditorFileChangeKind.Delete);
+    });
+
+    expect(screen.queryByTestId('panel-conflict-dialog')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('panel-conflict-discard'));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    });
+
+    expect(screen.getByTestId('code-deleted')).toBeTruthy();
+    expect(screen.queryByTestId('code-editor')).toBeNull();
+    expect(harness.context.discardedPaths).toContain(ITEM_PATH);
+  });
+
+  // 脏时外部删除选「保留」：留在编辑器、保持脏，保存时按原路径重建文件（D-26）
+  it('脏时外部删除选保留后可保存重建文件', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText(EDITED_TEXT);
+
+    await act(async (): Promise<void> => {
+      await harness.core.resourceSystem.deleteResource(ITEM_PATH);
+    });
+    await act(async (): Promise<void> => {
+      await harness.panel.onResourceChange(ITEM_PATH, EditorFileChangeKind.Delete);
+    });
+
+    fireEvent.click(screen.getByTestId('panel-conflict-keep'));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    });
+
+    expect(currentEditorText()).toBe(EDITED_TEXT);
+    expect(harness.panel.isDirty()).toBe(true);
+
+    await clickSave();
+
+    await waitFor(() => {
+      expect(currentNotice()).toBe('已保存');
+    });
+
+    expect(harness.context.createdPaths).toEqual([ITEM_PATH]);
+    expect(await fs.readFile(ITEM_PATH)).toBe(EDITED_TEXT);
+
+    const entries = await harness.core.resourceSystem.listDirectory('src/content');
+
+    expect(entries.some((entry) => entry.path === ITEM_PATH)).toBe(true);
+  });
+
+  // 非当前路径被删除：左栏该行消失，编辑器内容与基线都不动
+  it('非当前路径被删除只让左栏刷新', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    fs.seed(SIBLING_PATH, OTHER_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('code-browser-entry-src'));
+    });
+    await screen.findByTestId('code-browser-entry-src/content');
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('code-browser-entry-src/content'));
+    });
+    await screen.findByTestId(`code-browser-entry-${SIBLING_PATH}`);
+
+    await act(async (): Promise<void> => {
+      await harness.core.resourceSystem.deleteResource(SIBLING_PATH);
+    });
+    await act(async (): Promise<void> => {
+      await harness.panel.onResourceChange(SIBLING_PATH, EditorFileChangeKind.Delete);
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByTestId(`code-browser-entry-${SIBLING_PATH}`)).toBeNull();
+    });
+
+    expect(screen.queryByTestId('code-deleted')).toBeNull();
+    expect(currentEditorText()).toBe(ITEM_TEXT);
+    expect(harness.panel.isDirty()).toBe(false);
+    expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+  });
+
+  // 读取外部内容失败：不弹冲突框，只在通知行提示，草稿原样保留
+  it('读取外部改动失败只在通知行提示', async () => {
+    const fs = new FakeFileSystem();
+
+    fs.seed(ITEM_PATH, ITEM_TEXT);
+    const harness = await createPanelHarness(fs);
+
+    await openAndRender(harness, ITEM_PATH);
+    await changeText(EDITED_TEXT);
+
+    fs.failing.add(ITEM_PATH);
+    await harness.core.resourceSystem.updateResource(ITEM_PATH);
+    await act(async (): Promise<void> => {
+      await harness.panel.onResourceChange(ITEM_PATH, EditorFileChangeKind.Change);
+    });
+
+    expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    expect(currentNotice()).toBe('读取外部改动失败，已保留你的改动');
     expect(currentEditorText()).toBe(EDITED_TEXT);
     expect(harness.panel.isDirty()).toBe(true);
   });
