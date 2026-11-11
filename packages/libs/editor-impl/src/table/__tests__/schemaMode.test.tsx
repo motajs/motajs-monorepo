@@ -3,7 +3,7 @@ import { EditorCore, IEditorPanel, IEditorPanelFactoryParam } from '@motajs/edit
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deriveSchemaPath, tablePanelType, TablePanel } from '..';
-import { ICodeEditorOpenRequest, ITableEditorCapabilities } from '../../react';
+import { ICodeFragmentOpenRequest, ICodePanelOpener, ITableEditorCapabilities } from '../../react';
 import { TableCapabilitiesContext } from '../../react/capabilitiesContext';
 import { createTableHarness, FakeFileSystem } from './fixtures';
 
@@ -256,26 +256,30 @@ describe('「在代码编辑器中打开」（D-30）', () => {
 
     await setDataTarget(panel, 't');
 
-    const requests: ICodeEditorOpenRequest[] = [];
-    const codeEditor = {
-      open: vi.fn(async (request: ICodeEditorOpenRequest): Promise<string | null> => {
+    const requests: ICodeFragmentOpenRequest[] = [];
+    const codePanel: ICodePanelOpener = {
+      open: (request): void => {
         requests.push(request);
-        return JSON.stringify({ name: 'b' });
-      }),
+      },
     };
 
-    renderWithCapabilities(system, { codeEditor });
+    renderWithCapabilities(system, { codePanel });
 
     await openToolbarMenu();
 
     await act(async () => {
       fireEvent.click(screen.getByTestId('table-open-code'));
     });
-    await savePanel(panel);
 
-    expect(requests.length).toBe(1);
+    expect(requests).toHaveLength(1);
     expect(requests[0].title).toBe(tableDataPath('t'));
     expect(JSON.parse(requests[0].content)).toEqual({ name: 'a' });
+
+    await act(async () => {
+      await requests[0].onSave!(JSON.stringify({ name: 'b' }));
+    });
+    await savePanel(panel);
+
     expect(await readContent(system, tableDataPath('t'))).toEqual({ name: 'b' });
 
     await system.undoSystem.undo();
@@ -283,7 +287,7 @@ describe('「在代码编辑器中打开」（D-30）', () => {
     expect(await readContent(system, tableDataPath('t'))).toEqual({ name: 'a' });
   });
 
-  // 代码编辑器返回非法 JSON 时拒绝写回，资源保持不变并提示
+  // 保存回调收到非法 JSON 时拒绝，资源保持不变且不登记撤销
   it('代码编辑器返回非法 JSON 时拒绝写回', async () => {
     const fs = new FakeFileSystem();
     const sample = stringTable();
@@ -294,9 +298,14 @@ describe('「在代码编辑器中打开」（D-30）', () => {
 
     await setDataTarget(panel, 't');
 
-    const codeEditor = { open: vi.fn(async (): Promise<string | null> => '{not json') };
+    const requests: ICodeFragmentOpenRequest[] = [];
+    const codePanel: ICodePanelOpener = {
+      open: (request): void => {
+        requests.push(request);
+      },
+    };
 
-    renderWithCapabilities(system, { codeEditor });
+    renderWithCapabilities(system, { codePanel });
 
     await openToolbarMenu();
 
@@ -304,8 +313,10 @@ describe('「在代码编辑器中打开」（D-30）', () => {
       fireEvent.click(screen.getByTestId('table-open-code'));
     });
 
+    expect(requests).toHaveLength(1);
+    await expect(requests[0].onSave!('{not json')).rejects.toThrow('内容不是合法的 JSON');
+    expect(await system.undoSystem.undo()).toBe(false);
     expect(await readContent(system, tableDataPath('t'))).toEqual({ name: 'a' });
-    expect(screen.getByText('内容不是合法的 JSON，未写回。')).not.toBeNull();
   });
 
   // schema 视图下经注入代码打开器打开的是 schema 文件
@@ -318,15 +329,14 @@ describe('「在代码编辑器中打开」（D-30）', () => {
 
     await setSchemaTarget(panel, 't');
 
-    const requests: ICodeEditorOpenRequest[] = [];
-    const codeEditor = {
-      open: vi.fn(async (request: ICodeEditorOpenRequest): Promise<string | null> => {
+    const requests: ICodeFragmentOpenRequest[] = [];
+    const codePanel: ICodePanelOpener = {
+      open: (request): void => {
         requests.push(request);
-        return null;
-      }),
+      },
     };
 
-    renderWithCapabilities(system, { codeEditor });
+    renderWithCapabilities(system, { codePanel });
 
     await openToolbarMenu();
 
@@ -334,9 +344,42 @@ describe('「在代码编辑器中打开」（D-30）', () => {
       fireEvent.click(screen.getByTestId('table-open-code'));
     });
 
-    expect(requests.length).toBe(1);
+    expect(requests).toHaveLength(1);
     expect(requests[0].title).toBe(tableSchemaPath('t'));
     expect(JSON.parse(requests[0].content)).toEqual({ type: 'object', properties: { name: { type: 'string' } } });
+  });
+
+  // schema 视图下保存非法文本同样被拒绝：schema 文档不变、不登记撤销
+  it('schema 视图下非法 JSON 被拒绝且不写回、不登记撤销', async () => {
+    const fs = new FakeFileSystem();
+    const sample = stringTable();
+
+    seed(fs, 't', sample.data, sample.schema);
+    const system = await createTableHarness(fs);
+    const panel = await openPanel(system);
+
+    await setSchemaTarget(panel, 't');
+
+    const requests: ICodeFragmentOpenRequest[] = [];
+    const codePanel: ICodePanelOpener = {
+      open: (request): void => {
+        requests.push(request);
+      },
+    };
+
+    renderWithCapabilities(system, { codePanel });
+
+    await openToolbarMenu();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('table-open-code'));
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].title).toBe(tableSchemaPath('t'));
+    await expect(requests[0].onSave!('{not json')).rejects.toThrow('内容不是合法的 JSON');
+    expect(await system.undoSystem.undo()).toBe(false);
+    expect(await readContent(system, tableSchemaPath('t'))).toEqual(sample.schema);
   });
 
   // 能力缺失时「在代码编辑器中打开」按钮禁用
