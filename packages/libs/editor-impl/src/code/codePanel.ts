@@ -5,6 +5,7 @@ import {
   IEditorPanelFactoryParam,
   IFileEntry,
   IResourceIdentifier,
+  PanelCloseChoice,
   ResourceContent,
 } from '@motajs/editor-core';
 import { Store } from '@tanstack/store';
@@ -22,6 +23,7 @@ import { codeExtensionOf, codeLanguageOf, codeModelUriOf } from './monaco/langua
 import {
   CodePanelMode,
   CodePanelStatus,
+  ICodeCloseDialogState,
   ICodeEditorCapabilities,
   ICodeMonacoModule,
   ICodePanelTarget,
@@ -121,6 +123,9 @@ export class CodePanel implements IEditorPanel {
   /** 待处理冲突对应的外部原文；删除冲突或没有冲突时为 undefined */
   private conflictText?: string;
 
+  /** 关闭三态弹窗的结算函数；弹窗未打开时 undefined */
+  private closeDialogResolve?: (choice: PanelCloseChoice) => void;
+
   /** 当前编辑器字号 */
   private fontSize: number = CODE_DEFAULT_FONT_SIZE;
 
@@ -169,7 +174,9 @@ export class CodePanel implements IEditorPanel {
         onChangeFontSize: (size: number): void => this.setFontSize(size),
         onChangeBold: (bold: boolean): void => this.setFontBold(bold),
         onRetry: (): void => this.retry(),
-        onCloseChoice: (): void => {},
+        onCloseChoice: (choice): void => {
+          void this.handleCloseChoice(choice);
+        },
         onConflictDiscard: (): void => this.discardConflict(),
         onConflictKeep: (): void => this.keepConflict(),
       });
@@ -400,22 +407,25 @@ export class CodePanel implements IEditorPanel {
    * 存在性只能由 `IResource.request()` 判定：`IEditorPanelContext.requestResource` 永远返回句柄，
    * 只有真正请求内容时缺失文件才会抛错。文件已被外部删除时改走 `IEditorPanelContext.createResource`
    * 按原路径重建（D-26），这是唯一绕过 5 秒写缓冲的例外——不建索引左栏就看不到该行。
+   * @returns 保存失败的原因；成功、未改动或本来无需写盘时为 undefined
    */
-  async save(): Promise<void> {
-    if (this.saving) return;
+  async save(): Promise<string | undefined> {
+    if (this.saving) return '保存尚未结束';
 
     const path = this.currentPath;
 
-    if (path === undefined) return;
+    if (path === undefined) return '没有可保存的文件';
 
     // 未改动短路：内容等于基线且没有待写时静默返回，不写盘、不改基线、不动通知行
-    if (!this.isDirty()) return;
+    if (!this.isDirty()) return undefined;
 
     const parsed = parseCodeJson(this.currentText);
 
     if (this.store.state.languageId === 'json' && !parsed.ok) {
-      this.publish({ notice: `JSON 解析失败，无法保存：${parsed.error ?? '未知解析错误'}`, noticeError: true });
-      return;
+      const message = `JSON 解析失败，无法保存：${parsed.error ?? '未知解析错误'}`;
+
+      this.publish({ notice: message, noticeError: true });
+      return message;
     }
 
     this.saving = true;
@@ -455,11 +465,84 @@ export class CodePanel implements IEditorPanel {
         notice: '已保存',
         noticeError: false,
       });
+      return undefined;
     } catch (error) {
-      this.publish({ saving: false, notice: `保存失败：${toErrorMessage(error)}`, noticeError: true });
+      const message = toErrorMessage(error);
+
+      this.publish({ saving: false, notice: `保存失败：${message}`, noticeError: true });
+      return message;
     } finally {
       this.saving = false;
     }
+  }
+
+  /**
+   * 把编辑器内容清回基线：草稿与脏标记一起消失，模型内容也退回基线
+   */
+  private discardDraft(): void {
+    const baseline = this.baselineText;
+
+    this.currentText = baseline;
+
+    const model = this.currentModel;
+
+    if (model !== undefined && model.getValue() !== baseline) model.setValue(baseline);
+
+    this.refreshDirty();
+  }
+
+  /**
+   * 结算一次关闭询问：三支都收起弹窗（保存失败时留在屏上显示原因），并唤醒等待中的 `CodePanel.onRequestClose`
+   *
+   * 结算函数只取一次并立刻清空，因此重复点按不会二次结算。
+   * @param choice 用户的选择
+   * @param error 保存失败的原因；有值时弹窗留在屏幕上并把原因显示出来
+   */
+  private settleCloseDialog(choice: PanelCloseChoice, error?: string): void {
+    const resolve = this.closeDialogResolve;
+
+    this.closeDialogResolve = undefined;
+    this.publishCloseDialog(error === undefined ? { open: false } : { open: true, error });
+
+    if (resolve !== undefined) resolve(choice);
+  }
+
+  /**
+   * 响应关闭弹窗上的一个选择：保存分支先落盘，失败时留在弹窗里并结算为取消
+   * @param choice 用户的选择
+   */
+  private async handleCloseChoice(choice: PanelCloseChoice): Promise<void> {
+    if (choice === PanelCloseChoice.Discard) {
+      // 弹窗上点「不保存关闭」当场就清掉待写与草稿；外壳随后投递的 `CodePanel.onDiscard` 因此是空操作
+      this.discardCurrentDraft();
+      this.settleCloseDialog(PanelCloseChoice.Discard);
+      return;
+    }
+
+    if (choice !== PanelCloseChoice.Save) {
+      this.settleCloseDialog(choice);
+      return;
+    }
+
+    this.publishCloseDialog({ open: true, saving: true });
+
+    const error = await this.save();
+
+    if (error === undefined) {
+      this.settleCloseDialog(PanelCloseChoice.Save);
+      return;
+    }
+
+    // 失败仍结算为取消：外壳据此保留标签，不会因为等一个永不结算的 Promise 而卡住
+    this.settleCloseDialog(PanelCloseChoice.Cancel, error);
+  }
+
+  /**
+   * 把关闭弹窗状态写进面板级订阅源（全仓唯一写入口，保证只有一份状态）
+   * @param state 新的弹窗状态
+   */
+  private publishCloseDialog(state: ICodeCloseDialogState): void {
+    this.publish({ closeDialog: state });
   }
 
   /**
@@ -692,7 +775,66 @@ export class CodePanel implements IEditorPanel {
 
   async onSwitchIn(): Promise<void> {}
 
-  async onSwitchOut(): Promise<void> {}
+  /**
+   * 切走标签时的落点：只把当前草稿写进资源写缓冲，不立刻落盘、不弹框，也不把错误抛给外壳
+   *
+   * 外壳会 await 本方法后才让下一个面板切入，所以这里必须确定性返回；写盘失败只在通知行提示。
+   */
+  async onSwitchOut(): Promise<void> {
+    if (this.store.state.mode !== CodePanelMode.FileSource) return;
+
+    const path = this.currentPath;
+
+    if (path === undefined || !this.isDirty()) return;
+
+    try {
+      const resource = await this.context.requestResource(path);
+
+      if (resource === null) throw new Error('无法打开资源');
+
+      await resource.write(this.currentText);
+    } catch (error) {
+      this.publish({ notice: `保存失败：${toErrorMessage(error)}`, noticeError: true });
+    }
+  }
+
+  /**
+   * 用户点标签上的关闭：没有未保存改动就直接放行；有脏改动才在面板根上弹三态框等选择
+   * @returns 保存并关闭 / 不保存关闭 / 取消关闭
+   */
+  async onRequestClose(): Promise<PanelCloseChoice> {
+    if (!this.isDirty()) return PanelCloseChoice.Save;
+
+    this.publishCloseDialog({ open: true, saving: false });
+
+    return new Promise<PanelCloseChoice>((resolve) => {
+      this.closeDialogResolve = resolve;
+    });
+  }
+
+  /**
+   * 用户选择「不保存关闭」时由外壳投递：清掉待写与草稿，使随后的释放成为空操作
+   *
+   * 先丢弃该路径还没落盘的内容，否则 5 秒后定时器会把刚被丢弃的改动写回磁盘。
+   */
+  onDiscard(): void {
+    this.closeDialogResolve = undefined;
+    this.publishCloseDialog({ open: false });
+    this.discardCurrentDraft();
+  }
+
+  /**
+   * 丢弃当前文件的待写与草稿：先丢资源写缓冲里的待写，再清内存草稿；不碰关闭弹窗
+   *
+   * 顺序不能反：待写条目留着的话，5 秒后定时器会把刚被丢弃的改动写回磁盘。
+   */
+  private discardCurrentDraft(): void {
+    const path = this.currentPath;
+
+    if (path !== undefined) this.context.discardPendingResource(path);
+
+    this.discardDraft();
+  }
 
   async onUpdateResource(): Promise<void> {}
 
