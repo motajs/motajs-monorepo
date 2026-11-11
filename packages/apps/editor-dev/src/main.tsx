@@ -8,7 +8,7 @@ import { createFileExplorerPanelType } from '@motajs/editor-impl/explorer';
 import { tablePanelType } from '@motajs/editor-impl/table';
 import { MemoryBackend } from './backend/memoryBackend';
 import { ASSET_DEMO_CATEGORIES, registerAssetDemo, seedAssetDemo, seedUnregisteredAssetDemo } from './demo/assetDemo';
-import { createCodePanelOpener, seedCodeDemo } from './demo/codeDemo';
+import { createCodePanelOpener, registerCodeDemo, seedCodeDemo } from './demo/codeDemo';
 import { registerDevMenu } from './demo/devMenu';
 import { DEMO_PANEL_TYPE, DEMO_SAMPLE_CONTENT, DEMO_SAMPLE_PATH } from './demo/demoPanel';
 import { registerMapDemo, seedMapDemo } from './demo/mapDemo';
@@ -47,6 +47,7 @@ core.shellSystem.registerPanelType(tablePanelType);
 core.shellSystem.registerPanelType(createCodePanelType({}));
 const codePanelOpener = createCodePanelOpener(core);
 registerDevMenu(core);
+registerCodeDemo(core, codePanelOpener);
 registerAssetDemo(core);
 registerMapDemo(core, backend);
 core.shellSystem.registerPanelType(

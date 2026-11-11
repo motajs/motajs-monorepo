@@ -16,7 +16,7 @@ import {
   registerAssetDemo,
   seedAssetDemo,
 } from '../demo/assetDemo';
-import { DevCodeEditorProvider } from '../demo/devCodeEditor';
+import { createCodePanelOpener } from '../demo/codeDemo';
 import { createTablePanelOpener, TABLE_PRESETS } from '../demo/tableDemo';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -182,11 +182,12 @@ describe('开发宿主素材接入', () => {
       createElement(AssetCapabilityProvider, {
         access: core.resourceSystem,
         categories: ASSET_DEMO_CATEGORIES,
-        capabilities: { tablePanel: createTablePanelOpener(core), tablePresets: TABLE_PRESETS },
-        children: createElement(DevCodeEditorProvider, {
-          capabilities: {},
-          children: createElement(CapabilityProbe),
-        }),
+        capabilities: {
+          tablePanel: createTablePanelOpener(core),
+          tablePresets: TABLE_PRESETS,
+          codePanel: createCodePanelOpener(core),
+        },
+        children: createElement(CapabilityProbe),
       }),
     );
 

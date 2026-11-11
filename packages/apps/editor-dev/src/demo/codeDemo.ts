@@ -79,6 +79,30 @@ export const CODE_DEMO_FILES: readonly ICodeDemoFile[] = Object.freeze([
   { path: CODE_DEMO_JSONC_PATH, content: CODE_DEMO_JSONC_TEXT },
 ]);
 
+/** 演示菜单项「编辑片段 item200」的稳定 id */
+export const CODE_DEMO_ITEM_200_MENU_ID: string = 'code-demo-item200';
+
+/** 演示菜单项「编辑片段 item200」的中文标题 */
+export const CODE_DEMO_ITEM_200_MENU_TITLE: string = '编辑片段 item200';
+
+/** 演示菜单项「编辑片段 item201」的稳定 id */
+export const CODE_DEMO_ITEM_201_MENU_ID: string = 'code-demo-item201';
+
+/** 演示菜单项「编辑片段 item201」的中文标题 */
+export const CODE_DEMO_ITEM_201_MENU_TITLE: string = '编辑片段 item201';
+
+/** 片段声明的结束标记：从 `export const` 起到这个换行加 `};` 为止算一个完整块 */
+const CODE_DEMO_BLOCK_TERMINATOR = '\n};';
+
+/** 演示主文件里一个片段的字符范围 */
+interface ICodeDemoBlock {
+  /** 片段在整份文本里的起始下标 */
+  readonly start: number;
+
+  /** 片段在整份文本里的结束下标（不含） */
+  readonly end: number;
+}
+
 /**
  * 把全部演示文件写进开发宿主的内存文件系统
  * @param backend 开发宿主的内存文件系统
@@ -100,4 +124,116 @@ export function createCodePanelOpener(core: EditorCore): ICodePanelOpener {
       void core.shellSystem.openPanelInTab(tabId, CODE_PANEL_TYPE_ID, { fragment: request });
     },
   };
+}
+
+/**
+ * 在整份演示文本里定位一个具名片段的块边界：从 `export const <name>` 起，到随后的 `};` 为止
+ * @param text 整份演示文本
+ * @param name 片段名，如 `item200`
+ * @returns 片段范围；找不到声明或结束标记时为 undefined
+ */
+function locateDemoBlock(text: string, name: string): ICodeDemoBlock | undefined {
+  const start = text.indexOf(`export const ${name}`);
+
+  if (start === -1) return undefined;
+
+  const terminator = text.indexOf(CODE_DEMO_BLOCK_TERMINATOR, start);
+
+  if (terminator === -1) return undefined;
+
+  return { start, end: terminator + CODE_DEMO_BLOCK_TERMINATOR.length };
+}
+
+/**
+ * 从整份演示文本里取出一个片段
+ * @param text 整份演示文本
+ * @param name 片段名，如 `item200`
+ * @returns 该片段的当前文本
+ */
+function extractDemoFragment(text: string, name: string): string {
+  const block = locateDemoBlock(text, name);
+
+  if (block === undefined) throw new Error(`演示文件里找不到片段 ${name}，未打开。`);
+
+  return text.slice(block.start, block.end);
+}
+
+/**
+ * 把新片段按原位置拼回整份演示文本：只替换该具名片段，其余内容逐字不变
+ * @param text 整份演示文本
+ * @param name 片段名，如 `item200`
+ * @param fragment 用户保存的新片段文本
+ * @returns 拼回后的整份文本
+ */
+function spliceDemoFragment(text: string, name: string, fragment: string): string {
+  const block = locateDemoBlock(text, name);
+
+  if (block === undefined) throw new Error(`演示文件里找不到片段 ${name}，未写回。`);
+
+  return `${text.slice(0, block.start)}${fragment.trimEnd()}${text.slice(block.end)}`;
+}
+
+/**
+ * 读取演示主文件的当前整份文本
+ * @param core 开发宿主的编辑器核心
+ * @returns 当前整份文本
+ */
+async function readDemoItemText(core: EditorCore): Promise<string> {
+  const content = await core.resourceSystem.readContent(CODE_DEMO_ITEM_PATH);
+
+  if (typeof content !== 'string') throw new Error(`演示文件 ${CODE_DEMO_ITEM_PATH} 不存在或不是文本文件。`);
+
+  return content;
+}
+
+/**
+ * 打开一个片段：读出当前文件里的该片段交给注入源，保存时把新片段按原位置拼回并写盘
+ * @param core 开发宿主的编辑器核心
+ * @param opener 代码面板打开器
+ * @param name 片段名，如 `item200`
+ * @param title 注入源标签页标题
+ */
+async function openDemoFragment(
+  core: EditorCore,
+  opener: ICodePanelOpener,
+  name: string,
+  title: string,
+): Promise<void> {
+  const current = await readDemoItemText(core);
+
+  opener.open({
+    title,
+    content: extractDemoFragment(current, name),
+    language: 'typescript',
+    extension: 'ts',
+    onSave: async (text: string): Promise<void> => {
+      const latest = await readDemoItemText(core);
+      const next = spliceDemoFragment(latest, name, text);
+
+      await core.resourceSystem.writeContent(CODE_DEMO_ITEM_PATH, next);
+      await core.resourceSystem.flushContent(CODE_DEMO_ITEM_PATH);
+    },
+  });
+}
+
+/**
+ * 注册两个片段演示菜单：点击时读出当前整份文件、取出对应片段交给注入源，保存时拼回原位置
+ * @param core 开发宿主的编辑器核心
+ * @param opener 代码面板打开器
+ */
+export function registerCodeDemo(core: EditorCore, opener: ICodePanelOpener): void {
+  core.shellSystem.registerMenuItem({
+    id: CODE_DEMO_ITEM_200_MENU_ID,
+    title: CODE_DEMO_ITEM_200_MENU_TITLE,
+    onClick: (): void => {
+      void openDemoFragment(core, opener, 'item200', 'item200');
+    },
+  });
+  core.shellSystem.registerMenuItem({
+    id: CODE_DEMO_ITEM_201_MENU_ID,
+    title: CODE_DEMO_ITEM_201_MENU_TITLE,
+    onClick: (): void => {
+      void openDemoFragment(core, opener, 'item201', 'item201');
+    },
+  });
 }

@@ -5,7 +5,16 @@ import { tablePanelType } from '@motajs/editor-impl/table';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryBackend } from '../backend/memoryBackend';
-import { CODE_DEMO_ITEM_PATH, CODE_DEMO_ITEM_TEXT, seedCodeDemo } from '../demo/codeDemo';
+import {
+  CODE_DEMO_ITEM_200,
+  CODE_DEMO_ITEM_200_MENU_ID,
+  CODE_DEMO_ITEM_201,
+  CODE_DEMO_ITEM_PATH,
+  CODE_DEMO_ITEM_TEXT,
+  createCodePanelOpener,
+  registerCodeDemo,
+  seedCodeDemo,
+} from '../demo/codeDemo';
 
 // 开发宿主代码面板的端到端测试。Monaco 封装库一律换成替身：真实入口会把 Monaco 也拉进 jsdom。
 vi.mock('@motajs/react-monaco-editor', () => import('./fakeMonaco'));
@@ -84,5 +93,52 @@ describe('开发宿主代码面板端到端', () => {
     await flush();
 
     expect(await readRaw(core, CODE_DEMO_ITEM_PATH)).toBe(next);
+  });
+
+  // 片段菜单保存后只替换目标片段：另一片段与标记行逐字不变，整份文件不被覆盖
+  it('片段菜单保存后把新片段按原位置拼回', async () => {
+    const core = await createCodeHost();
+
+    registerCodeDemo(core, createCodePanelOpener(core));
+
+    const menu = core.shellSystem.listMenuItems().find((item) => item.id === CODE_DEMO_ITEM_200_MENU_ID);
+
+    if (menu === undefined) throw new Error('片段菜单未注册');
+
+    await act(async () => {
+      menu.onClick();
+    });
+
+    render(createElement(core.shellSystem.render()));
+    await flush();
+
+    expect((await screen.findByTestId('code-mode')).textContent).toBe('片段编辑');
+
+    const input = await screen.findByTestId<HTMLTextAreaElement>('code-editor-input');
+
+    expect(input.value).toBe(CODE_DEMO_ITEM_200);
+
+    const next = [
+      'export const item200: ItemEffect = {',
+      "  id: 'item200',",
+      "  name: '恢复药水（加强）',",
+      '  effect: { hp: 200 },',
+      '};',
+    ].join('\n');
+
+    await act(async () => {
+      fireEvent.change(input, { target: { value: next } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('code-save'));
+    });
+    await flush();
+
+    const raw = await readRaw(core, CODE_DEMO_ITEM_PATH);
+
+    expect(raw).toContain(next);
+    expect(raw).toContain(CODE_DEMO_ITEM_201);
+    expect(raw).toContain('// --- SYSTEM ITEM 200 --- //');
+    expect(raw).not.toContain(CODE_DEMO_ITEM_200);
   });
 });
