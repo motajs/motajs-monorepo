@@ -205,6 +205,24 @@ async function clickSave(): Promise<void> {
 }
 
 /**
+ * 判断某个共享弹窗是否真的展示在屏幕上
+ *
+ * antd 的 Modal 关闭后只把外层 `.ant-modal-wrap` 设成 `display: none`，DOM 仍留在文档里；
+ * 面板视图固定挂载两个共享弹窗，因此「关没关」只能按可见性判断，不能按节点是否存在判断。
+ * @param testId 弹窗正文的 test id
+ * @returns 弹窗正文存在且外层没有隐藏时为 true
+ */
+function isDialogOpen(testId: string): boolean {
+  const element = screen.queryByTestId(testId);
+
+  if (element === null) return false;
+
+  const wrap = element.closest('.ant-modal-wrap');
+
+  return wrap !== null && window.getComputedStyle(wrap).display !== 'none';
+}
+
+/**
  * 把磁盘内容换成外部文本，并让资源层看见这次变化（作废缓存），再投递一次变化事件
  * @param harness 面板测试装置
  * @param path 变化的路径
@@ -250,7 +268,7 @@ describe('代码面板外部变化', () => {
     });
 
     expect(harness.panel.isDirty()).toBe(false);
-    expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
     // 编辑器容器还是同一个 DOM 节点：重读只换模型内容，不重挂编辑器（保留光标 / 滚动位置）
     expect(screen.getByTestId('code-editor')).toBe(editorNode);
 
@@ -288,7 +306,7 @@ describe('代码面板外部变化', () => {
     expect(harness.context.listedDirectories.length).toBeGreaterThan(listedBefore);
     expect(currentEditorText()).toBe(ITEM_TEXT);
     expect(harness.panel.isDirty()).toBe(false);
-    expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
   });
 
   // 自己保存产生的回声：外部内容与当前文本相同，不重读、不弹冲突框、草稿保持原样
@@ -304,7 +322,7 @@ describe('代码面板外部变化', () => {
     // 磁盘内容与草稿恰好一致（自己写盘的典型回声）：本地仍是脏的，但绝不能因此弹冲突框
     await deliverChange(harness, ITEM_PATH, EDITED_TEXT, EditorFileChangeKind.Change);
 
-    expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
     expect(currentEditorText()).toBe(EDITED_TEXT);
     expect(harness.panel.isDirty()).toBe(true);
   });
@@ -322,6 +340,7 @@ describe('代码面板外部变化', () => {
     await deliverChange(harness, ITEM_PATH, EXTERNAL_TEXT, EditorFileChangeKind.Change);
 
     expect(screen.queryAllByTestId('panel-conflict-dialog')).toHaveLength(1);
+    expect(isDialogOpen('panel-conflict-dialog')).toBe(true);
     expect(harness.panel.hasPendingConflict()).toBe(true);
 
     // 打开时读一次、冲突时读一次
@@ -351,7 +370,7 @@ describe('代码面板外部变化', () => {
     fireEvent.click(screen.getByTestId('panel-conflict-discard'));
 
     await waitFor(() => {
-      expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+      expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
     });
 
     expect(currentEditorText()).toBe(EXTERNAL_TEXT);
@@ -374,7 +393,7 @@ describe('代码面板外部变化', () => {
     fireEvent.click(screen.getByTestId('panel-conflict-keep'));
 
     await waitFor(() => {
-      expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+      expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
     });
 
     expect(currentEditorText()).toBe(EDITED_TEXT);
@@ -441,12 +460,12 @@ describe('代码面板外部变化', () => {
       await harness.panel.onResourceChange(ITEM_PATH, EditorFileChangeKind.Delete);
     });
 
-    expect(screen.queryByTestId('panel-conflict-dialog')).not.toBeNull();
+    expect(isDialogOpen('panel-conflict-dialog')).toBe(true);
 
     fireEvent.click(screen.getByTestId('panel-conflict-discard'));
 
     await waitFor(() => {
-      expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+      expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
     });
 
     expect(screen.getByTestId('code-deleted')).toBeTruthy();
@@ -474,7 +493,7 @@ describe('代码面板外部变化', () => {
     fireEvent.click(screen.getByTestId('panel-conflict-keep'));
 
     await waitFor(() => {
-      expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+      expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
     });
 
     expect(currentEditorText()).toBe(EDITED_TEXT);
@@ -526,7 +545,7 @@ describe('代码面板外部变化', () => {
     expect(screen.queryByTestId('code-deleted')).toBeNull();
     expect(currentEditorText()).toBe(ITEM_TEXT);
     expect(harness.panel.isDirty()).toBe(false);
-    expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
   });
 
   // 读取外部内容失败：不弹冲突框，只在通知行提示，草稿原样保留
@@ -545,7 +564,7 @@ describe('代码面板外部变化', () => {
       await harness.panel.onResourceChange(ITEM_PATH, EditorFileChangeKind.Change);
     });
 
-    expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
     expect(currentNotice()).toBe('读取外部改动失败，已保留你的改动');
     expect(currentEditorText()).toBe(EDITED_TEXT);
     expect(harness.panel.isDirty()).toBe(true);
