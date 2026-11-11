@@ -762,7 +762,7 @@ Plans:
   2. 保存后代码生效，且行为与现状一致。
   3. 用户可在该能力内打开 / 切换对应代码文件。
 
-**Plans:** 10/13 plans executed
+**Plans:** 11/13 plans executed
 Plans:
 
 **Wave 1 — 命名与接口（零源码改动）**
@@ -790,7 +790,7 @@ Plans:
 **Wave 6 — 外部变化与关闭 / 表格测试迁移**
 
 - [x] 05-06-PLAN.md — 外部干净重读 / 冲突 / 删除两态 / 关闭三态 / `onSwitchOut`
-- [ ] 05-13-PLAN.md — 迁移剩余 3 份表格测试（`duplicatePath` / `panelSync.uat` / `schemaMode`）
+- [x] 05-13-PLAN.md — 迁移剩余 3 份表格测试（`duplicatePath` / `panelSync.uat` / `schemaMode`）
 
 **Wave 7 — 诊断**
 
@@ -885,7 +885,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
 | 4.4. 地图编辑器细节收尾 (INSERTED) | 9/9 | Complete | 2026-11-09 |
 | 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 16/16 | Complete | 2026-11-09 |
-| 5. 代码编辑 | 10/13 | In Progress|  |
+| 5. 代码编辑 | 11/13 | In Progress|  |
 | 6. 事件编辑器 | 0/TBD | Not started | - |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
