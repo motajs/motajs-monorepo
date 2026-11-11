@@ -824,13 +824,13 @@ Plans:
   5. 开发宿主提供「在面板背后修改文件」的入口，使「外部修改 → 干净静默重读 / 脏弹冲突」可手动验收。
   6. 三包测试 / typecheck / 四条结构门禁 / lint / format 不回归。
 
-**Plans:** 7 plans
+**Plans:** 1/7 plans executed
 
 Plans:
 
 **Wave 1 — 命名登记 + 阻塞确认（零源码改动）**
 
-- [ ] 05.1-01-PLAN.md — `INTERFACE-NAME.md`（Plan 02–07 全部命名登记）+ 命名确认 checkpoint
+- [x] 05.1-01-PLAN.md — `INTERFACE-NAME.md`（Plan 02–07 全部命名登记）+ 命名确认 checkpoint
 
 **Wave 2 — 纯类型声明（零行为）**
 
