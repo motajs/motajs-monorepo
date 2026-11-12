@@ -1,5 +1,5 @@
 import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { EditorCore } from '@motajs/editor-core';
+import { EditorCore, IEditorMenuItem } from '@motajs/editor-core';
 import { createCodePanelType } from '@motajs/editor-impl/code';
 import { CapabilityProvider, ITableEditorCapabilities } from '@motajs/editor-impl/react';
 import { parseTableText, serializeTableText, SYSTEM_PREFIX_END_MARKER } from '@motajs/editor-impl/shared';
@@ -8,6 +8,8 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryBackend } from '../backend/memoryBackend';
 import {
+  CODE_DEMO_EXTERNAL_EDIT_MENU_ID,
+  CODE_DEMO_EXTERNAL_EDIT_MENU_TITLE,
   CODE_DEMO_ITEM_200_END_ANCHOR,
   CODE_DEMO_ITEM_200_MENU_ID,
   CODE_DEMO_ITEM_200_START_ANCHOR,
@@ -201,6 +203,52 @@ async function changeText(value: string): Promise<void> {
   await act(async (): Promise<void> => {
     fireEvent.change(currentInput(), { target: { value } });
   });
+}
+
+/**
+ * 按 id 找已注册的演示菜单项，避免依赖菜单注册顺序
+ * @param core 编辑器核心
+ * @param id 菜单项 id
+ * @returns 菜单项；未注册时抛错
+ */
+function findMenuItem(core: EditorCore, id: string): IEditorMenuItem {
+  const item = core.shellSystem.listMenuItems().find((candidate) => candidate.id === id);
+
+  if (item === undefined) throw new Error(`演示菜单未注册：${id}`);
+
+  return item;
+}
+
+/**
+ * 等内存后端的通知（下一宏任务）与资源层转发、面板重读都跑完
+ * @returns 无返回值的 Promise
+ */
+async function flushExternalChange(): Promise<void> {
+  await act(async (): Promise<void> => {
+    await new Promise<void>((resolve): void => {
+      setTimeout(resolve, 0);
+    });
+  });
+  await flush();
+  await flush();
+}
+
+/**
+ * 判断共享冲突弹窗是否真的展示在屏幕上
+ *
+ * antd 的 Modal 关闭后只把外层 `.ant-modal-wrap` 设成 `display: none`，DOM 仍留在文档里，
+ * 因此「关没关」只能按可见性判断，不能按节点是否存在判断。
+ * @param testId 弹窗正文的 test id
+ * @returns 弹窗正文存在且外层没有隐藏时为 true
+ */
+function isDialogOpen(testId: string): boolean {
+  const element = screen.queryByTestId(testId);
+
+  if (element === null) return false;
+
+  const wrap = element.closest('.ant-modal-wrap');
+
+  return wrap !== null && window.getComputedStyle(wrap).display !== 'none';
 }
 
 /**
@@ -522,5 +570,78 @@ describe('开发宿主代码面板：注入源与组合根', () => {
 
     expect(screen.queryByTestId('dev-code-editor')).toBeNull();
     expect(screen.queryByTestId('dev-code-editor-text')).toBeNull();
+  });
+});
+
+describe('开发宿主代码面板：在后台修改 item.ts', () => {
+  // 干净态点菜单：面板静默把外部内容读进来，不弹冲突框、不弹红字、不留下未保存标记
+  it('干净态点后台修改菜单只静默重读外部内容', async () => {
+    const host = await createCodeHost();
+
+    registerCodeDemo(host.core, createCodePanelOpener(host.core), host.backend);
+    await openCodePanel(host.core, { target: { path: CODE_DEMO_ITEM_PATH } });
+    renderWithCapabilities(host);
+    await screen.findByTestId('code-editor-input');
+    await waitFor(() => {
+      expect(currentInput().value).toBe(CODE_DEMO_ITEM_TEXT);
+    });
+
+    const menu = findMenuItem(host.core, CODE_DEMO_EXTERNAL_EDIT_MENU_ID);
+
+    expect(menu.title).toBe(CODE_DEMO_EXTERNAL_EDIT_MENU_TITLE);
+
+    await act(async (): Promise<void> => {
+      menu.onClick();
+    });
+    await flushExternalChange();
+
+    await waitFor(() => {
+      expect(currentInput().value).toBe(`${CODE_DEMO_ITEM_TEXT}\n// 外部修改`);
+    });
+
+    expect(screen.queryByTestId('panel-conflict-dialog')).toBeNull();
+    expect(screen.queryByTestId('code-unsaved')).toBeNull();
+    expect(screen.getByTestId('code-notice').textContent).toBe('');
+    expect(screen.getByTestId('code-notice').getAttribute('data-state')).toBeNull();
+    expect(await readRaw(host.core, CODE_DEMO_ITEM_PATH)).toBe(`${CODE_DEMO_ITEM_TEXT}\n// 外部修改`);
+  });
+
+  // 脏态点菜单：弹冲突框，两个选项都在；选「放弃我的改动并刷新」后编辑器换成外部最新内容
+  it('脏态点后台修改菜单弹冲突框并在放弃后换成外部内容', async () => {
+    const host = await createCodeHost();
+
+    registerCodeDemo(host.core, createCodePanelOpener(host.core), host.backend);
+    await openCodePanel(host.core, { target: { path: CODE_DEMO_ITEM_PATH } });
+    renderWithCapabilities(host);
+    await screen.findByTestId('code-editor-input');
+    await changeText(`${CODE_DEMO_ITEM_TEXT}\n// 我的改动`);
+
+    expect(screen.getByTestId('code-unsaved')).not.toBeNull();
+
+    const menu = findMenuItem(host.core, CODE_DEMO_EXTERNAL_EDIT_MENU_ID);
+
+    await act(async (): Promise<void> => {
+      menu.onClick();
+    });
+    await flushExternalChange();
+
+    await waitFor(() => {
+      expect(isDialogOpen('panel-conflict-dialog')).toBe(true);
+    });
+    expect(screen.getByTestId('panel-conflict-discard')).not.toBeNull();
+    expect(screen.getByTestId('panel-conflict-keep')).not.toBeNull();
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('panel-conflict-discard'));
+    });
+    await flush();
+
+    await waitFor(() => {
+      expect(currentInput().value).toBe(`${CODE_DEMO_ITEM_TEXT}\n// 外部修改`);
+    });
+    await waitFor(() => {
+      expect(isDialogOpen('panel-conflict-dialog')).toBe(false);
+    });
+    expect(screen.queryByTestId('code-unsaved')).toBeNull();
   });
 });
