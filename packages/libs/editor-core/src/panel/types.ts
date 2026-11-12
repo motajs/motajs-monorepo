@@ -207,6 +207,9 @@ export interface IEditorPanel extends IUndoable {
 
   /**
    * 当从其他面板切换至此面板时执行；外壳在收到前一个面板的落盘结算之后才投递
+   *
+   * 除切换标签外，`IShellSystem.openPanelInTab` 的路径去重命中且打开参数带 `selection` 判别键时
+   * 也会投递一次（持有者已是活动标签时同样投递），参数是那次打开的 `openParam`。
    * @param param 切换至此面板时，向此面板传入的参数
    */
   onSwitchIn(param?: Record<string, unknown>): Promise<void>;

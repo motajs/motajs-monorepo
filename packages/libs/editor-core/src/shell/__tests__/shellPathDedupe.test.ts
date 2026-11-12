@@ -41,6 +41,9 @@ afterEach(() => {
 class ProbePanel implements IEditorPanel {
   readonly id: string;
 
+  /** 每次切入收到的参数，按调用顺序记录；无参数的切入记入 undefined */
+  readonly switchInParams: (Record<string, unknown> | undefined)[] = [];
+
   private readonly component: FC;
 
   private readonly context: IEditorPanelContext | undefined;
@@ -71,7 +74,9 @@ class ProbePanel implements IEditorPanel {
 
   async onBlur(): Promise<void> {}
 
-  async onSwitchIn(): Promise<void> {}
+  async onSwitchIn(param?: Record<string, unknown>): Promise<void> {
+    this.switchInParams.push(param);
+  }
 
   async onSwitchOut(): Promise<void> {}
 
@@ -89,6 +94,24 @@ class ProbePanel implements IEditorPanel {
  */
 function alphaOpenParam(path: string): Record<string, unknown> {
   return { kind: 'alpha', target: { dataPath: path } };
+}
+
+/**
+ * 造一个带 `selection` 判别键的打开参数，模拟「跳到一个文件里的一段」
+ * @param path 目标文件路径
+ * @returns 带锚点选区的打开参数
+ */
+function rangeOpenParam(path: string): Record<string, unknown> {
+  return { target: { path }, selection: { startAnchor: '// start', endAnchor: '// end' } };
+}
+
+/**
+ * 造一个不带 `selection` 判别键的表格形状打开参数
+ * @param path 目标数据文件路径
+ * @returns 表格打开参数
+ */
+function tableOpenParam(path: string): Record<string, unknown> {
+  return { target: { dataPath: path } };
 }
 
 /**
@@ -205,7 +228,32 @@ async function openInTab(core: EditorCore, tabId: string, type: IEditorPanelType
 }
 
 /**
- * 调用外壳的私有跨标签聚焦方法：它只给面板上下文用，不在 `IShellSystem` 的公开面上
+ * 在指定标签里用一份显式打开参数按路径打开面板
+ * @param core 编辑器核心
+ * @param tabId 目标标签 id
+ * @param type 要打开的面板类型
+ * @param openParam 本次打开参数
+ * @param path 交给外壳去重用的文件路径
+ * @returns 外壳的打开结果
+ */
+async function openWithParam(
+  core: EditorCore,
+  tabId: string,
+  type: IEditorPanelType,
+  openParam: Record<string, unknown>,
+  path: string,
+): Promise<boolean> {
+  let opened = false;
+
+  await act(async () => {
+    opened = await core.shellSystem.openPanelInTab(tabId, type.id, openParam, path);
+  });
+
+  return opened;
+}
+
+/**
+ * 调一次外壳的私有跨标签聚焦方法：它只给面板上下文用，不在 `IShellSystem` 的公开面上
  * @param core 编辑器核心
  * @param identifier 资源标识（纯路径）
  * @returns 有别的标签持有该路径并已发起切换时为 true
@@ -501,6 +549,114 @@ describe('同文件多标签去重', () => {
     expect(openedAgain).toBe(true);
     expect(core.shellSystem.listTabs().map((tab) => tab.id)).toEqual([firstTab]);
     expect(created).toHaveLength(1);
+  });
+});
+
+describe('去重命中时的打开参数投递', () => {
+  // 持有者已是活动标签、打开参数带 selection：标签数量不变，持有者恰好收到一次该参数
+  it('持有者已是活动标签时仍补投一次带 selection 的打开参数', async () => {
+    const core = await createCore();
+    const { type, panels } = createCountingType('alpha', '面板 A', alphaOpenParam);
+
+    core.shellSystem.registerPanelType(type);
+
+    const firstTab = core.shellSystem.listTabs()[0].id;
+
+    await openInTab(core, firstTab, type, HERO_PATH);
+
+    const callsBefore = panels[0].switchInParams.length;
+    const param = rangeOpenParam(HERO_PATH);
+    const secondTab = core.shellSystem.openBlankTab();
+
+    const opened = await openWithParam(core, secondTab, type, param, HERO_PATH);
+
+    expect(opened).toBe(true);
+    expect(core.shellSystem.listTabs().map((tab) => tab.id)).toEqual([firstTab]);
+    expect(panels[0].switchInParams.length).toBe(callsBefore + 1);
+    expect(panels[0].switchInParams[panels[0].switchInParams.length - 1]).toBe(param);
+  });
+
+  // 持有者非活动、打开参数带 selection：切回持有者并收到参数，不新建标签
+  it('持有者非活动时切回并投递带 selection 的打开参数', async () => {
+    const core = await createCore();
+    const { type, panels } = createCountingType('alpha', '面板 A', alphaOpenParam);
+
+    core.shellSystem.registerPanelType(type);
+
+    const firstTab = core.shellSystem.listTabs()[0].id;
+
+    await openInTab(core, firstTab, type, HERO_PATH);
+
+    const secondTab = core.shellSystem.openBlankTab();
+
+    await openInTab(core, secondTab, type, ENEMY_PATH);
+
+    const param = rangeOpenParam(HERO_PATH);
+    const thirdTab = core.shellSystem.openBlankTab();
+
+    const opened = await openWithParam(core, thirdTab, type, param, HERO_PATH);
+
+    expect(opened).toBe(true);
+    expect(core.shellSystem.listTabs().map((tab) => tab.id)).toEqual([firstTab, secondTab]);
+    expect(panels[0].switchInParams[panels[0].switchInParams.length - 1]).toBe(param);
+    expect(panels[1].switchInParams[panels[1].switchInParams.length - 1]).toBeUndefined();
+  });
+
+  // 回归：不带 selection 的表格形状参数不增加任何切入，标签数量不变（表格 / 地图 / 资源面板零额外刷新）
+  it('持有者已是活动标签时表格形状参数不增加切入次数', async () => {
+    const core = await createCore();
+    const { type, panels } = createCountingType('alpha', '面板 A', alphaOpenParam);
+
+    core.shellSystem.registerPanelType(type);
+
+    const firstTab = core.shellSystem.listTabs()[0].id;
+
+    await openInTab(core, firstTab, type, HERO_PATH);
+
+    const callsBefore = panels[0].switchInParams.length;
+    const secondTab = core.shellSystem.openBlankTab();
+
+    const opened = await openWithParam(core, secondTab, type, tableOpenParam(HERO_PATH), HERO_PATH);
+
+    expect(opened).toBe(true);
+    expect(core.shellSystem.listTabs().map((tab) => tab.id)).toEqual([firstTab]);
+    expect(panels[0].switchInParams.length).toBe(callsBefore);
+  });
+
+  // 回归：持有者非活动时表格形状参数只发生原有的一次切入，且参数为 undefined
+  it('持有者非活动时表格形状参数只发生原有的一次切入', async () => {
+    const core = await createCore();
+    const { type, panels } = createCountingType('alpha', '面板 A', alphaOpenParam);
+
+    core.shellSystem.registerPanelType(type);
+
+    const firstTab = core.shellSystem.listTabs()[0].id;
+
+    await openInTab(core, firstTab, type, HERO_PATH);
+
+    const secondTab = core.shellSystem.openBlankTab();
+
+    await openInTab(core, secondTab, type, ENEMY_PATH);
+
+    await act(async (): Promise<void> => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const callsBefore = panels[0].switchInParams.length;
+    const thirdTab = core.shellSystem.openBlankTab();
+
+    const opened = await openWithParam(core, thirdTab, type, tableOpenParam(HERO_PATH), HERO_PATH);
+
+    await act(async (): Promise<void> => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(opened).toBe(true);
+    expect(core.shellSystem.listTabs().map((tab) => tab.id)).toEqual([firstTab, secondTab]);
+    expect(panels[0].switchInParams.length).toBe(callsBefore + 1);
+    expect(panels[0].switchInParams[panels[0].switchInParams.length - 1]).toBeUndefined();
   });
 });
 

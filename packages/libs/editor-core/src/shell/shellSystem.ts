@@ -439,6 +439,8 @@ export class ShellSystem implements IShellSystem {
   private readonly tabPaths: Map<string, ReadonlySet<string>> = new Map();
   /** 最近一次投递过切入通知的面板实例 id，用于判定活动面板是否真正变化 */
   private lastActiveInstanceId: string | null = null;
+  /** 实例 id 到「路径去重命中时要补投的打开参数」的映射；切入通知投递后立即清除 */
+  private readonly pendingOpenParams: Map<string, Record<string, unknown>> = new Map();
   /** 串行切换链：切出与切入按投递顺序依次结算，链本身永不 reject */
   private switchChain: Promise<void> = Promise.resolve();
   /** 面板实例 id 计数器，会话内递增、不复用 */
@@ -601,6 +603,7 @@ export class ShellSystem implements IShellSystem {
     this.instances.delete(instanceId);
     this.instanceTypes.delete(instanceId);
     this.instanceStatuses.delete(instanceId);
+    this.pendingOpenParams.delete(instanceId);
 
     // 释放前必须等所有尚未结算的落盘：标签替换、注销面板类型、释放 core 都经由这里释放实例
     await this.switchChain;
@@ -843,15 +846,46 @@ export class ShellSystem implements IShellSystem {
     if (key !== '') {
       const ownerTabId = this.findTabByPath(key);
 
+      // 判别键就是打开参数里的 `selection`：只有「跳到一个文件里的一段」带它，表格 / 地图 / 资源面板不带。
+      // 不带判别键时整段行为与今天完全一致：不暂存、不补投，避免给有刷新副作用的面板多一次切入
+      const selection = openParam === undefined ? undefined : openParam.selection;
+      const deliverable = typeof selection === 'object' && selection !== null;
+
       if (ownerTabId === tabId) {
-        await this.activateTab(tabId);
+        const ownerTab = this.tabs.find((candidate) => candidate.id === ownerTabId);
+        const ownerInstanceId = ownerTab === undefined ? null : ownerTab.instanceId;
+
+        if (deliverable && ownerInstanceId !== null) this.pendingOpenParams.set(ownerInstanceId, openParam!);
+
+        // 持有者已是活动标签时 `activateTab` 不会产生切入通知（前后实例相同），必须显式补投一次
+        if (deliverable && ownerInstanceId !== null && ownerInstanceId === this.lastActiveInstanceId) {
+          await this.enqueueSwitchIn(ownerInstanceId);
+        } else {
+          await this.activateTab(tabId);
+        }
+
         return true;
       }
 
       if (ownerTabId !== undefined) {
         // 命中别的标签：先收掉调用方刚建的空标签（只对真正的空标签动手），再切到已有标签
         await this.dropBlankTab(tabId);
-        await this.activateTab(ownerTabId);
+
+        // 收掉空标签会 splice 数组，之后必须按 id 重新定位持有者标签
+        const ownerTab = this.tabs.find((candidate) => candidate.id === ownerTabId);
+        const ownerInstanceId = ownerTab === undefined ? null : ownerTab.instanceId;
+
+        if (deliverable && ownerInstanceId !== null) this.pendingOpenParams.set(ownerInstanceId, openParam!);
+
+        if (deliverable && ownerInstanceId !== null && ownerInstanceId === this.lastActiveInstanceId) {
+          await this.enqueueSwitchIn(ownerInstanceId);
+        } else {
+          await this.activateTab(ownerTabId);
+
+          // 带参数时等串行链把切入参数消费掉再返回：调用方拿到成功时参数已经送到面板
+          if (deliverable) await this.switchChain;
+        }
+
         return true;
       }
     }
@@ -1085,6 +1119,7 @@ export class ShellSystem implements IShellSystem {
     this.pendingInstances.length = 0;
     this.tabs = [];
     this.tabPaths.clear();
+    this.pendingOpenParams.clear();
     this.activeTabId = null;
     this.stagedBlankTabId = null;
     this.lastActiveInstanceId = null;
@@ -1330,8 +1365,13 @@ export class ShellSystem implements IShellSystem {
 
     if (instance === undefined) return;
 
+    const param = this.pendingOpenParams.get(instanceId);
+
+    this.pendingOpenParams.delete(instanceId);
+
     try {
-      await instance.onSwitchIn();
+      if (param === undefined) await instance.onSwitchIn();
+      else await instance.onSwitchIn(param);
     } catch {
       logger.error('shell.callbackFailed', this.instanceTypes.get(instanceId) ?? '');
     }

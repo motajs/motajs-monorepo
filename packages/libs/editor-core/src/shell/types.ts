@@ -109,6 +109,10 @@ export interface IShellSystem {
    * 外壳切到那个标签并返回成功，不创建新实例、也不保留调用方刚建出来的空白标签。
    * 路径只用来去重，外壳**不解释** `openParam` 的形状。
    *
+   * 去重命中且打开参数带 `selection` 判别键时，外壳会把本次 `openParam` 作为 `IEditorPanel.onSwitchIn`
+   * 的参数投递给持有者；持有者已经是活动标签时也会补投一次（那一支本来不会产生切入通知）。
+   * 不带该判别键的打开参数不触发任何额外切入。
+   *
    * 若目标类型声明了 `IEditorPanelType.reuseTab` 且调用方传入的是空白标签，外壳会复用该类型打开顺序
    * 最早的标签，而不是再开一个：复用前先等旧实例切出落盘；若旧实例 `IEditorPanel.hasPendingConflict()`
    * 为真，则只把那个标签切到前台并返回成功，不打开本次的目标文件；若切出保存没有结算（全量 flush 为假
