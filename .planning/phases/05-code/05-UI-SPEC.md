@@ -205,7 +205,7 @@ Destructive **绝不**用于：普通行、路径标签、主按钮、未保存�
 **Monaco 主题面（明确排除在 60/30/10 之外）：**
 
 - Monaco 的编辑区背景、行号、当前行、选区、语法着色全部来自 `light-plus` / `dark-plus` 主题。
-- 主题由宿主设置 `document.documentElement.dataset.monacoTheme`（`light` / `dark`）驱动，**代码面板不设置主题、不提供主题开关**。
+- 主题由宿主经代码面板能力 `ICodeEditorCapabilities.theme` 注入（**缺省浅色**），面板在初始化时调用封装库的 `setMonacoTheme` 应用一次；面板不读 DOM、不提供主题开关；封装库默认主题不改。
 - 因此编辑器区的颜色**不参与**本面板的 60/30/10 配色统计；面板外壳（工具栏 / 左栏 / 通知行 / 空态）严格按上表着色。
 
 **深色变体（宿主覆盖，与外壳同组，面板只读变量）：** `--editor-bg #242424`、`--editor-surface #303035`、
