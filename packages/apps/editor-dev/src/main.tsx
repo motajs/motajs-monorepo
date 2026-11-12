@@ -47,7 +47,7 @@ core.shellSystem.registerPanelType(tablePanelType);
 core.shellSystem.registerPanelType(createCodePanelType({}));
 const codePanelOpener = createCodePanelOpener(core);
 registerDevMenu(core);
-registerCodeDemo(core, codePanelOpener);
+registerCodeDemo(core, codePanelOpener, backend);
 registerAssetDemo(core);
 registerMapDemo(core, backend);
 core.shellSystem.registerPanelType(

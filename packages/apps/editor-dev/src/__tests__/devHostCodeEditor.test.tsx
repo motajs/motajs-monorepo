@@ -427,7 +427,7 @@ describe('开发宿主代码面板：注入源与组合根', () => {
   it('片段菜单跳到整份文件并选中锚点区间', async () => {
     const host = await createCodeHost();
 
-    registerCodeDemo(host.core, createCodePanelOpener(host.core));
+    registerCodeDemo(host.core, createCodePanelOpener(host.core), host.backend);
 
     const menu = host.core.shellSystem.listMenuItems().find((item) => item.id === CODE_DEMO_ITEM_200_MENU_ID);
 
@@ -470,7 +470,7 @@ describe('开发宿主代码面板：注入源与组合根', () => {
   it('片段菜单在文件已打开时只切标签并更新选区', async () => {
     const host = await createCodeHost();
 
-    registerCodeDemo(host.core, createCodePanelOpener(host.core));
+    registerCodeDemo(host.core, createCodePanelOpener(host.core), host.backend);
 
     await openCodePanel(host.core, { target: { path: CODE_DEMO_ITEM_PATH } });
     render(createElement(host.core.shellSystem.render()));

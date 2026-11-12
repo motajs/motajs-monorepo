@@ -4,7 +4,8 @@ import { ICodeFileRangeOpenRequest, ICodeFragmentOpenRequest, ICodePanelOpener }
 import { MemoryBackend } from '../backend/memoryBackend';
 
 // 开发宿主的代码面板演示：演示文件以字符串常量 seed 进内存文件系统。注入源仍用「开空白标签 + 打开面板」
-// 且不传路径去重键；跳到文件用同一个外壳入口但把文件路径当去重键。演示内容只服务本地验证，不进产品路径。
+// 且不传路径去重键；跳到文件用同一个外壳入口但把文件路径当去重键。另有「在后台修改 item.ts」直写内存后端，
+// 用来在浏览器里手动验收「外部修改 → 干净静默重读 / 脏弹冲突」。演示内容只服务本地验证，不进产品路径。
 
 export interface ICodeDemoFile {
   /** 演示文件的路径 */
@@ -103,6 +104,12 @@ export const CODE_DEMO_ITEM_201_MENU_ID: string = 'code-demo-item201';
 /** 演示菜单项「跳到 item201」的中文标题 */
 export const CODE_DEMO_ITEM_201_MENU_TITLE: string = '跳到 item201';
 
+/** 演示菜单项「在后台修改 item.ts」的稳定 id */
+export const CODE_DEMO_EXTERNAL_EDIT_MENU_ID: string = 'code-demo-external-edit';
+
+/** 演示菜单项「在后台修改 item.ts」的中文标题 */
+export const CODE_DEMO_EXTERNAL_EDIT_MENU_TITLE: string = '在后台修改 item.ts';
+
 /**
  * 把全部演示文件写进开发宿主的内存文件系统
  * @param backend 开发宿主的内存文件系统
@@ -146,11 +153,27 @@ export function createCodePanelOpener(core: EditorCore): ICodePanelOpener {
 }
 
 /**
- * 注册两个「跳到文件并选中」演示菜单：只把目标路径与两个标记行交给打开器，不读盘、不写盘
+ * 在演示文件末尾追加固定一行注释并直接写进内存文件系统，模拟「面板背后」的外部修改
+ *
+ * 只走 `MemoryBackend.readFile` / `writeFile`，不经过 `core.resourceSystem` 的写缓冲：走缓冲时面板会把
+ * 这次写入当成自己保存的回声而永不重读；直写文件系统才会被资源层当成外部变化投递给面板。
+ * 追加的一行与当前文本必然不同，因此每次调用都会真的触发一次变化，重复点击、重复断言都稳定。
+ * @param backend 开发宿主的内存文件系统
+ * @returns 写入完成的 Promise；路径读取失败时按原样抛给调用方
+ */
+export async function appendExternalEditComment(backend: MemoryBackend): Promise<void> {
+  const current = await backend.readFile(CODE_DEMO_ITEM_PATH);
+
+  await backend.writeFile(CODE_DEMO_ITEM_PATH, `${current}\n// 外部修改`);
+}
+
+/**
+ * 注册三个演示菜单：两个「跳到文件并选中」只把目标路径与标记行交给打开器；第三个直写内存后端制造外部修改
  * @param core 开发宿主的编辑器核心
  * @param opener 代码面板打开器
+ * @param backend 开发宿主的内存文件系统，供「在后台修改 item.ts」直写演示文件
  */
-export function registerCodeDemo(core: EditorCore, opener: ICodePanelOpener): void {
+export function registerCodeDemo(core: EditorCore, opener: ICodePanelOpener, backend: MemoryBackend): void {
   core.shellSystem.registerMenuItem({
     id: CODE_DEMO_ITEM_200_MENU_ID,
     title: CODE_DEMO_ITEM_200_MENU_TITLE,
@@ -171,6 +194,14 @@ export function registerCodeDemo(core: EditorCore, opener: ICodePanelOpener): vo
         startAnchor: CODE_DEMO_ITEM_201_START_ANCHOR,
         endAnchor: CODE_DEMO_ITEM_201_END_ANCHOR,
       });
+    },
+  });
+  core.shellSystem.registerMenuItem({
+    id: CODE_DEMO_EXTERNAL_EDIT_MENU_ID,
+    title: CODE_DEMO_EXTERNAL_EDIT_MENU_TITLE,
+    onClick: (): void => {
+      // 演示入口写在面板背后：失败（例如演示文件被删掉）只在控制台留下未处理拒绝，不静默吞掉
+      void appendExternalEditComment(backend);
     },
   });
 }
