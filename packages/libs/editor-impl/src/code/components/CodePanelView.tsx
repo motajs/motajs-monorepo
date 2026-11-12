@@ -93,6 +93,11 @@ export function CodePanelView(props: ICodePanelViewComponentProps): ReactElement
     panelRef.current?.focus();
   }, [state.path, state.status, state.saving]);
 
+  // 选区应用：只在令牌或状态变化时回调面板。与焦点 effect 分开，避免 path / saving 变化时重放选区。
+  useEffect((): void => {
+    if (state.status === CodePanelStatus.Ready && state.revealToken > 0) props.onRevealSelection();
+  }, [state.revealToken, state.status]);
+
   const handleEditorInstance = (editor?: CodeEditorInstance): void => {
     editorRef.current = editor;
   };

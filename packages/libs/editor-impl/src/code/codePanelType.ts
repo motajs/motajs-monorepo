@@ -4,6 +4,7 @@ import { ICodeFragmentOpenRequest } from '../react/types';
 import { CodePanel } from './codePanel';
 import { CODE_PANEL_NAME, CODE_PANEL_TYPE_ID, DEFAULT_CODE_EXTENSIONS } from './constants';
 import { codeExtensionOf } from './monaco/language';
+import { readCodeRangeOpenParam } from './openParam';
 import { ICodeEditorCapabilities, ICodePanelTarget } from './types';
 
 // 代码面板类型的工厂：把宿主注入的扩展名集合与语言映射闭包进来。
@@ -65,6 +66,11 @@ export function createCodePanelType(capabilities: ICodeEditorCapabilities): IEdi
         const target = param.openParam.target;
 
         if (isCodePanelTarget(target)) panel.setTarget(target);
+
+        // 文件还没打开时选区随首次打开一起生效；打开完成后的编辑器挂载会兜底应用
+        const range = readCodeRangeOpenParam(param.openParam);
+
+        if (range !== undefined) panel.setSelectionRange(range.selection);
 
         // 注入源请求含函数，工厂只按存在性转交，形状由 CodePanel 自己解释
         const fragment = param.openParam.fragment;

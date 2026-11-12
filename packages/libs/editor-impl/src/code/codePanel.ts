@@ -20,13 +20,16 @@ import {
   DEFAULT_CODE_EXTENSIONS,
 } from './constants';
 import { ICodeFragmentOpenRequest } from '../react/types';
+import { locateAnchorRange } from './monaco/anchor';
 import { publishSyntaxDiagnostics } from './monaco/diagnostics';
 import { composeFragmentText } from './monaco/fragment';
 import { parseCodeJson } from './monaco/json';
 import { codeExtensionOf, codeLanguageOf, codeModelUriOf } from './monaco/language';
+import { readCodeRangeOpenParam } from './openParam';
 import {
   CodePanelMode,
   CodePanelStatus,
+  ICodeAnchorSelection,
   ICodeCloseDialogState,
   ICodeEditorCapabilities,
   ICodeMonacoModule,
@@ -160,6 +163,9 @@ export class CodePanel implements IEditorPanel {
   /** 注入源诊断用的隐藏检查模型；没有包裹模板或尚未初始化时为 undefined */
   private checkModel?: CodeEditorModel;
 
+  /** 待应用选区：记录下次要选中的锚点区间；应用后清空 */
+  private pendingSelection?: ICodeAnchorSelection;
+
   constructor(param: IEditorPanelFactoryParam, capabilities: ICodeEditorCapabilities) {
     this.id = param.instanceId;
     this.context = param.context;
@@ -208,7 +214,7 @@ export class CodePanel implements IEditorPanel {
         },
         onConflictDiscard: (): void => this.discardConflict(),
         onConflictKeep: (): void => this.keepConflict(),
-        onRevealSelection: (): void => {},
+        onRevealSelection: (): void => this.applyPendingSelection(),
       });
   }
 
@@ -318,6 +324,9 @@ export class CodePanel implements IEditorPanel {
 
     this.modelListenerDispose?.dispose();
     this.modelListenerDispose = editor.onDidChangeModelContent((): void => this.handleContentChange());
+
+    // 首次打开时编辑器挂载晚于选区记录：这里兜底一次，避免视图令牌还没变化就丢掉待选区
+    this.applyPendingSelection();
   }
 
   /**
@@ -345,6 +354,51 @@ export class CodePanel implements IEditorPanel {
    */
   setTarget(target: ICodePanelTarget): void {
     this.targetPath = target.path;
+  }
+
+  /**
+   * 记下「下次要选中的锚点区间」：只改实例字段，不清令牌、不读文件、不碰编辑器
+   * @param selection 两个锚点字符串
+   */
+  setSelectionRange(selection: ICodeAnchorSelection): void {
+    this.pendingSelection = selection;
+  }
+
+  /**
+   * 把待应用选区换算成 Monaco 区间，选中、滚动到可见并把焦点交给编辑器
+   *
+   * 编辑器还没挂载或模型还没建立时直接返回并保留待选区，等视图令牌变化或编辑器挂载时再兜底；
+   * 锚点找不到时只发一条中性提示，不清空编辑器内容、不抛错。偏移一律基于 `model.getValue()`，
+   * 不用面板缓存的读盘文本，因为模型可能已按自己的规则归一化换行。
+   */
+  applyPendingSelection(): void {
+    const selection = this.pendingSelection;
+    const model = this.currentModel;
+    const editor = this.editorRef;
+
+    if (selection === undefined || model === undefined || editor === undefined || this.monacoModule === undefined) return;
+
+    const range = locateAnchorRange(model.getValue(), selection.startAnchor, selection.endAnchor);
+
+    this.pendingSelection = undefined;
+
+    if (range === undefined) {
+      this.publish({ notice: '未找到片段位置（可能已被改名或删除）', noticeError: false });
+      return;
+    }
+
+    const start = model.getPositionAt(range.startOffset);
+    const end = model.getPositionAt(range.endOffset);
+    const target = {
+      startLineNumber: start.lineNumber,
+      startColumn: start.column,
+      endLineNumber: end.lineNumber,
+      endColumn: end.column,
+    };
+
+    editor.setSelection(target);
+    editor.revealRangeInCenter(target);
+    editor.focus();
   }
 
   /**
@@ -1118,7 +1172,26 @@ export class CodePanel implements IEditorPanel {
 
   async onBlur(): Promise<void> {}
 
-  async onSwitchIn(): Promise<void> {}
+  /**
+   * 切入本面板：外壳可能投递一次「打开参数」，其中带锚点选区时按「跳文件 + 选中」处理
+   *
+   * 参数里没有可识别的锚点选区时与今天完全一样（空实现）。目标文件不是当前文件时先走
+   * `CodePanel.openFile`（自带脏拦截与去重短路）；只有确实切到了目标文件才记录选区并递增
+   * `revealToken`。本方法不新建标签、不写盘、不改保存基线。
+   * @param param 外壳投递的打开参数
+   */
+  async onSwitchIn(param?: Record<string, unknown>): Promise<void> {
+    const range = readCodeRangeOpenParam(param);
+
+    if (range === undefined) return;
+
+    if (this.currentPath !== range.path) await this.openFile(range.path);
+
+    if (this.currentPath !== range.path) return;
+
+    this.setSelectionRange(range.selection);
+    this.publish({ revealToken: this.store.state.revealToken + 1 });
+  }
 
   /**
    * 切走标签时的落点：只把当前草稿写进资源写缓冲，不立刻落盘、不弹框，也不把错误抛给外壳
