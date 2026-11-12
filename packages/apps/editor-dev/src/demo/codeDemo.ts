@@ -1,6 +1,6 @@
 import { EditorCore } from '@motajs/editor-core';
 import { CODE_PANEL_TYPE_ID } from '@motajs/editor-impl/code';
-import { ICodeFragmentOpenRequest, ICodePanelOpener } from '@motajs/editor-impl/react';
+import { ICodeFileRangeOpenRequest, ICodeFragmentOpenRequest, ICodePanelOpener } from '@motajs/editor-impl/react';
 import { MemoryBackend } from '../backend/memoryBackend';
 
 // 开发宿主的代码面板演示：演示文件以字符串常量 seed 进内存文件系统，打开器用外壳「开空白标签 + 打开面板」
@@ -123,7 +123,25 @@ export function createCodePanelOpener(core: EditorCore): ICodePanelOpener {
 
       void core.shellSystem.openPanelInTab(tabId, CODE_PANEL_TYPE_ID, { fragment: request });
     },
-    openRange: (): void => {},
+    openRange: (request: ICodeFileRangeOpenRequest): void => {
+      const tabId = core.shellSystem.openBlankTab();
+
+      // 第四个参数是路径去重键：目标文件已经开在某个标签里时，外壳会收掉这个空标签并切过去，
+      // 因此不会为同一份文件造出第二个编辑者。失败（标签已不存在等）时把刚建的空标签收掉
+      void core.shellSystem
+        .openPanelInTab(
+          tabId,
+          CODE_PANEL_TYPE_ID,
+          {
+            target: { path: request.path },
+            selection: { startAnchor: request.startAnchor, endAnchor: request.endAnchor },
+          },
+          request.path,
+        )
+        .then((opened): void => {
+          if (!opened) void core.shellSystem.closeTab(tabId);
+        });
+    },
   };
 }
 
