@@ -824,7 +824,7 @@ Plans:
   5. 开发宿主提供「在面板背后修改文件」的入口，使「外部修改 → 干净静默重读 / 脏弹冲突」可手动验收。
   6. 三包测试 / typecheck / 四条结构门禁 / lint / format 不回归。
 
-**Plans:** 3/7 plans executed
+**Plans:** 4/7 plans executed
 
 Plans:
 
@@ -842,7 +842,7 @@ Plans:
 
 **Wave 4 — 主题应用**
 
-- [ ] 05.1-04-PLAN.md — 主题跟随外壳（`CodePanel.applyTheme` + `ICodeEditorCapabilities.theme` + 初始化应用一次）
+- [x] 05.1-04-PLAN.md — 主题跟随外壳（`CodePanel.applyTheme` + `ICodeEditorCapabilities.theme` + 初始化应用一次）
 
 **Wave 5 — `openRange` 实现 + 片段菜单改造**
 
