@@ -824,7 +824,7 @@ Plans:
   5. 开发宿主提供「在面板背后修改文件」的入口，使「外部修改 → 干净静默重读 / 脏弹冲突」可手动验收。
   6. 三包测试 / typecheck / 四条结构门禁 / lint / format 不回归。
 
-**Plans:** 1/7 plans executed
+**Plans:** 2/7 plans executed
 
 Plans:
 
@@ -834,7 +834,7 @@ Plans:
 
 **Wave 2 — 纯类型声明（零行为）**
 
-- [ ] 05.1-02-PLAN.md — 所有新类型 / 新成员 / 新常量一次声明 + `ICodePanelOpener.openRange` 必选（5 份表格测试共 10 处替身补齐）+ 最小初始化
+- [x] 05.1-02-PLAN.md — 所有新类型 / 新成员 / 新常量一次声明 + `ICodePanelOpener.openRange` 必选（5 份表格测试共 10 处替身补齐）+ 最小初始化
 
 **Wave 3 — tracer：外壳投递 + 锚点定位 + 面板选中**
 
