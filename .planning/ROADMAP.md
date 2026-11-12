@@ -18,7 +18,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: 编辑器外壳** - 浏览器式标签外壳（顶部菜单行 + 标签行、动态面板类型/实例、空白新标签页）+ `editor-core` 通用 fs 接口（只定义） (completed 2026-10-12)
 - [x] **Phase 2: 表格编辑** - 用户可编辑 schema 驱动的表格数据
 - [x] **Phase 3: 素材管理** - 用户可管理素材（图片 / 动画 / 材质） (completed 2026-10-20)
-- [ ] **Phase 4: 地图编辑** - 用户可编辑地图（层 / 块 / 通行性）
+- [x] **Phase 4: 地图编辑** - 用户可编辑地图（层 / 块 / 通行性） (completed 2026-11-12)
 - [ ] **Phase 5: 代码编辑** - 用户可编辑代码（Monaco）
 - [ ] **Phase 6: 事件编辑器** - 用户可编辑事件脚本（Blockly）
 
@@ -390,7 +390,7 @@ Plans:
   3. 用户可查看**只读**的通行性叠加层；新引擎通行性由图块属性决定，地图上不可单独编辑（2026-10-20 按用户决定修订，见 `04-CONTEXT.md` D-13 / D-23）。
   4. 地图编辑经统一命令 / 撤销路径，可撤销、可重做。
 
-**Plans:** 16/16 plans executed（04-14 已 superseded）
+**Plans:** 16/16 plans complete
 Plans:
 
 **Wave 1 — 命名与地图域接口（仅类型，无实现）**
@@ -925,7 +925,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 2. 表格编辑 | 33/33 | Complete | 2026-10-15 |
 | 2.1. 资源层重构与表格文件管理 (INSERTED) | 26/26 | Complete    | 2026-10-17 |
 | 3. 素材管理 | 31/31 | Complete    | 2026-10-20 |
-| 4. 地图编辑 | 16/17 | In Progress|  |
+| 4. 地图编辑 | 16/16 | Complete    | 2026-11-12 |
 | 4.1. 地图渲染与布局重做 (INSERTED) | 40/40 | Complete | 2026-10-27 |
 | 4.2. 面板内容解耦与文件资源管理器 (INSERTED) | 20/21 | In Progress|  |
 | 4.3. 资源写入缓冲与表格自动保存 (INSERTED) | 25/25 | In Progress|  |
