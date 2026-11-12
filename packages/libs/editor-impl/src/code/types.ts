@@ -29,9 +29,23 @@ export const enum CodePanelMode {
   FragmentSource,
 }
 
+export const enum CodePanelTheme {
+  /** 浅色 */
+  Light,
+  /** 深色 */
+  Dark,
+}
+
 export interface ICodePanelTarget {
   /** 要打开的文件路径 */
   readonly path: string;
+}
+
+export interface ICodeAnchorSelection {
+  /** 选区起点锚点字符串 */
+  readonly startAnchor: string;
+  /** 选区终点锚点字符串 */
+  readonly endAnchor: string;
 }
 
 export interface ICodeCloseDialogState {
@@ -56,6 +70,9 @@ export interface ICodeEditorCapabilities {
 
   /** 扩展名到 Monaco 语言 id 的覆盖表；按扩展名逐键覆盖内置映射 */
   readonly languageMap?: Readonly<Record<string, string>>;
+
+  /** 宿主按自己的外壳主题注入；缺省为 Light，面板只在初始化时应用一次 */
+  readonly theme?: CodePanelTheme;
 }
 
 export interface ICodePanelViewState {
@@ -94,6 +111,9 @@ export interface ICodePanelViewState {
 
   /** 左栏文件浏览器的刷新令牌 */
   readonly reloadToken: number;
+
+  /** 选区应用令牌；与 reloadToken 分开，避免每次选中都让左栏重读目录 */
+  readonly revealToken: number;
 
   /** 编辑器字号 */
   readonly fontSize: number;
@@ -281,4 +301,9 @@ export interface ICodePanelViewProps {
 
   /** 冲突弹窗选择「保留我的改动，下次保存覆盖」 */
   onConflictKeep(): void;
+
+  /**
+   * 视图在令牌变化时回调面板应用选区
+   */
+  onRevealSelection(): void;
 }

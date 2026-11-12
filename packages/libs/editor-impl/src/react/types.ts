@@ -41,6 +41,15 @@ export interface ICodeFragmentOpenRequest {
   readonly onCancel?: CodeFragmentCancelHandler;
 }
 
+export interface ICodeFileRangeOpenRequest {
+  /** 要跳到的文件路径 */
+  readonly path: string;
+  /** 选区起点锚点（该行本身不在选区内） */
+  readonly startAnchor: string;
+  /** 选区终点锚点（该行本身不在选区内） */
+  readonly endAnchor: string;
+}
+
 export interface IEventEditorOpenRequest {
   /** 事件编辑器的标题，如字段名 */
   readonly title: string;

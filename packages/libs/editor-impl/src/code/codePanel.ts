@@ -177,6 +177,7 @@ export class CodePanel implements IEditorPanel {
       readOnly: false,
       monacoReady: false,
       reloadToken: 0,
+      revealToken: 0,
       fontSize: CODE_DEFAULT_FONT_SIZE,
       bold: false,
       closeDialog: { open: false },
@@ -207,6 +208,7 @@ export class CodePanel implements IEditorPanel {
         },
         onConflictDiscard: (): void => this.discardConflict(),
         onConflictKeep: (): void => this.keepConflict(),
+        onRevealSelection: (): void => {},
       });
   }
 
