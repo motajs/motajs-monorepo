@@ -123,6 +123,7 @@ export function createCodePanelOpener(core: EditorCore): ICodePanelOpener {
 
       void core.shellSystem.openPanelInTab(tabId, CODE_PANEL_TYPE_ID, { fragment: request });
     },
+    openRange: (): void => {},
   };
 }
 
