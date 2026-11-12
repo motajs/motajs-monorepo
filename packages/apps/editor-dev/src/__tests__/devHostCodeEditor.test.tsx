@@ -8,9 +8,9 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryBackend } from '../backend/memoryBackend';
 import {
-  CODE_DEMO_ITEM_200,
+  CODE_DEMO_ITEM_200_END_ANCHOR,
   CODE_DEMO_ITEM_200_MENU_ID,
-  CODE_DEMO_ITEM_201,
+  CODE_DEMO_ITEM_200_START_ANCHOR,
   CODE_DEMO_ITEM_PATH,
   CODE_DEMO_ITEM_TEXT,
   CODE_DEMO_JSONC_PATH,
@@ -30,7 +30,7 @@ import {
 import mainSource from '../main.tsx?raw';
 
 // 开发宿主代码面板的端到端测试：空白标签、文件源打开、编辑保存、脏时切换被拒、切换与切回、
-// 表格注入源、片段菜单拼回、组合根接线与旧 test id 退役。Monaco 封装库一律换成替身，
+// 表格注入源、片段菜单跳到文件并选中、组合根接线与旧 test id 退役。Monaco 封装库一律换成替身，
 // 真实入口会把 Monaco 也拉进 jsdom。
 vi.mock('@motajs/react-monaco-editor', () => import('./fakeMonaco'));
 
@@ -38,6 +38,30 @@ configure({ testIdAttribute: 'data-test-id' });
 
 /** 脏状态下切换文件被拒的固定文案（D-25） */
 const SWITCH_REFUSED = '当前文件有未保存的改动，请先保存后再切换文件。';
+
+/** 一个行列位置 */
+interface IPosition {
+  /** 行号，从 1 起 */
+  readonly lineNumber: number;
+
+  /** 列号，从 1 起 */
+  readonly column: number;
+}
+
+/** 替身记录的选区区间：与 Monaco 的 IRange 同形 */
+interface IExpectedSelection {
+  /** 选区起始行号 */
+  readonly startLineNumber: number;
+
+  /** 选区起始列号 */
+  readonly startColumn: number;
+
+  /** 选区结束行号 */
+  readonly endLineNumber: number;
+
+  /** 选区结束列号 */
+  readonly endColumn: number;
+}
 
 interface ICodeHost {
   /** 已初始化的编辑器核心 */
@@ -61,6 +85,41 @@ async function flush(): Promise<void> {
     await Promise.resolve();
     await Promise.resolve();
   });
+}
+
+/**
+ * 按 UTF-16 偏移算行列，与模型坐标系一致
+ * @param text 整份文本
+ * @param offset 字符偏移
+ * @returns 行号与列号
+ */
+function positionAt(text: string, offset: number): IPosition {
+  const before = text.slice(0, offset);
+  const lines = before.split('\n');
+
+  return { lineNumber: lines.length, column: lines[lines.length - 1].length + 1 };
+}
+
+/**
+ * 按两个锚点现算期望选区：起点取起点锚点下一行行首，终点取终点锚点行行首
+ * @param text 整份文本
+ * @param startAnchor 起点锚点字符串
+ * @param endAnchor 终点锚点字符串
+ * @returns 期望的选区区间
+ */
+function expectedSelectionOf(text: string, startAnchor: string, endAnchor: string): IExpectedSelection {
+  const startIndex = text.indexOf(startAnchor);
+  const startOffset = text.indexOf('\n', startIndex + startAnchor.length) + 1;
+  const endOffset = text.lastIndexOf('\n', text.indexOf(endAnchor, startIndex + startAnchor.length) - 1) + 1;
+  const start = positionAt(text, startOffset);
+  const end = positionAt(text, endOffset);
+
+  return {
+    startLineNumber: start.lineNumber,
+    startColumn: start.column,
+    endLineNumber: end.lineNumber,
+    endColumn: end.column,
+  };
 }
 
 /**
@@ -364,8 +423,8 @@ describe('开发宿主代码面板：注入源与组合根', () => {
     expect(parsed.value).toEqual({ title: '改后标题', level: 1 });
   });
 
-  // 片段菜单保存后只替换目标片段：另一片段与标记行逐字不变，整份文件不被覆盖
-  it('片段菜单保存后把新片段按原位置拼回', async () => {
+  // 文件未打开时点片段菜单：打开的是整份文件源标签，编辑器选中两个标记行之间的内容并滚动到可见
+  it('片段菜单跳到整份文件并选中锚点区间', async () => {
     const host = await createCodeHost();
 
     registerCodeDemo(host.core, createCodePanelOpener(host.core));
@@ -374,6 +433,8 @@ describe('开发宿主代码面板：注入源与组合根', () => {
 
     if (menu === undefined) throw new Error('片段菜单未注册');
 
+    const tabsBefore = host.core.shellSystem.listTabs().length;
+
     await act(async (): Promise<void> => {
       menu.onClick();
     });
@@ -381,33 +442,66 @@ describe('开发宿主代码面板：注入源与组合根', () => {
     render(createElement(host.core.shellSystem.render()));
     await flush();
 
-    expect(await screen.findByTestId('code-mode')).not.toBeNull();
-    expect(screen.getByTestId('code-mode').textContent).toBe('片段编辑');
+    // 文件源标签：有文件浏览器、没有注入源模式标记
+    expect(await screen.findByTestId('code-browser')).not.toBeNull();
+    expect(screen.queryByTestId('code-mode')).toBeNull();
 
     await waitFor(() => {
-      expect(currentInput().value).toBe(CODE_DEMO_ITEM_200);
+      expect(currentInput().value).toBe(CODE_DEMO_ITEM_TEXT);
     });
 
-    const next = [
-      'export const item200: ItemEffect = {',
-      "  id: 'item200',",
-      "  name: '恢复药水（加强）',",
-      '  effect: { hp: 200 },',
-      '};',
-    ].join('\n');
+    const expected = expectedSelectionOf(
+      CODE_DEMO_ITEM_TEXT,
+      CODE_DEMO_ITEM_200_START_ANCHOR,
+      CODE_DEMO_ITEM_200_END_ANCHOR,
+    );
 
-    await changeText(next);
+    await waitFor(() => {
+      expect(screen.getByTestId('code-editor').getAttribute('data-fake-selection')).toBe(JSON.stringify(expected));
+    });
+    expect(screen.getByTestId('code-editor').getAttribute('data-fake-revealed')).not.toBeNull();
+    await waitFor(() => {
+      expect(host.core.shellSystem.listTabs().length).toBe(tabsBefore + 1);
+    });
+    expect(screen.getByTestId('code-path').textContent).toBe(CODE_DEMO_ITEM_PATH);
+  });
+
+  // 文件已打开时点同一个菜单：先等外壳串行链跑完再读标签，标签与实例都不变、只换选区
+  it('片段菜单在文件已打开时只切标签并更新选区', async () => {
+    const host = await createCodeHost();
+
+    registerCodeDemo(host.core, createCodePanelOpener(host.core));
+
+    await openCodePanel(host.core, { target: { path: CODE_DEMO_ITEM_PATH } });
+    render(createElement(host.core.shellSystem.render()));
+    await screen.findByTestId('code-editor');
+    await flush();
+
+    const tabsBefore = host.core.shellSystem.listTabs();
+    const instanceBefore = tabsBefore[0].instanceId;
+    const menu = host.core.shellSystem.listMenuItems().find((item) => item.id === CODE_DEMO_ITEM_200_MENU_ID);
+
+    if (menu === undefined) throw new Error('片段菜单未注册');
+
     await act(async (): Promise<void> => {
-      fireEvent.click(screen.getByTestId('code-save'));
+      menu.onClick();
     });
     await flush();
 
-    const raw = await readRaw(host.core, CODE_DEMO_ITEM_PATH);
+    const expected = expectedSelectionOf(
+      CODE_DEMO_ITEM_TEXT,
+      CODE_DEMO_ITEM_200_START_ANCHOR,
+      CODE_DEMO_ITEM_200_END_ANCHOR,
+    );
 
-    expect(raw).toContain(next);
-    expect(raw).toContain(CODE_DEMO_ITEM_201);
-    expect(raw).toContain('// --- SYSTEM ITEM 200 --- //');
-    expect(raw).not.toContain(CODE_DEMO_ITEM_200);
+    await waitFor(() => {
+      expect(screen.getByTestId('code-editor').getAttribute('data-fake-selection')).toBe(JSON.stringify(expected));
+    });
+
+    const tabsAfter = host.core.shellSystem.listTabs();
+
+    expect(tabsAfter).toHaveLength(tabsBefore.length);
+    expect(tabsAfter[0].instanceId).toBe(instanceBefore);
   });
 
   // 组合根读原文即可观测接线：注册代码面板、注入打开器，且不再有旧 Provider

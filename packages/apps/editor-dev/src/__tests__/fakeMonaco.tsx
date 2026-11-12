@@ -159,6 +159,21 @@ interface IFakeEditorAction {
   run(): void;
 }
 
+/** 替身记录的选区区间形状：与 Monaco 的 IRange 同形，全部为 1 起始的行列号 */
+export interface IFakeEditorRange {
+  /** 选区起始行号 */
+  readonly startLineNumber: number;
+
+  /** 选区起始列号 */
+  readonly startColumn: number;
+
+  /** 选区结束行号 */
+  readonly endLineNumber: number;
+
+  /** 选区结束列号 */
+  readonly endColumn: number;
+}
+
 class FakeMonacoEditor {
   /** 编辑器容器节点 */
   private readonly container: RefObject<HTMLDivElement | null>;
@@ -168,6 +183,9 @@ class FakeMonacoEditor {
 
   /** 内容变化监听集合 */
   private readonly listeners: Set<() => void> = new Set();
+
+  /** revealRangeInCenter 被调用的次数 */
+  private revealedCount: number = 0;
 
   constructor(container: RefObject<HTMLDivElement | null>, currentModel: RefObject<FakeMonacoModel | undefined>) {
     this.container = container;
@@ -229,8 +247,25 @@ class FakeMonacoEditor {
   /** 更新编辑器选项（替身无视觉效果） */
   updateOptions(): void {}
 
-  /** 聚焦编辑器（替身无焦点行为） */
-  focus(): void {}
+  /**
+   * 记录一次选区设置，并把最近一次区间镜像到容器节点
+   * @param range 要选中的区间
+   */
+  setSelection(range: IFakeEditorRange): void {
+    this.container.current?.setAttribute('data-fake-selection', JSON.stringify(range));
+  }
+
+  /** 记录一次「滚动到可见」并递增镜像到容器节点的调用次数 */
+  revealRangeInCenter(): void {
+    this.revealedCount += 1;
+
+    this.container.current?.setAttribute('data-fake-revealed', String(this.revealedCount));
+  }
+
+  /** 聚焦编辑器并把焦点标记镜像到容器节点 */
+  focus(): void {
+    this.container.current?.setAttribute('data-fake-focused', 'true');
+  }
 
   /** 释放编辑器并清空监听 */
   dispose(): void {
