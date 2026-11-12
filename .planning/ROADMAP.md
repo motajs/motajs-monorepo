@@ -813,7 +813,7 @@ Plans:
 ### Phase 05.1: 代码编辑 UAT 修复 (INSERTED)
 
 **Goal:** 修掉 Phase 5 人工验收提出的三类问题：①「代码文件内片段」改为「跳到文件并选中锚点区间」，消除文件与片段同时编辑的冲突；② 代码面板的 Monaco 主题跟随外壳，不再默认深色；③ 开发宿主提供可手动验收「外部修改」的入口。
-**Requirements**: CODE-01（扩展）
+**Requirements**: CODE-01
 **Depends on:** Phase 5
 **Success Criteria** (what must be TRUE):
 
@@ -824,7 +824,7 @@ Plans:
   5. 开发宿主提供「在面板背后修改文件」的入口，使「外部修改 → 干净静默重读 / 脏弹冲突」可手动验收。
   6. 三包测试 / typecheck / 四条结构门禁 / lint / format 不回归。
 
-**Plans:** 7/7 plans executed
+**Plans:** 7/7 plans complete
 
 Plans:
 
