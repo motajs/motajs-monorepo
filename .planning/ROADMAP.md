@@ -824,7 +824,7 @@ Plans:
   5. 开发宿主提供「在面板背后修改文件」的入口，使「外部修改 → 干净静默重读 / 脏弹冲突」可手动验收。
   6. 三包测试 / typecheck / 四条结构门禁 / lint / format 不回归。
 
-**Plans:** 5/7 plans executed
+**Plans:** 6/7 plans executed
 
 Plans:
 
@@ -850,7 +850,7 @@ Plans:
 
 **Wave 6 — 开发宿主「后台改文件」入口**
 
-- [ ] 05.1-06-PLAN.md — 「在后台修改 item.ts」菜单（直写内存后端）+ 干净静默重读 / 脏弹冲突两态
+- [x] 05.1-06-PLAN.md — 「在后台修改 item.ts」菜单（直写内存后端）+ 干净静默重读 / 脏弹冲突两态
 
 **Wave 7 — UAT 清单 + 全量门禁**
 
