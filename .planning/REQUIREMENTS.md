@@ -33,7 +33,7 @@
 
 ### CODE（代码）
 
-- [ ] **CODE-01**: 用户可编辑代码（Monaco）
+- [x] **CODE-01**: 用户可编辑代码（Monaco）
 
 ### EVENT（事件编辑器）
 
@@ -60,5 +60,5 @@
 | TABLE-01 | Phase 2 | Complete | Phase 2.1 扩展：新增「打开（预设表 + 目录树）/ 新建 / 删除」表格文件 |
 | ASSET-01 | Phase 3 | Complete | |
 | MAP-01 | Phase 4 | Complete | 通行性按用户决定改为只读显示（`04-CONTEXT.md` D-13 / D-23） |
-| CODE-01 | Phase 5 | Pending | |
+| CODE-01 | Phase 5 | Complete | |
 | EVENT-01 | Phase 6 | Pending | |
