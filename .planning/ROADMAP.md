@@ -824,7 +824,7 @@ Plans:
   5. 开发宿主提供「在面板背后修改文件」的入口，使「外部修改 → 干净静默重读 / 脏弹冲突」可手动验收。
   6. 三包测试 / typecheck / 四条结构门禁 / lint / format 不回归。
 
-**Plans:** 4/7 plans executed
+**Plans:** 5/7 plans executed
 
 Plans:
 
@@ -846,7 +846,7 @@ Plans:
 
 **Wave 5 — `openRange` 实现 + 片段菜单改造**
 
-- [ ] 05.1-05-PLAN.md — `createCodePanelOpener.openRange` 真实实现 + 两个片段菜单改为「跳到文件并选中」，退役拼回逻辑 + 端到端用例
+- [x] 05.1-05-PLAN.md — `createCodePanelOpener.openRange` 真实实现 + 两个片段菜单改为「跳到文件并选中」，退役拼回逻辑 + 端到端用例
 
 **Wave 6 — 开发宿主「后台改文件」入口**
 
