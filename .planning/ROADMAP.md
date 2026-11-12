@@ -824,7 +824,7 @@ Plans:
   5. 开发宿主提供「在面板背后修改文件」的入口，使「外部修改 → 干净静默重读 / 脏弹冲突」可手动验收。
   6. 三包测试 / typecheck / 四条结构门禁 / lint / format 不回归。
 
-**Plans:** 2/7 plans executed
+**Plans:** 3/7 plans executed
 
 Plans:
 
@@ -838,7 +838,7 @@ Plans:
 
 **Wave 3 — tracer：外壳投递 + 锚点定位 + 面板选中**
 
-- [ ] 05.1-03-PLAN.md — 去重命中把带 `selection` 参数的打开请求交给持有者（含已是活动标签）+ `locateAnchorRange` + `readCodeRangeOpenParam` + 面板选中端到端
+- [x] 05.1-03-PLAN.md — 去重命中把带 `selection` 参数的打开请求交给持有者（含已是活动标签）+ `locateAnchorRange` + `readCodeRangeOpenParam` + 面板选中端到端
 
 **Wave 4 — 主题应用**
 
