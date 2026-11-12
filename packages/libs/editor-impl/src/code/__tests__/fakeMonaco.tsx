@@ -452,6 +452,9 @@ export const jsonDefaults = Object.freeze({
   setDiagnosticsOptions: vi.fn(),
 });
 
+/** 主题切换替身：只记录调用参数，不触碰真实 Monaco */
+export const setMonacoTheme = vi.fn();
+
 /**
  * 格式化替身：永远成功
  * @returns 恒为 true

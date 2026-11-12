@@ -29,6 +29,7 @@ import { readCodeRangeOpenParam } from './openParam';
 import {
   CodePanelMode,
   CodePanelStatus,
+  CodePanelTheme,
   ICodeAnchorSelection,
   ICodeCloseDialogState,
   ICodeEditorCapabilities,
@@ -522,6 +523,20 @@ export class CodePanel implements IEditorPanel {
   }
 
   /**
+   * 按宿主注入的主题切换 Monaco 全局主题；缺省浅色，只在 `CodePanel.initialize` 里调用一次
+   *
+   * 主题是宿主才知道的事实：面板不读 `document`、不缓存全局主题状态，只把能力里的两档值映射成
+   * 封装库的主题切换调用。封装库自己的默认主题（`setup.ts` 的 `dark-plus`）不在这里改。
+   * @param monacoModule 懒加载得到的 Monaco 封装库模块
+   */
+  private applyTheme(monacoModule: ICodeMonacoModule): void {
+    const theme = this.capabilities.theme ?? CodePanelTheme.Light;
+
+    if (theme === CodePanelTheme.Dark) monacoModule.setMonacoTheme('dark');
+    else monacoModule.setMonacoTheme('light');
+  }
+
+  /**
    * 清掉待发的语法诊断定时器
    */
   private cancelDiagnosticsTimer(): void {
@@ -604,6 +619,7 @@ export class CodePanel implements IEditorPanel {
     const monacoModule = await import('@motajs/react-monaco-editor');
 
     this.monacoModule = monacoModule;
+    this.applyTheme(monacoModule);
     this.configureDiagnostics(monacoModule);
     this.modelScope = new monacoModule.MonacoModelScope();
     this.pendingUnwatch = this.context.watchPendingChange((paths): void => this.refreshPendingWrites(paths));
