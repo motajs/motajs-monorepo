@@ -376,7 +376,8 @@ export class CodePanel implements IEditorPanel {
     const model = this.currentModel;
     const editor = this.editorRef;
 
-    if (selection === undefined || model === undefined || editor === undefined || this.monacoModule === undefined) return;
+    if (selection === undefined || model === undefined || editor === undefined || this.monacoModule === undefined)
+      return;
 
     const range = locateAnchorRange(model.getValue(), selection.startAnchor, selection.endAnchor);
 

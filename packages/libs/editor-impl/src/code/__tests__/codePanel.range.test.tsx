@@ -24,13 +24,7 @@ const START_ANCHOR = '// --- item200 ---';
 const END_ANCHOR = '// --- item200 end ---';
 
 /** 目标文件文本：两个锚点行夹着两行正文 */
-const ITEM_TEXT = [
-  START_ANCHOR,
-  'export const item200 = 1;',
-  'export const item201 = 2;',
-  END_ANCHOR,
-  '',
-].join('\n');
+const ITEM_TEXT = [START_ANCHOR, 'export const item200 = 1;', 'export const item201 = 2;', END_ANCHOR, ''].join('\n');
 
 /** 锚点缺失时的中性提示文案 */
 const MISSING_NOTICE = '未找到片段位置（可能已被改名或删除）';

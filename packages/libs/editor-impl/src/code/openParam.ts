@@ -17,9 +17,7 @@ export interface ICodeRangeOpenTarget {
  * @param param 外壳投递的打开参数
  * @returns 收窄成功的目标与选区；形状不符或没有参数时为 undefined
  */
-export function readCodeRangeOpenParam(
-  param: Record<string, unknown> | undefined,
-): ICodeRangeOpenTarget | undefined {
+export function readCodeRangeOpenParam(param: Record<string, unknown> | undefined): ICodeRangeOpenTarget | undefined {
   if (param === undefined) return undefined;
 
   const target = param.target;

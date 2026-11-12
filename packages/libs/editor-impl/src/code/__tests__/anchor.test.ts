@@ -87,15 +87,7 @@ describe('锚点换算（locateAnchorRange）', () => {
 
   // 锚点重复：起点取第一次出现，终点取起点之后的第一次出现，静默取第一对
   it('锚点重复时取第一对', () => {
-    const text = [
-      START_ANCHOR,
-      'first block',
-      END_ANCHOR,
-      START_ANCHOR,
-      'second block',
-      END_ANCHOR,
-      '',
-    ].join('\n');
+    const text = [START_ANCHOR, 'first block', END_ANCHOR, START_ANCHOR, 'second block', END_ANCHOR, ''].join('\n');
     const range = locateAnchorRange(text, START_ANCHOR, END_ANCHOR);
     const firstEndLineStart = text.indexOf('\n', text.indexOf(START_ANCHOR) + START_ANCHOR.length) + 1;
 

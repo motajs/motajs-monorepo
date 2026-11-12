@@ -19,11 +19,7 @@ export interface ICodeAnchorRange {
  * @param endAnchor 终点锚点字符串
  * @returns 两个字符偏移；锚点为空、缺失、顺序反转或区间为空时为 undefined
  */
-export function locateAnchorRange(
-  text: string,
-  startAnchor: string,
-  endAnchor: string,
-): ICodeAnchorRange | undefined {
+export function locateAnchorRange(text: string, startAnchor: string, endAnchor: string): ICodeAnchorRange | undefined {
   if (startAnchor.length === 0 || endAnchor.length === 0) return undefined;
 
   const startIndex = text.indexOf(startAnchor);
