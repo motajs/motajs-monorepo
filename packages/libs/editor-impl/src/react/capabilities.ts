@@ -3,6 +3,7 @@ import {
   IAssetCategory,
   IAssetPickerOpenRequest,
   IAssetPickerResult,
+  ICodeFileRangeOpenRequest,
   ICodeFragmentOpenRequest,
   IEventEditorOpenRequest,
   IMultiSelectOpenRequest,
@@ -24,6 +25,15 @@ export interface ICodePanelOpener {
    * @param request 注入源打开请求，携带标题、内容与可选的保存 / 取消回调
    */
   open(request: ICodeFragmentOpenRequest): void;
+
+  /**
+   * 跳到文件并选中两个锚点之间的内容
+   *
+   * 文件已打开时切到已有标签，不新建标签；锚点找不到时照常打开文件、由面板提示；
+   * 返回 `void`，不等待用户编辑。
+   * @param request 文件区间打开请求，携带路径、起点锚点与终点锚点
+   */
+  openRange(request: ICodeFileRangeOpenRequest): void;
 }
 
 export interface IEventEditorOpener {

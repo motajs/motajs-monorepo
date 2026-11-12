@@ -118,6 +118,7 @@ function createCodePanelOpener(): { readonly opener: ICodePanelOpener; readonly 
     open: (request): void => {
       requests.push(request);
     },
+    openRange: vi.fn(),
   };
 
   return { opener, requests };
@@ -218,7 +219,7 @@ describe('外部编辑器分发', () => {
     await setTarget(panel, 't');
 
     const multiSelect = { open: vi.fn(async () => ({ ids: ['a'] })) };
-    const codePanel = { open: vi.fn() };
+    const codePanel = { open: vi.fn(), openRange: vi.fn() };
 
     renderWithCapabilities(system, { multiSelect, codePanel });
 
@@ -317,7 +318,7 @@ describe('外部编辑器分发', () => {
 
     await setTarget(panel, 't');
 
-    const codePanel = { open: vi.fn() };
+    const codePanel = { open: vi.fn(), openRange: vi.fn() };
 
     renderWithCapabilities(system, { codePanel });
 

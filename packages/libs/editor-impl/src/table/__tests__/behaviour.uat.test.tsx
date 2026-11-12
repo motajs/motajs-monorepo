@@ -130,6 +130,7 @@ function createCodePanelOpener(): { readonly opener: ICodePanelOpener; readonly 
     open: (request): void => {
       requests.push(request);
     },
+    openRange: vi.fn(),
   };
 
   return { opener, requests };

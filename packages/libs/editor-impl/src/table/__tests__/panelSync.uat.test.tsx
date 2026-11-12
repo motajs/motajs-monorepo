@@ -209,6 +209,7 @@ describe('代码编辑器写回与撤销 / 重做也走同面板同步（P18 / P
       open: (request): void => {
         requests.push(request);
       },
+      openRange: vi.fn(),
     };
 
     await act(async () => {

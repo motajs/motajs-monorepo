@@ -339,6 +339,7 @@ describe('同一个面板内一栏一条路径（D-28 / D-29）', () => {
       open: (request): void => {
         requests.push(request);
       },
+      openRange: vi.fn(),
     };
 
     await act(async () => {

@@ -261,6 +261,7 @@ describe('「在代码编辑器中打开」（D-30）', () => {
       open: (request): void => {
         requests.push(request);
       },
+      openRange: vi.fn(),
     };
 
     renderWithCapabilities(system, { codePanel });
@@ -303,6 +304,7 @@ describe('「在代码编辑器中打开」（D-30）', () => {
       open: (request): void => {
         requests.push(request);
       },
+      openRange: vi.fn(),
     };
 
     renderWithCapabilities(system, { codePanel });
@@ -334,6 +336,7 @@ describe('「在代码编辑器中打开」（D-30）', () => {
       open: (request): void => {
         requests.push(request);
       },
+      openRange: vi.fn(),
     };
 
     renderWithCapabilities(system, { codePanel });
@@ -365,6 +368,7 @@ describe('「在代码编辑器中打开」（D-30）', () => {
       open: (request): void => {
         requests.push(request);
       },
+      openRange: vi.fn(),
     };
 
     renderWithCapabilities(system, { codePanel });
