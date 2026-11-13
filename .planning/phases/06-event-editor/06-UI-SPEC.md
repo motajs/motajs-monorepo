@@ -1,7 +1,8 @@
 ---
 phase: "06"
 slug: "event-editor"
-status: draft
+status: approved
+reviewed_at: "2026-11-13"
 shadcn_initialized: false
 preset: none
 created: "2026-11-13"
@@ -111,7 +112,7 @@ Declared values（4 的倍数）：
 |------|-------|-------|
 | Dominant (60%) | `#f5f6f8`（`--editor-bg`） | 面板背景、文本视图外围、只读真实格式文本底色 |
 | Secondary (30%) | `#ffffff`（`--editor-toolbar-bg` / `--editor-surface`） | 工具栏、事件列表侧栏、积木编辑器与可编辑文本视图表面 |
-| Accent (10%) | `#1677ff`（`--editor-accent`）+ `#dbeafe`（`--editor-selected`） | 见下方「Accent reserved for」 |
+| Accent (10%) | `#1677ff`（字面量 fallback；宿主若扩展 `--editor-accent` 则优先读取）+ `#dbeafe`（`--editor-selected`） | 见下方「Accent reserved for」 |
 | Destructive | `#cf1322` | 删除事件按钮、解析失败 / 读取失败文案、错误边框 |
 | Warning（补充状态色） | `#d46b08` | 未知积木左条、未保存标记、非阻断提示 |
 | Border / guide | `#d0d7de`（`--editor-border`）/ `#d8dee4`（`--editor-grid`） | 1px 边框、缩进引导线、分隔线 |
@@ -127,7 +128,7 @@ Declared values（4 的倍数）：
 
 **不得把 accent 用于：** 积木分类配色、普通正文、图标默认色、所有可交互元素的通用描边。
 
-**深色主题：** 所有背景 / 前景 / 边框必须经 `--editor-*` 变量（fallback 为浅色值）；深色值由宿主在 `:root[data-editor-theme='dark']` 提供（见 `packages/apps/editor/src/css/editor.css`）。`#cf1322` 与 `#d46b08` 作为状态色在两种主题下沿用既有做法；若对比度不足，执行器只能在事件 CSS 内用变量覆盖，不得改动全局 token。
+**深色主题：** 所有背景 / 前景 / 边框必须经 `--editor-*` 变量（fallback 为浅色值）；深色值由宿主在 `:root[data-editor-theme='dark']` 提供（见 `packages/apps/editor/src/css/editor.css`）。**例外：** 半透明 hover 覆盖层 `rgba(0,0,0,0.04)` 允许直接使用；若深色主题下不可见，执行器可改用宿主提供的 `--editor-hover`（若有）或 `rgba(255,255,255,0.06)`，但不得改动全局 token。`#cf1322` 与 `#d46b08` 作为状态色在两种主题下沿用既有做法；若对比度不足，执行器只能在事件 CSS 内用变量覆盖，不得改动全局 token。
 
 **60 / 30 / 10 口径：** 面板大面积是 `--editor-bg` 与 `--editor-surface`；工具栏 / 侧栏是 `--editor-toolbar-bg`；accent 只出现在选中、拖拽、焦点、主按钮与搜索高亮，占比远低于 10%。不新增装饰性大色块。
 
@@ -172,12 +173,12 @@ Declared values（4 的倍数）：
 
 ### 1. 事件列表（专用面板）
 
-- 头部：左侧「事件」Heading 14px / 600 + 右侧 `+` 新建按钮（24×24，`Tooltip="新建事件"`，`data-test-id="event-create"`）。
+- 头部：左侧「事件」Heading 14px / 600 + 右侧 `+` 新建按钮（24×24，`Tooltip="新建事件"`，`aria-label="新建事件"`，`data-test-id="event-create"`）。
 - 分组：`自定义` 在前、`内部` 在后；分组标题 12px Muted，非粘性。空分组不渲染标题。
 - 行：最小 28px，`padding: 0 8px`，`gap: 4px`；左侧可选 `🔒`（内部事件）或 `▸` 当前标记；事件 id 等宽 13px 单行省略（`title` 完整 id）；右侧触发器标签 12px Muted，单行省略。内部事件用自定义 `.eevent-tag`（Muted 背景 + 1px 边框 + 12px 文字），不使用 antd `Tag` 的默认彩色。
 - 选中行：`background: var(--editor-selected)` + 左侧 2px accent 竖条；hover 行用 `rgba(0,0,0,0.04)`；`:focus-visible` 用 2px accent 焦点环。
-- 删除：行 hover / focus / 选中时在行尾显示 24×24 垃圾桶按钮（`data-test-id="event-delete-{id}"`）；内部事件显示锁图标且不可点（`title="内部事件不能删除。"`）。删除必须二次确认（Modal 420px，见 Copywriting）。
-- 新建：点击 `+` 在列表顶部插入一行内联输入（antd `Input size="small"`，`data-test-id="event-create-input"`），默认预填第一个未占用的 `event-{n}` 并全选；Enter 确认，Escape / 失焦取消。校验：非空、无空白、不以 `@internal` 开头、不与现有事件重复；错误用红色 12px 文案显示在该行下方，不关闭输入。
+- 删除：行 hover / focus / 选中时在行尾显示 24×24 垃圾桶按钮（`data-test-id="event-delete-{id}"`，`aria-label="删除事件"`）；内部事件显示锁图标且不可点（`title="内部事件不能删除。"`）。删除必须二次确认（Modal 420px，见 Copywriting）。
+- 新建：点击 `+` 在列表顶部插入一行内联输入（antd `Input size="small"`，`aria-label="事件 id"`，`data-test-id="event-create-input"`），默认预填第一个未占用的 `event-{n}` 并全选；Enter 确认，Escape / 失焦取消。校验：非空、无空白、不以 `@internal` 开头、不与现有事件重复；错误用红色 12px 文案显示在该行下方，不关闭输入。
 - 列表状态：加载中（`Spin` + 「正在加载事件…」）、读取失败（「事件列表读取失败」+ 重试按钮）、空列表（「还没有任何事件」+「点击上方的 + 新建第一个事件。」）、就绪。只有就绪态挂列表容器。
 - 键盘：`↑` / `↓` 移动选中，`Enter` 打开，`Delete` 对作者事件触发删除确认。内部事件 `Delete` 无动作。
 
@@ -208,7 +209,7 @@ Declared values（4 的倍数）：
 
 - 树容器：`role="tree"`，`aria-label="积木"`，`data-test-id="event-block-tree"`；唯一滚动容器，`padding: 8px 0`。空态节点使用 `data-test-id="event-block-tree-empty"`。
 - 每一行：`role="treeitem"`、`aria-level={depth+1}`、`aria-selected`、容器块额外 `aria-expanded`；`min-height: 24px`（带内联控件时 28px），`padding-right: 8px`，`padding-left: depth * 16 + 8px`。
-- 行内顺序：拖拽手柄（24×24，仅 hover / focus / 选中时可见，`cursor: grab`）→ 折叠箭头（容器块，16×16，`aria-label="折叠子块 / 展开子块"`）→ 积木名称（13px / 600）→ 参数区（`gap: 8px`）→ 行尾操作（添加子块 / 删除，24×24，选中或 hover 时显示）。
+- 行内顺序：拖拽手柄（24×24，仅 hover / focus / 选中时可见，`cursor: grab`，`aria-label="拖动积木"`）→ 折叠箭头（容器块，16×16，`aria-label="折叠子块 / 展开子块"`）→ 积木名称（13px / 600）→ 参数区（`gap: 8px`）→ 行尾操作（添加子块 / 删除，24×24，选中或 hover 时显示，`aria-label` 分别为「添加子块」「删除积木」）。
 - 缩进引导线：每一级在 `depth * 16 + 8px` 处画 1px `--editor-grid` 竖线，从父行底部延伸到子块结束；仅视觉引导，不拦截指针。
 - 选中行：`background: var(--editor-selected)` + 左侧 2px accent 竖条；hover：`rgba(0,0,0,0.04)`；`:focus-visible`：2px accent 焦点环。
 - 子块：直接渲染在父行下方，缩进 +16px；父行与子块之间不留额外间距（行高即间距）。
@@ -224,8 +225,8 @@ Declared values（4 的倍数）：
 - 数字：antd `InputNumber size="small"`，宽度 64px；失焦 / Enter 提交，Escape 还原；非有限值时保持输入并标红，不写模型。
 - 短文本：默认显示只读 chip（13px，最大宽度 120px，单行省略，`title` 完整值）；单击变 antd `Input size="small"`，失焦 / Enter 提交，Escape 取消。空字符串提交为空字符串，不转成 `null`，除非 schema 明确允许空值。
 - 长文本 / 手写 JS：显示 `代码` chip（等宽 12px + `{ }` 图标）；点击打开手写 JS 弹层（见 4.4）。chip 上显示首行文本，最大 160px，单行省略。
-- 坐标交互：显示 `(x, y)` chip + 十字准星按钮（16×16 内联 SVG）；点击调用注入的选点能力；成功后写回绑定的 x / y 字段并提交一次编辑。能力缺失时按钮禁用，`title="宿主未提供选点能力。"`。
-- 素材交互：显示当前素材 id / 名称 chip + 图片按钮（16×16 内联 SVG）；点击调用注入的素材选择能力；多选结果用 `, ` 连接写回；能力缺失时禁用，`title="宿主未提供素材选择能力。"`。
+- 坐标交互：显示 `(x, y)` chip + 十字准星按钮（16×16 内联 SVG，`aria-label="选择坐标"`）；点击调用注入的选点能力；成功后写回绑定的 x / y 字段并提交一次编辑。能力缺失时按钮禁用，`title="宿主未提供选点能力。"`。
+- 素材交互：显示当前素材 id / 名称 chip + 图片按钮（16×16 内联 SVG，`aria-label="选择素材"`）；点击调用注入的素材选择能力；多选结果用 `, ` 连接写回；能力缺失时禁用，`title="宿主未提供素材选择能力。"`。
 - 参数标签优先用 schema 的 label；缺失时显示原始 key（等宽 12px）。内置块使用中文 label。
 
 #### 4.3 拖拽重排与实时插入预览
@@ -345,7 +346,7 @@ Declared values（4 的倍数）：
 
 ### 9. 空态、加载、错误、部分与溢出
 
-- 面板级空态：未选择事件 →「尚未选择事件」+「在左侧选择一个事件，或点击「新建事件」创建。」；无任何事件 →「还没有任何事件」+「点击「新建事件」创建第一个事件。」。
+- 面板级空态：未选择事件 →「尚未选择事件」+「在左侧选择一个事件，或点击上方的 + 创建。」；无任何事件 →「还没有任何事件」+「点击上方的 + 新建第一个事件。」。
 - 事件加载：`Spin` +「正在读取事件…」；失败：「事件读取失败」+ 原因 + 重试。
 - 积木树空态：见 4.1。
 - 文本视图溢出：自身滚动，不撑破面板；超长单行在真实格式视图横向滚动，在中立结构视图由 `Input.TextArea` 自动换行。
@@ -361,9 +362,9 @@ Declared values（4 的倍数）：
 |---------|------|
 | Primary CTA | 新建事件 |
 | Empty state heading（未选事件） | 尚未选择事件 |
-| Empty state body（未选事件） | 在左侧选择一个事件，或点击「新建事件」创建。 |
+| Empty state body（未选事件） | 在左侧选择一个事件，或点击上方的 + 创建。 |
 | Empty state heading（无事件） | 还没有任何事件 |
-| Empty state body（无事件） | 点击「新建事件」创建第一个事件。 |
+| Empty state body（无事件） | 点击上方的 + 新建第一个事件。 |
 | Event list loading | 正在加载事件… |
 | Event list error | 事件列表读取失败 |
 | Event list retry | 重试 |
@@ -432,9 +433,71 @@ Declared values（4 的倍数）：
 
 ## UI Considerations
 
-> 本节由编排器在验证后运行状态覆盖探针写入 / 替换；此处不预填结论，避免伪造覆盖。
+> 由 post-verification 状态覆盖探针（`ui-consideration-probe.cjs`）生成。元素分类经用户确认补入列表 / 树 / 弹层 / 静态内容；59 项适用状态全部按现有 UI-SPEC 契约解析为 `resolved`（explicit）。非适用的项在结论里写明「不适用」及原因，不静默丢弃。
 
-Applicable state considerations resolved: 待探针（post-verification state-coverage probe）。
+Applicable state considerations resolved: 59/59 (explicit)。
+
+| Element | State | Resolution (explicit) |
+|---------|-------|-----------------------|
+| E1 专用面板 | loading | 事件读取中右侧内容区 `Spin` +「正在读取事件…」；左侧列表独立显示列表加载态；保存按钮禁用。§3、§9 |
+| E2 事件列表 | loading | 「正在加载事件…」+ `Spin`；只有就绪态挂列表容器。§1、§9 |
+| E3 积木树 | loading | 不单独加载；父级事件读取完成后才渲染树，读取期间由 E1 的加载态覆盖。§9 |
+| E4 拖拽重排 | loading | 不适用：拖拽是瞬时交互，无异步加载态；拖动中只有 `opacity: 0.4`、插入线与位移预览。§4.3 |
+| E5 内联参数 | loading | 不单独加载：参数随积木树一起渲染，父级事件读取态覆盖。§4.2 |
+| E6 中立结构文本 | loading | 不单独加载：切换时同步序列化当前树，无异步加载态。§5.1 |
+| E7 真实格式文本 | loading | 不适用：转译是同步纯函数，无加载态；失败走 error。§5.2 |
+| E8 积木搜索 | loading | 不适用：本阶段搜索数据来自已注册 schema，同步可用。§6 |
+| E9 手写 JS 弹层 | loading | 不适用：弹层即时打开，无加载态。§4.4 |
+| E11 内置控制块 | loading | 不适用：与注入块同一注册表，随 schema 注册同步可用。§7 |
+| E1 专用面板 | error | 事件读取失败：「事件读取失败：{原因}。请稍后重试，或选择其他事件。」+ 重试；保存失败：「保存失败：{原因}。修改仍保留在面板中。」§3、§9 |
+| E2 事件列表 | error | 「事件列表读取失败」+ 重试。§1、§9 |
+| E3 积木树 | error | 树本身不报错；父级事件读取 / 保存错误覆盖；未知块走 Warning 兜底，不标红。§4.6、§9 |
+| E4 拖拽重排 | error | 不适用：非法落点不是错误——插入线变 Muted、松手取消、不写模型，无错误文案。§4.3 |
+| E5 内联参数 | error | 数字非有限值保持输入并标红、不写模型；坐标 / 素材能力缺失时按钮禁用 + `title`；不弹错误。§4.2 |
+| E6 中立结构文本 | error | 解析失败：顶部错误条「结构文本无法解析：{原因}。修正后才能应用到积木。」保留文本、不替换树；保存时解析失败拒绝保存。§5.1 |
+| E7 真实格式文本 | error | 转译失败：状态块「无法生成真实格式文本：{原因}。」+ 重试，复制按钮禁用。§5.2 |
+| E8 积木搜索 | error | 不适用：无远端请求；无匹配显示空结果。§6 |
+| E9 手写 JS 弹层 | error | 不适用：内容只存原文、不求值、不解析，因此无语法错误态；空文本合法。§4.4 |
+| E11 内置控制块 | error | 无单独错误态；「插入外部事件」无事件时显示「没有可插入的事件。」并禁用。§7 |
+| E1 专用面板 | overflow | 根 / 工具栏 / 视图条 `overflow:hidden`；唯一滚动容器是内容区；窄于 560px 时视图条换行。§3、§9 |
+| E2 事件列表 | overflow | 列表自身唯一滚动；事件 id 与触发器标签单行省略 + `title`。§1、§9 |
+| E3 积木树 | overflow | 树是唯一滚动容器（`padding: 8px 0`）；长参数 chip 截断。§4.1、§4.2 |
+| E7 真实格式文本 | overflow | 只读 `pre` 自身滚动，超长单行横向滚动，`tab-size: 2`。§5.2、§9 |
+| E8 积木搜索 | overflow | Popover 最大高 360px，结果区滚动。§6 |
+| E10 未知积木 | overflow | 参数摘要最大 240px、单行省略，`title` 显示完整 JSON。§4.6 |
+| E11 内置控制块 | overflow | 注释与长参数按行渲染 / chip 截断；搜索分组滚动。§7 |
+| E1 专用面板 | long-text | 事件 id 在所有位置单行省略 + `title`，不换行。§3、§9 |
+| E3 积木树 | long-text | 短文本 chip 最大 120px；长文本 / 代码 chip 最大 160px；参数标签缺失时显示原始 key。§4.2 |
+| E4 拖拽重排 | long-text | 不适用：无长文本；`aria-live` 播报固定短句。§4.3 |
+| E5 内联参数 | long-text | 短文本 chip 120px、代码 chip 160px、数字 64px；Escape 还原。§4.2 |
+| E6 中立结构文本 | long-text | `Input.TextArea` 自动换行、自身滚动，不撑破面板。§5.1、§9 |
+| E7 真实格式文本 | long-text | `pre` 横向滚动，不换行。§5.2、§9 |
+| E8 积木搜索 | long-text | 结果项名称 / 类型 id / 分类按行省略；空结果显示「没有匹配的积木。」§6 |
+| E9 手写 JS 弹层 | long-text | `Input.TextArea autoSize` 8–16 行，超出滚动；空文本允许。§4.4 |
+| E10 未知积木 | long-text | 类型 id 等宽省略；参数 JSON 240px 截断 + `title`。§4.6 |
+| E11 内置控制块 | long-text | 注释显示首行、点击展开弹层；多行注释不撑破行。§7 |
+| E2 事件列表 | empty | 「还没有任何事件」+「点击上方的 + 新建第一个事件。」§1、§9 |
+| E3 积木树 | empty | 空树「这个事件还没有积木」+「点击「添加积木」插入第一块。」；空 body 显示虚线「添加子块」。§4.1 |
+| E5 内联参数 | empty | 未提供参数显示空 chip（不是 `undefined` 文本）。§6 |
+| E6 中立结构文本 | empty | 空事件序列化为空结构文本（合法），不设空态占位。§5.1 |
+| E8 积木搜索 | empty | 「没有匹配的积木。」居中，最小高度 96px。§6 |
+| E9 手写 JS 弹层 | empty | 空代码允许，chip 显示「空代码」。§4.4 |
+| E11 内置控制块 | empty | 「插入外部事件」无事件时「没有可插入的事件。」并禁用。§7 |
+| E2 事件列表 | populated | 分组「自定义」在前、「内部」在后；行最小 28px，显示事件 id + 触发器标签；内部事件有锁图标与 `.eevent-tag`。§1 |
+| E3 积木树 | populated | 正常树按行渲染，缩进 16px / 级；选中 / hover / focus-visible 态；行尾操作按 hover / 选中显示。§4.1 |
+| E8 积木搜索 | populated | 结果按 `流程 / 数据 / 调用 / 注释` 与注入 pack 分类分组；每项显示名称、类型 id、分类。§6 |
+| E11 内置控制块 | populated | 内置块与注入块同一渲染路径；分类只用于搜索分组与 Muted 后缀，不使用分类色。§7 |
+| E2 事件列表 | partial | 触发器缺失时显示 `(未知触发器) {原值}` 或只读；列表仍显示该行。§3 |
+| E3 积木树 | partial | 未注册块按原文保留为未知积木叶子，不丢数据；参数缺失显示空 chip。§4.6、§6 |
+| E5 内联参数 | partial | 参数标签缺失显示原始 key；schema 未提供默认值显示空 chip。§4.2、§6 |
+| E6 中立结构文本 | partial | 结构文本可只含部分字段；应用后按现有模型替换，不自动补默认值。§5.1 |
+| E8 积木搜索 | partial | 分类缺失时归入注入包分类或「其他」，仍可搜索与插入。§6、§7 |
+| E9 手写 JS 弹层 | partial | 手写 JS 与结构化子块并存时以手写文本为准，子块在模型中被忽略；UI 只显示文本。§4.5 |
+| E11 内置控制块 | partial | 依赖的注入能力缺失（触发器清单 / 复制 / 选点 / 素材）时降级为只读或禁用，并给出 `title`。§3、§5.2、§4.2 |
+| E2 事件列表 | zero-one-many | 0：空列表文案；1：单行 + 分组标题；多：分组滚动，行高稳定 28px。§1、§9 |
+| E3 积木树 | zero-one-many | 0：空树；1：单行；多：缩进树 + 单一滚动容器，首版不虚拟化。§4.1、§9 |
+| E8 积木搜索 | zero-one-many | 0：空结果；1：单条；多：分组滚动，`↑` / `↓` 选择。§6 |
+| E11 内置控制块 | zero-one-many | 0：无事件可插入时禁用；1 / 多：`Select` 可搜索，显示 id + 触发器 label。§7 |
 
 ---
 
@@ -503,12 +566,12 @@ Applicable state considerations resolved: 待探针（post-verification state-co
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: FLAG（final pass 已统一无事件空态文案，未重新检查）
+- [x] Dimension 2 Visuals: FLAG（final pass 已补图标按钮 aria-label，未重新检查）
+- [x] Dimension 3 Color: FLAG（final pass 已修正 accent fallback 与 hover 例外，未重新检查）
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved (2026-11-13) — 0 BLOCK；3 个 FLAG 在 final pass 处理，未重新检查。
