@@ -1,5 +1,6 @@
 import { BlockParamKind, IEventBlockPack, IEventBlockSchema } from '../types';
 import { describe, expect, it } from 'vitest';
+import { createBuiltinEventPack } from '../registry/builtin';
 import { BlockRegistry } from '../registry/registry';
 
 // 注册表测试：覆盖成功注册、重复 type、非法 pack、未知参数 kind、槽位重名、默认值类型不符、
@@ -290,5 +291,73 @@ describe('BlockRegistry.replacePack', () => {
 
     expect(result.ok).toBe(true);
     expect(registry.getSchema('replace.fresh')?.type).toBe('replace.fresh');
+  });
+});
+
+describe('createBuiltinEventPack', () => {
+  // 内置 pack 注册后 7 个 type 都能查到
+  it('内置 pack 的 7 个 type 都能注册并查到', () => {
+    const registry = new BlockRegistry();
+    const types = [
+      'control.if',
+      'control.loop',
+      'control.return',
+      'data.variable',
+      'data.text',
+      'call.externalEvent',
+      'comment.note',
+    ];
+
+    const result = registry.registerPack(createBuiltinEventPack());
+
+    expect(result.ok).toBe(true);
+    expect(result.registeredBlockTypes).toEqual(types);
+    for (const type of types) expect(registry.getSchema(type)?.type).toBe(type);
+    expect(registry.listSchemas()).toHaveLength(7);
+  });
+
+  // control.if 的 condition 值槽与 then / else body 槽名正确
+  it('control.if 的值槽与 body 槽名正确', () => {
+    const registry = new BlockRegistry();
+    registry.registerPack(createBuiltinEventPack());
+
+    const schema = registry.getSchema('control.if');
+
+    expect(schema?.values?.map((value) => value.id)).toEqual(['condition']);
+    expect(schema?.bodies?.map((body) => body.id)).toEqual(['then', 'else']);
+  });
+
+  // 内置块的参数 kind 与槽位符合规格
+  it('内置块的参数 kind 符合规格', () => {
+    const registry = new BlockRegistry();
+    registry.registerPack(createBuiltinEventPack());
+
+    expect(registry.getSchema('data.variable')?.params?.[0]).toMatchObject({
+      id: 'name',
+      kind: BlockParamKind.Text,
+    });
+    expect(registry.getSchema('data.variable')?.values?.[0]?.id).toBe('initial');
+    expect(registry.getSchema('data.text')?.params?.[0]).toMatchObject({
+      id: 'text',
+      kind: BlockParamKind.Text,
+    });
+    expect(registry.getSchema('call.externalEvent')?.params?.[0]).toMatchObject({
+      id: 'eventId',
+      kind: BlockParamKind.EventRef,
+    });
+    expect(registry.getSchema('comment.note')?.params?.[0]).toMatchObject({
+      id: 'text',
+      kind: BlockParamKind.Code,
+    });
+  });
+
+  // 两次调用返回不同对象与数组引用（工厂语义）
+  it('两次调用返回不同引用但内容相同', () => {
+    const first = createBuiltinEventPack();
+    const second = createBuiltinEventPack();
+
+    expect(first).not.toBe(second);
+    expect(first.blocks).not.toBe(second.blocks);
+    expect(first).toEqual(second);
   });
 });
