@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 06
 current_phase_name: 事件编辑器
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 06-03-PLAN.md
-last_updated: "2026-11-14T15:39:38.456Z"
+stopped_at: Completed 06-04-PLAN.md
+last_updated: "2026-11-14T16:01:29.591Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: a96e204ff38889f4168d1003c9bdb872326622a8
+state_head: 80cb51bfc82b9c6ad1a8b359823805e47ee65656
 progress:
   total_phases: 14
   completed_phases: 4
   total_plans: 267
-  completed_plans: 254
+  completed_plans: 255
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06 (事件编辑器) — EXECUTING
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 14
 Status: Ready to execute
 Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
@@ -249,6 +249,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 04.4.1 P18 | 两段执行（未计时） | 2 tasks | 4 files |
 | Phase 06 P02 | 约 20 min | 2 tasks | 5 files |
 | Phase 06-event-editor P03 | 18min | 3 tasks | 10 files |
+| Phase 06 P04 | 15min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -666,6 +667,11 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-03: path segments index body children concatenated in declaration order, keeping numeric paths unique across then/else
 - [Phase 06]: 06-03: insertEventBlock is positional (blocks,node,parentPath,bodyId,index); null bodyId falls back to first body
 - [Phase 06]: 06-03: moveEventBlock derives destination from flattened index/depth and returns the original array for invalid/no-op moves
+- [Phase 06]: registerPack rejects a repeated pack id; replacePack is the only in-place override path
+- [Phase 06]: replacePack validates before removing the previous pack, so failed replacements never mutate state
+- [Phase 06]: Registry default-value checking reuses validateEventParamValue from the model layer
+- [Phase 06]: Block packs are capped by EVENT_MAX_BLOCKS as the denial-of-service mitigation
+- [Phase 06]: createBuiltinEventPack returns fresh objects and arrays on every call; pack id is builtin:event-generic
 
 ### Pending Todos
 
@@ -711,7 +717,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-14T15:39:36.942Z
-Stopped at: Completed 06-03-PLAN.md
+Last session: 2026-11-14T16:01:05.549Z
+Stopped at: Completed 06-04-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
