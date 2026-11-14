@@ -1,6 +1,326 @@
-import { IEventBlockNode, IEventFlattenedRow, IEventSlot, EventBlockPath } from '../types';
+import {
+  EventBlockPath,
+  EventSlotKind,
+  IEventBlockNode,
+  IEventFlattenedRow,
+  IEventSlot,
+} from '../types';
 
-// 事件树纯函数的实现位置。当前为 RED 阶段的占位实现，全部函数都会在 GREEN 阶段补全。
+// 事件树纯函数：压平、查找、插入、删除、移动、改参数、改值槽与落点合法性。
+// 压平与子树查找使用显式栈，全树遍历绝不递归；只有沿单条路径的克隆使用深度递归（受 EVENT_MAX_DEPTH 约束）。
+// 路径是「根下标 + 各级合并 body 子下标」的点分数字串，如 `0.1.2`；同一节点的多个 body 按声明顺序合并成一条下标序列。
+
+/** 合法行路径的形状：至少一段非负整数，段间用 `.` 连接，禁止前导零 */
+const EVENT_BLOCK_PATH_PATTERN = /^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*))*$/;
+
+interface IEventCombinedChild {
+  /** 子节点所属的 body id */
+  readonly bodyId: string;
+  /** 子节点在所属 body 里的下标 */
+  readonly index: number;
+  /** 子节点本身 */
+  readonly node: IEventBlockNode;
+}
+
+interface IEventNodeLocation {
+  /** 节点所在的父节点路径；根层为 null */
+  readonly parentPath: EventBlockPath | null;
+  /** 节点所在的 body id；根层为 null */
+  readonly bodyId: string | null;
+  /** 节点在所在 body（或根数组）里的下标 */
+  readonly index: number;
+}
+
+interface IEventFlattenTask {
+  /** 当前节点 */
+  readonly node: IEventBlockNode;
+  /** 当前节点深度 */
+  readonly depth: number;
+  /** 当前节点父路径；根层为 null */
+  readonly parentPath: EventBlockPath | null;
+  /** 当前节点在所属 body（或根数组）里的下标 */
+  readonly indexInParent: number;
+  /** 当前节点在父节点合并子序列里的下标 */
+  readonly pathIndex: number;
+  /** 父节点路径前缀；根层为空串 */
+  readonly pathPrefix: string;
+}
+
+/** 沿路径替换单个节点的回调 */
+type EventNodeUpdater = (node: IEventBlockNode) => IEventBlockNode;
+
+/**
+ * 把 `0.1.2` 形式的路径拆成下标数组
+ * @param path 行路径
+ * @returns 下标数组；形状非法时为 null
+ */
+function parseEventBlockPath(path: EventBlockPath): readonly number[] | null {
+  if (!EVENT_BLOCK_PATH_PATTERN.test(path)) return null;
+
+  return path.split('.').map((segment) => Number(segment));
+}
+
+/**
+ * 把一个节点的全部 body 子块按声明顺序合并成一条序列
+ * @param node 父节点
+ * @returns 带 body id 与 body 内下标的子节点序列
+ */
+function getCombinedChildren(node: IEventBlockNode): readonly IEventCombinedChild[] {
+  const children: IEventCombinedChild[] = [];
+
+  for (const bodyId of Object.keys(node.bodies)) {
+    const bodyBlocks = node.bodies[bodyId];
+
+    for (let index = 0; index < bodyBlocks.length; index++) {
+      children.push({ bodyId, index, node: bodyBlocks[index] });
+    }
+  }
+
+  return children;
+}
+
+/**
+ * 在合并子序列里定位第 combinedIndex 个子节点
+ * @param node 父节点
+ * @param combinedIndex 合并子序列下标
+ * @returns 子节点位置；越界时为 null
+ */
+function resolveCombinedChild(node: IEventBlockNode, combinedIndex: number): IEventCombinedChild | null {
+  if (combinedIndex < 0) return null;
+
+  let offset = 0;
+
+  for (const bodyId of Object.keys(node.bodies)) {
+    const bodyBlocks = node.bodies[bodyId];
+    const localIndex = combinedIndex - offset;
+
+    if (localIndex < bodyBlocks.length) return { bodyId, index: localIndex, node: bodyBlocks[localIndex] };
+
+    offset += bodyBlocks.length;
+  }
+
+  return null;
+}
+
+/**
+ * 按路径定位节点所在容器
+ * @param blocks 根块数组
+ * @param path 行路径
+ * @returns 父路径、body id 与容器内下标；路径不存在时为 null
+ */
+function locateEventBlock(blocks: readonly IEventBlockNode[], path: EventBlockPath): IEventNodeLocation | null {
+  const segments = parseEventBlockPath(path);
+  if (segments === null) return null;
+
+  const firstIndex = segments[0];
+  if (firstIndex >= blocks.length) return null;
+
+  let node = blocks[firstIndex];
+  let parentPath: EventBlockPath | null = null;
+  let bodyId: string | null = null;
+  let index = firstIndex;
+
+  for (let depth = 1; depth < segments.length; depth++) {
+    const child = resolveCombinedChild(node, segments[depth]);
+    if (child === null) return null;
+
+    parentPath = segments.slice(0, depth).join('.');
+    bodyId = child.bodyId;
+    index = child.index;
+    node = child.node;
+  }
+
+  return { parentPath, bodyId, index };
+}
+
+/**
+ * 沿路径把单个节点替换成 updater 的结果，未命中的兄弟节点保持原引用
+ * @param blocks 根块数组
+ * @param segments 路径下标数组
+ * @param updater 替换回调
+ * @returns 新根块数组；路径不存在时为 null
+ */
+function updateNodeAtPath(
+  blocks: readonly IEventBlockNode[],
+  segments: readonly number[],
+  updater: EventNodeUpdater,
+): readonly IEventBlockNode[] | null {
+  const index = segments[0];
+  if (index === undefined || index >= blocks.length) return null;
+
+  const node = blocks[index];
+
+  if (segments.length === 1) {
+    const next = blocks.slice();
+    next[index] = updater(node);
+    return next;
+  }
+
+  const child = resolveCombinedChild(node, segments[1]);
+  if (child === null) return null;
+
+  const bodyBlocks = node.bodies[child.bodyId];
+  const childSegments = [child.index, ...segments.slice(2)];
+  const nextBody = updateNodeAtPath(bodyBlocks, childSegments, updater);
+  if (nextBody === null) return null;
+
+  const next = blocks.slice();
+  next[index] = { ...node, bodies: { ...node.bodies, [child.bodyId]: nextBody } };
+  return next;
+}
+
+/**
+ * 沿路径删除一个节点（连同子树），未命中的兄弟节点保持原引用
+ * @param blocks 根块数组
+ * @param segments 路径下标数组
+ * @returns 新根块数组；路径不存在时为 null
+ */
+function removeNodeAtPath(
+  blocks: readonly IEventBlockNode[],
+  segments: readonly number[],
+): readonly IEventBlockNode[] | null {
+  const index = segments[0];
+  if (index === undefined || index >= blocks.length) return null;
+
+  if (segments.length === 1) return blocks.slice(0, index).concat(blocks.slice(index + 1));
+
+  const node = blocks[index];
+  const child = resolveCombinedChild(node, segments[1]);
+  if (child === null) return null;
+
+  const bodyBlocks = node.bodies[child.bodyId];
+  const childSegments = [child.index, ...segments.slice(2)];
+  const nextBody = removeNodeAtPath(bodyBlocks, childSegments);
+  if (nextBody === null) return null;
+
+  const next = blocks.slice();
+  next[index] = { ...node, bodies: { ...node.bodies, [child.bodyId]: nextBody } };
+  return next;
+}
+
+/**
+ * 判断一条路径是否落在某个子树内（含子树根自身）
+ * @param path 待判断的路径
+ * @param ancestor 子树根路径
+ * @returns 落在子树内时为 true
+ */
+function isPathInside(path: EventBlockPath, ancestor: EventBlockPath): boolean {
+  return path === ancestor || path.startsWith(`${ancestor}.`);
+}
+
+/**
+ * 在合并子序列里找第 combinedIndex 个下标之后要插入的下标
+ * @param length 合并子序列长度
+ * @param index 目标下标；负数或越界时追加
+ * @returns 合法下标
+ */
+function clampIndex(index: number, length: number): number {
+  if (!Number.isFinite(index) || index < 0 || index > length) return length;
+
+  return Math.trunc(index);
+}
+
+/**
+ * 判断一个节点是否属于指定 body
+ * @param node 父节点
+ * @param bodyId body id
+ * @param child 待查找的子节点
+ * @returns 属于该 body 时为 true
+ */
+function bodyContains(node: IEventBlockNode, bodyId: string, child: IEventBlockNode): boolean {
+  return node.bodies[bodyId].includes(child);
+}
+
+/**
+ * 找子节点所在的 body id
+ * @param node 父节点
+ * @param child 待查找的子节点
+ * @returns body id；不在任何 body 里时为 null
+ */
+function findBodyOfChild(node: IEventBlockNode, child: IEventBlockNode): string | null {
+  for (const bodyId of Object.keys(node.bodies)) {
+    if (bodyContains(node, bodyId, child)) return bodyId;
+  }
+
+  return null;
+}
+
+/**
+ * 把「压平行下标 + 目标深度」换算成目标容器与下标
+ * @param blocks 根块数组
+ * @param toIndex 插入位置在压平行里的下标
+ * @param toDepth 目标深度
+ * @returns 目标容器；落点非法（越界 / 隔层悬挂）时为 null
+ */
+function resolveMoveTarget(
+  blocks: readonly IEventBlockNode[],
+  toIndex: number,
+  toDepth: number,
+): IEventNodeLocation | null {
+  if (!Number.isFinite(toIndex) || !Number.isFinite(toDepth) || toDepth < 0) return null;
+
+  const rows = flattenEventTree(blocks);
+  if (toIndex < 0 || toIndex > rows.length) return null;
+
+  if (toDepth === 0) {
+    let index = 0;
+    for (let rowIndex = 0; rowIndex < toIndex; rowIndex++) {
+      if (rows[rowIndex].parentPath === null) index += 1;
+    }
+
+    return { parentPath: null, bodyId: null, index };
+  }
+
+  let parentRowIndex = -1;
+  for (let rowIndex = toIndex - 1; rowIndex >= 0; rowIndex--) {
+    if (rows[rowIndex].depth < toDepth - 1) return null;
+    if (rows[rowIndex].depth === toDepth - 1) {
+      parentRowIndex = rowIndex;
+      break;
+    }
+  }
+
+  if (parentRowIndex < 0) return null;
+
+  const parentRow = rows[parentRowIndex];
+  const parent = parentRow.node;
+  let bodyId: string | null = null;
+
+  for (let rowIndex = toIndex - 1; rowIndex > parentRowIndex; rowIndex--) {
+    const row = rows[rowIndex];
+    if (row.depth !== toDepth || row.parentPath !== parentRow.path) continue;
+
+    bodyId = findBodyOfChild(parent, row.node);
+    if (bodyId !== null) break;
+  }
+
+  if (bodyId === null) {
+    for (let rowIndex = parentRowIndex + 1; rowIndex < rows.length; rowIndex++) {
+      const row = rows[rowIndex];
+      if (row.depth <= parentRow.depth) break;
+      if (row.depth !== toDepth || row.parentPath !== parentRow.path) continue;
+
+      bodyId = findBodyOfChild(parent, row.node);
+      if (bodyId !== null) break;
+    }
+  }
+
+  if (bodyId === null) {
+    const bodyIds = Object.keys(parent.bodies);
+    bodyId = bodyIds.length > 0 ? bodyIds[0] : null;
+  }
+
+  if (bodyId === null) return null;
+
+  let index = 0;
+  for (let rowIndex = 0; rowIndex < toIndex; rowIndex++) {
+    const row = rows[rowIndex];
+    if (row.parentPath !== parentRow.path || row.depth !== toDepth) continue;
+    if (bodyContains(parent, bodyId, row.node)) index += 1;
+  }
+
+  return { parentPath: parentRow.path, bodyId, index };
+}
 
 /**
  * 用显式栈把中立树压平成可见行
@@ -8,8 +328,41 @@ import { IEventBlockNode, IEventFlattenedRow, IEventSlot, EventBlockPath } from 
  * @returns 前序可见行
  */
 export function flattenEventTree(blocks: readonly IEventBlockNode[]): readonly IEventFlattenedRow[] {
-  void blocks;
-  return [];
+  const rows: IEventFlattenedRow[] = [];
+  const stack: IEventFlattenTask[] = [];
+
+  for (let index = blocks.length - 1; index >= 0; index--) {
+    stack.push({ node: blocks[index], depth: 0, parentPath: null, indexInParent: index, pathIndex: index, pathPrefix: '' });
+  }
+
+  while (stack.length > 0) {
+    const task = stack.pop()!;
+    const path = task.pathPrefix === '' ? `${task.pathIndex}` : `${task.pathPrefix}.${task.pathIndex}`;
+
+    rows.push({
+      node: task.node,
+      depth: task.depth,
+      path,
+      parentPath: task.parentPath,
+      indexInParent: task.indexInParent,
+    });
+
+    const children = getCombinedChildren(task.node);
+
+    for (let index = children.length - 1; index >= 0; index--) {
+      const child = children[index];
+      stack.push({
+        node: child.node,
+        depth: task.depth + 1,
+        parentPath: path,
+        indexInParent: child.index,
+        pathIndex: index,
+        pathPrefix: path,
+      });
+    }
+  }
+
+  return rows;
 }
 
 /**
@@ -19,9 +372,22 @@ export function flattenEventTree(blocks: readonly IEventBlockNode[]): readonly I
  * @returns 节点；路径不存在时为 null
  */
 export function findEventBlock(blocks: readonly IEventBlockNode[], path: EventBlockPath): IEventBlockNode | null {
-  void blocks;
-  void path;
-  return null;
+  const segments = parseEventBlockPath(path);
+  if (segments === null) return null;
+
+  const firstIndex = segments[0];
+  if (firstIndex >= blocks.length) return null;
+
+  let node = blocks[firstIndex];
+
+  for (let depth = 1; depth < segments.length; depth++) {
+    const child = resolveCombinedChild(node, segments[depth]);
+    if (child === null) return null;
+
+    node = child.node;
+  }
+
+  return node;
 }
 
 /**
@@ -34,9 +400,35 @@ export function findEventSubtree(
   blocks: readonly IEventBlockNode[],
   path: EventBlockPath,
 ): readonly IEventBlockNode[] | null {
-  void blocks;
-  void path;
-  return null;
+  const root = findEventBlock(blocks, path);
+  if (root === null) return null;
+
+  const subtree: IEventBlockNode[] = [];
+  const stack: IEventBlockNode[] = [root];
+
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    subtree.push(node);
+
+    const valueKeys = Object.keys(node.values);
+
+    for (let index = valueKeys.length - 1; index >= 0; index--) {
+      const slot = node.values[valueKeys[index]];
+      if (slot.kind !== EventSlotKind.Blocks) continue;
+
+      for (let childIndex = slot.blocks.length - 1; childIndex >= 0; childIndex--) {
+        stack.push(slot.blocks[childIndex]);
+      }
+    }
+
+    const children = getCombinedChildren(node);
+
+    for (let index = children.length - 1; index >= 0; index--) {
+      stack.push(children[index].node);
+    }
+  }
+
+  return subtree;
 }
 
 /**
@@ -44,7 +436,7 @@ export function findEventSubtree(
  * @param blocks 根块数组
  * @param node 要插入的节点
  * @param parentPath 父节点路径；根层为 null
- * @param bodyId 目标 body id；根层为 null
+ * @param bodyId 目标 body id；为 null 时落到父节点的第一个 body
  * @param index 目标下标；负数或越界时追加
  * @returns 新根块数组
  */
@@ -55,11 +447,32 @@ export function insertEventBlock(
   bodyId: string | null,
   index: number,
 ): readonly IEventBlockNode[] {
-  void node;
-  void parentPath;
-  void bodyId;
-  void index;
-  return blocks;
+  if (parentPath === null) {
+    const next = blocks.slice();
+    next.splice(clampIndex(index, blocks.length), 0, node);
+    return next;
+  }
+
+  const segments = parseEventBlockPath(parentPath);
+  if (segments === null) return blocks;
+
+  const parent = findEventBlock(blocks, parentPath);
+  if (parent === null) return blocks;
+
+  const bodyIds = Object.keys(parent.bodies);
+  const targetBodyId = bodyId ?? (bodyIds.length > 0 ? bodyIds[0] : null);
+  if (targetBodyId === null || !Object.prototype.hasOwnProperty.call(parent.bodies, targetBodyId)) return blocks;
+
+  const bodyBlocks = parent.bodies[targetBodyId];
+  const nextBody = bodyBlocks.slice();
+  nextBody.splice(clampIndex(index, bodyBlocks.length), 0, node);
+
+  return (
+    updateNodeAtPath(blocks, segments, (current) => ({
+      ...current,
+      bodies: { ...current.bodies, [targetBodyId]: nextBody },
+    })) ?? blocks
+  );
 }
 
 /**
@@ -72,8 +485,10 @@ export function removeEventBlock(
   blocks: readonly IEventBlockNode[],
   path: EventBlockPath,
 ): readonly IEventBlockNode[] {
-  void path;
-  return blocks;
+  const segments = parseEventBlockPath(path);
+  if (segments === null) return blocks;
+
+  return removeNodeAtPath(blocks, segments) ?? blocks;
 }
 
 /**
@@ -90,10 +505,27 @@ export function moveEventBlock(
   toIndex: number,
   toDepth: number,
 ): readonly IEventBlockNode[] {
-  void fromPath;
-  void toIndex;
-  void toDepth;
-  return blocks;
+  const source = locateEventBlock(blocks, fromPath);
+  if (source === null) return blocks;
+
+  const target = resolveMoveTarget(blocks, toIndex, toDepth);
+  if (target === null) return blocks;
+  if (target.parentPath !== null && isPathInside(target.parentPath, fromPath)) return blocks;
+
+  let destinationIndex = target.index;
+  const sameContainer = target.parentPath === source.parentPath && target.bodyId === source.bodyId;
+
+  if (sameContainer && source.index < destinationIndex) destinationIndex -= 1;
+  if (sameContainer && destinationIndex === source.index) return blocks;
+
+  const segments = parseEventBlockPath(fromPath);
+  if (segments === null) return blocks;
+
+  const node = findEventBlock(blocks, fromPath);
+  const without = removeNodeAtPath(blocks, segments);
+  if (node === null || without === null) return blocks;
+
+  return insertEventBlock(without, node, target.parentPath, target.bodyId, destinationIndex);
 }
 
 /**
@@ -110,10 +542,17 @@ export function setEventParam(
   paramId: string,
   value: unknown,
 ): readonly IEventBlockNode[] {
-  void path;
-  void paramId;
-  void value;
-  return blocks;
+  if (typeof value === 'number' && !Number.isFinite(value)) return blocks;
+
+  const segments = parseEventBlockPath(path);
+  if (segments === null) return blocks;
+
+  return (
+    updateNodeAtPath(blocks, segments, (node) => ({
+      ...node,
+      params: { ...node.params, [paramId]: value },
+    })) ?? blocks
+  );
 }
 
 /**
@@ -130,10 +569,15 @@ export function setEventValue(
   slotId: string,
   slot: IEventSlot,
 ): readonly IEventBlockNode[] {
-  void path;
-  void slotId;
-  void slot;
-  return blocks;
+  const segments = parseEventBlockPath(path);
+  if (segments === null) return blocks;
+
+  return (
+    updateNodeAtPath(blocks, segments, (node) => ({
+      ...node,
+      values: { ...node.values, [slotId]: slot },
+    })) ?? blocks
+  );
 }
 
 /**
@@ -150,9 +594,11 @@ export function canDropEventBlock(
   toIndex: number,
   toDepth: number,
 ): boolean {
-  void blocks;
-  void fromPath;
-  void toIndex;
-  void toDepth;
-  return false;
+  const source = locateEventBlock(blocks, fromPath);
+  if (source === null) return false;
+
+  const target = resolveMoveTarget(blocks, toIndex, toDepth);
+  if (target === null) return false;
+
+  return target.parentPath === null || !isPathInside(target.parentPath, fromPath);
 }
