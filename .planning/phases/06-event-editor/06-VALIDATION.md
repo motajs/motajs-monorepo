@@ -56,6 +56,7 @@ created: "2026-11-13"
 | TBD | TBD | 2 | EVENT-01 | T-06-05 | Dual view: neutral apply/revert/parse failure; real format read-only/copy/no capability | integration | `... run src/event/__tests__/eventPanelText.test.tsx` | ❌ W0 | ⬜ pending |
 | TBD | TBD | 2 | EVENT-01 | T-06-05 | Unsaved switch tri-state: save-and-switch / discard / cancel | integration | `... run src/event/__tests__/eventPanelSwitch.test.tsx` | ❌ W0 | ⬜ pending |
 | TBD | TBD | 2 | EVENT-01 | T-06-05 | Panel type: id / name / icon / create / no canOpen / no createOpenParam | unit | `... run src/event/__tests__/eventPanelType.test.ts` | ❌ W0 | ⬜ pending |
+| TBD | TBD | 2 | EVENT-01 | T-06-12 | Undo/redo dispatch, barriers, cross-event guard, delete block | integration | `... run src/event/__tests__/eventPanelUndo.test.tsx` | ❌ W0 | ⬜ pending |
 | TBD | TBD | 3 | EVENT-01 | T-06-05 | Dev host: register → open → edit → save → reopen read-back; internal lock; dual view | integration (editor-dev) | `pnpm --filter @motajs/editor-dev exec vitest run src/__tests__/devHostEvent.test.tsx` | ❌ W0 | ⬜ pending |
 | TBD | TBD | 3 | EVENT-01 | — | Three success criteria manual acceptance | manual | `pnpm --filter @motajs/editor-dev dev` (127.0.0.1:1056) | ❌ | ⬜ pending |
 
@@ -80,6 +81,7 @@ created: "2026-11-13"
 - [ ] `packages/libs/editor-impl/src/event/__tests__/eventPanelText.test.tsx`
 - [ ] `packages/libs/editor-impl/src/event/__tests__/eventPanelSwitch.test.tsx`
 - [ ] `packages/libs/editor-impl/src/event/__tests__/eventPanelType.test.ts`
+- [ ] `packages/libs/editor-impl/src/event/__tests__/eventPanelUndo.test.tsx`
 - [ ] `packages/apps/editor-dev/src/__tests__/devHostEvent.test.tsx`
 - [ ] No framework gap: Vitest / jsdom / RTL already in `editor-impl` devDependencies; no new test dependency.
 
