@@ -15,6 +15,7 @@
     "./map": "./src/map/index.ts",
     "./asset": "./src/asset/index.ts",
     "./explorer": "./src/explorer/index.ts",
+    "./event": "./src/event/index.ts",
     "./shell": "./src/shell/index.ts",
     "./react": "./src/react/index.ts"
   },

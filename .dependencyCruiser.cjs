@@ -37,26 +37,26 @@ module.exports = {
       name: 'editor-impl-root-barrel-must-not-import-capabilities',
       comment:
         'D-06：editor-impl 的根 `.`（index.ts）只汇总 resources/edit/table，不由根 barrel 拉入能力 subpath' +
-        '（code/map/asset/shell/react）。根 barrel 合法地再导出 `./table` 的公开名，故 Table 不在禁用之列。' +
+        '（code/map/asset/shell/react/event）。根 barrel 合法地再导出 `./table` 的公开名，故 Table 不在禁用之列。' +
         '本规则承接被删的 `kernel-must-not-import-capabilities` 对「根 barrel 不得 import 能力 subpath」的守卫。',
       severity: 'error',
       from: { path: '^packages/libs/editor-impl/src/index\\.ts$' },
-      to: { path: '^packages/libs/editor-impl/src/(code|map|asset|shell|react)/.+' },
+      to: { path: '^packages/libs/editor-impl/src/(code|map|asset|shell|react|event)/.+' },
     },
     {
       name: 'react-and-shell-must-not-import-capabilities',
       comment: 'D-06：`./react` 与 `./shell` 只依赖 `.`（与 resources/edit），不依赖能力 subpath。',
       severity: 'error',
       from: { path: '^packages/libs/editor-impl/src/(react|shell)/.+' },
-      to: { path: '^packages/libs/editor-impl/src/(code|table|map|asset)/.+' },
+      to: { path: '^packages/libs/editor-impl/src/(code|table|map|asset|event)/.+' },
     },
     {
       name: 'capabilities-must-not-import-each-other',
       comment: 'D-06：能力之间互不依赖（$1 为 from 捕获到的能力目录）。',
       severity: 'error',
-      from: { path: '^packages/libs/editor-impl/src/(code|table|map|asset|explorer)/.+' },
+      from: { path: '^packages/libs/editor-impl/src/(code|table|map|asset|explorer|event)/.+' },
       to: {
-        path: '^packages/libs/editor-impl/src/(code|table|map|asset|explorer)/.+',
+        path: '^packages/libs/editor-impl/src/(code|table|map|asset|explorer|event)/.+',
         pathNot: '^packages/libs/editor-impl/src/$1/.+',
       },
     },
@@ -70,11 +70,11 @@ module.exports = {
     {
       name: 'resources-edit-must-not-import-capabilities',
       comment:
-        'D-06 单向 DAG：src/resources 与 src/edit 不得依赖四个能力目录（code/table/map/asset）。' +
+        'D-06 单向 DAG：src/resources 与 src/edit 不得依赖能力目录（code/table/map/asset/event）。' +
         '它们随目录迁入 editor-impl，故 from/to 由 editor-core/src 改指 editor-impl/src。',
       severity: 'error',
       from: { path: '^packages/libs/editor-impl/src/(resources|edit)/.+' },
-      to: { path: '^packages/libs/editor-impl/src/(code|table|map|asset)/.+' },
+      to: { path: '^packages/libs/editor-impl/src/(code|table|map|asset|event)/.+' },
     },
     {
       name: 'singletons-only-imported-by-composition-root',
