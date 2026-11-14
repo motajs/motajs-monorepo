@@ -511,6 +511,15 @@
 
 本计划新增的名字：`flattenEventTree`、`findEventBlock`、`findEventSubtree`、`insertEventBlock`、`removeEventBlock`、`moveEventBlock`、`setEventParam`、`setEventValue`、`canDropEventBlock`、`parseEventBlockPath`（内部）、`normalizeNeutralEvent`、`isUnsafeKey`（内部）、`cloneAndNormalizeNode`（内部）、`serializeNeutralEvent`、`parseNeutralEvent`、`validateEventId`、`validateEventTrigger`、`validateEventParamValue`、`EVENT_TEST_SCHEMAS`、`createFakeEventSetPort`、`createFakeTranslator`、`createLargeEventTree`、`createSampleNeutralEvent`。每个名字的用途见「共通契约」第 7 节。
 
+**实现期补充（Plan 03 执行时新增，已登记待确认；不改变设计方向）：**
+
+| 名字 | 用途 |
+|------|------|
+| `IEventParseResult` | `parseNeutralEvent` 的返回形状：成功带 `value`、失败带可读 `error`；用具名接口避免内联对象类型。 |
+| `IEventValidationResult` | `validateEventId` / `validateEventTrigger` / `validateEventParamValue` 的返回形状：`ok` + 可读原因。 |
+| `IFakeEventSetPort` | 测试夹具 `createFakeEventSetPort` 的返回类型；`IEventSetPort` 的测试替身接口。 |
+| `IFakeTranslator` | 测试夹具 `createFakeTranslator` 的返回类型；`IEventTranslator` 的测试替身接口。 |
+
 ---
 
 ## Plan 04
