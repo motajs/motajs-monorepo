@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 06
 current_phase_name: 事件编辑器
-current_plan: 5
+current_plan: 6
 status: executing
-stopped_at: Completed 06-04-PLAN.md
-last_updated: "2026-11-14T16:01:29.591Z"
+stopped_at: Completed 06-05-PLAN.md
+last_updated: "2026-11-14T16:11:58.391Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: 80cb51bfc82b9c6ad1a8b359823805e47ee65656
+state_head: 236fad383e9302200c8d65d3483431c2ae37523a
 progress:
   total_phases: 14
   completed_phases: 4
   total_plans: 267
-  completed_plans: 255
+  completed_plans: 256
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06 (事件编辑器) — EXECUTING
-Current Plan: 5
+Current Plan: 6
 Total Plans in Phase: 14
 Status: Ready to execute
 Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
@@ -250,6 +250,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P02 | 约 20 min | 2 tasks | 5 files |
 | Phase 06-event-editor P03 | 18min | 3 tasks | 10 files |
 | Phase 06 P04 | 15min | 2 tasks | 5 files |
+| Phase 06 P05 | 6min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -672,6 +673,7 @@ Recent decisions affecting current work:
 - [Phase 06]: Registry default-value checking reuses validateEventParamValue from the model layer
 - [Phase 06]: Block packs are capped by EVENT_MAX_BLOCKS as the denial-of-service mitigation
 - [Phase 06]: createBuiltinEventPack returns fresh objects and arrays on every call; pack id is builtin:event-generic
+- [Phase 06]: createEventCatalog is a read-only bare factory: maps { id, trigger } to IEventMeta and derives isInternal from EVENT_INTERNAL_ID_PREFIX; port rejections propagate untouched and data stays opaque.
 
 ### Pending Todos
 
@@ -717,7 +719,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-14T16:01:05.549Z
-Stopped at: Completed 06-04-PLAN.md
+Last session: 2026-11-14T16:11:56.870Z
+Stopped at: Completed 06-05-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划

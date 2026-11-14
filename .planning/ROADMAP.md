@@ -867,7 +867,7 @@ Plans:
   2. 用户可用积木搭建 / 修改事件脚本。
   3. 事件脚本保存后生效，并与代码视图保持一致。
 
-**Plans:** 4/14 plans executed
+**Plans:** 5/14 plans executed
 
 **Wave 1 — 命名与接口登记（零源码改动）**
 
@@ -884,7 +884,7 @@ Plans:
 **Wave 4 — 注册表与事件集端口（并行）**
 
 - [x] 06-04-PLAN.md — `BlockRegistry` + 内置通用块 pack
-- [ ] 06-05-PLAN.md — `createEventCatalog` 只读查询面 + 转译器契约测试
+- [x] 06-05-PLAN.md — `createEventCatalog` 只读查询面 + 转译器契约测试
 
 **Wave 5 — tracer**
 
@@ -987,7 +987,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 16/16 | Complete | 2026-11-09 |
 | 5. 代码编辑 | 13/13 | Complete    | 2026-11-12 |
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
-| 6. 事件编辑器 | 4/14 | In Progress|  |
+| 6. 事件编辑器 | 5/14 | In Progress|  |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 
