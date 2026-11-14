@@ -867,15 +867,15 @@ Plans:
   2. 用户可用积木搭建 / 修改事件脚本。
   3. 事件脚本保存后生效，并与代码视图保持一致。
 
-**Plans:** 14 plans
+**Plans:** 2/14 plans executed
 
 **Wave 1 — 命名与接口登记（零源码改动）**
 
-- [ ] 06-01-PLAN.md — `06-INTERFACE-NAME.md`（Plan 02–14 全部命名）+ 命名确认 checkpoint
+- [x] 06-01-PLAN.md — `06-INTERFACE-NAME.md`（Plan 02–14 全部命名）+ 命名确认 checkpoint
 
 **Wave 2 — 跨包类型 / 常量 / 接线（仅声明）**
 
-- [ ] 06-02-PLAN.md — `event` 子路径类型与常量 + `./event` 导出 + 依赖边界规则
+- [x] 06-02-PLAN.md — `event` 子路径类型与常量 + `./event` 导出 + 依赖边界规则
 
 **Wave 3 — 纯模型层**
 
@@ -987,7 +987,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 16/16 | Complete | 2026-11-09 |
 | 5. 代码编辑 | 13/13 | Complete    | 2026-11-12 |
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
-| 6. 事件编辑器 | 0/14 | Planned | - |
+| 6. 事件编辑器 | 2/14 | In Progress|  |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 

@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 06
 current_phase_name: 事件编辑器
-current_plan: Not started
+current_plan: 3
 status: executing
-stopped_at: Phase 6 UI-SPEC approved
-last_updated: "2026-11-14T12:28:21.361Z"
-last_activity: 2026-11-12
-last_activity_desc: Phase 04.2 complete, transitioned to Phase 04.3
-state_head: 243d674175bc83d03fe224765db4fbc37b32b7cd
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-11-14T14:59:43.102Z"
+last_activity: 2026-11-14
+last_activity_desc: Phase 06 execution started
+state_head: c85992aa167b39a23b2a9b0447a5361e5ccaba79
 progress:
   total_phases: 14
   completed_phases: 4
   total_plans: 267
-  completed_plans: 251
+  completed_plans: 253
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 1–5.1 已全部完成 —— 下一阶段为 Phase 6 事件编辑器（待用户启动）
+**Current focus:** Phase 06 — 事件编辑器
 
 ## Current Position
 
-Phase: 06 (事件编辑器) — READY TO EXECUTE
-Current Plan: Not started
+Phase: 06 (事件编辑器) — EXECUTING
+Current Plan: 3
 Total Plans in Phase: 14
 Status: Ready to execute
 Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
-Last activity: 2026-11-12 — Phase 04.2 complete, transitioned to Phase 04.3
+Last activity: 2026-11-14 — Phase 06 execution started
 
 Progress: [██████████] 96%
 
@@ -247,6 +247,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 04.4.1 P16 | 11min | 2 tasks | 4 files |
 | Phase 04.4.1 P17 | 13min | 3 tasks | 8 files |
 | Phase 04.4.1 P18 | 两段执行（未计时） | 2 tasks | 4 files |
+| Phase 06 P02 | 约 20 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -656,6 +657,9 @@ Recent decisions affecting current work:
 - [Phase 04.4.1]: 04.4.1-16: 按钮禁选规则只写 editor-impl 的 global.css，入口仅做包根副作用导入 — antd 弹窗 portal 到 body，必须文档级选择器；两套宿主共用同一份文件，避免规则体分裂
 - [Phase 04.4.1]: 04.4.1-18: 13 只补 `status: superseded` 与顶部取代说明，不改正文别处、不删除文件；旧 A–H 清单保留原文，但不再作为验收依据
 - [Phase 04.4.1]: 04.4.1-18: 人工验收清单在用户回复前只写操作与预期；用户回复「pass」后结论列统一记为「通过（用户回复「pass」）」，不逐行编造观察细节
+- [Phase 06]: IEventPanelViewState 同时携带正文 status 与独立的 listStatus，打开事件不把左列表翻成加载态
+- [Phase 06]: IEventSetPort.write / create 都是单参 record，id 在 record 上，签名在 Plan 02 一次定稿
+- [Phase 06]: IEventPanelViewProps 必填 store / onSave / onOpenEvent / onParamChange / onSelectRow，其余 26 个回调全部可选；后续计划只消费不回改 types.ts
 
 ### Pending Todos
 
@@ -701,7 +705,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-13T09:56:54.093Z
-Stopped at: Phase 6 UI-SPEC approved
-Resume file: .planning/phases/06-event-editor/06-UI-SPEC.md
+Last session: 2026-11-14T14:59:41.569Z
+Stopped at: Completed 06-02-PLAN.md
+Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
