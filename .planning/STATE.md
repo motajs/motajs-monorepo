@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 06
 current_phase_name: 事件编辑器
-current_plan: 3
+current_plan: 4
 status: executing
-stopped_at: Completed 06-02-PLAN.md
-last_updated: "2026-11-14T14:59:43.102Z"
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-11-14T15:39:38.456Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: c85992aa167b39a23b2a9b0447a5361e5ccaba79
+state_head: a96e204ff38889f4168d1003c9bdb872326622a8
 progress:
   total_phases: 14
   completed_phases: 4
   total_plans: 267
-  completed_plans: 253
+  completed_plans: 254
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06 (事件编辑器) — EXECUTING
-Current Plan: 3
+Current Plan: 4
 Total Plans in Phase: 14
 Status: Ready to execute
 Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
@@ -248,6 +248,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 04.4.1 P17 | 13min | 3 tasks | 8 files |
 | Phase 04.4.1 P18 | 两段执行（未计时） | 2 tasks | 4 files |
 | Phase 06 P02 | 约 20 min | 2 tasks | 5 files |
+| Phase 06-event-editor P03 | 18min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -660,6 +661,11 @@ Recent decisions affecting current work:
 - [Phase 06]: IEventPanelViewState 同时携带正文 status 与独立的 listStatus，打开事件不把左列表翻成加载态
 - [Phase 06]: IEventSetPort.write / create 都是单参 record，id 在 record 上，签名在 Plan 02 一次定稿
 - [Phase 06]: IEventPanelViewProps 必填 store / onSave / onOpenEvent / onParamChange / onSelectRow，其余 26 个回调全部可选；后续计划只消费不回改 types.ts
+- [Phase 06]: 06-03: normalizeNeutralEvent throws readable Error; parseNeutralEvent catches and returns ok:false
+- [Phase 06]: 06-03: nested params/bodies/values keys sorted alphabetically because normalize has no schema input
+- [Phase 06]: 06-03: path segments index body children concatenated in declaration order, keeping numeric paths unique across then/else
+- [Phase 06]: 06-03: insertEventBlock is positional (blocks,node,parentPath,bodyId,index); null bodyId falls back to first body
+- [Phase 06]: 06-03: moveEventBlock derives destination from flattened index/depth and returns the original array for invalid/no-op moves
 
 ### Pending Todos
 
@@ -705,7 +711,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-14T14:59:41.569Z
-Stopped at: Completed 06-02-PLAN.md
+Last session: 2026-11-14T15:39:36.942Z
+Stopped at: Completed 06-03-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划

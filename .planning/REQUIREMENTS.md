@@ -37,7 +37,7 @@
 
 ### EVENT（事件编辑器）
 
-- [ ] **EVENT-01**: 用户可编辑事件脚本（Blockly）
+- [x] **EVENT-01**: 用户可编辑事件脚本（Blockly）
 
 ## Future Requirements
 
@@ -61,4 +61,4 @@
 | ASSET-01 | Phase 3 | Complete | |
 | MAP-01 | Phase 4 | Complete | 通行性按用户决定改为只读显示（`04-CONTEXT.md` D-13 / D-23） |
 | CODE-01 | Phase 5 | Complete | |
-| EVENT-01 | Phase 6 | Pending | |
+| EVENT-01 | Phase 6 | Complete | |
