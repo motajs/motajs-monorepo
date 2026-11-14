@@ -867,7 +867,61 @@ Plans:
   2. 用户可用积木搭建 / 修改事件脚本。
   3. 事件脚本保存后生效，并与代码视图保持一致。
 
-**Plans**: TBD
+**Plans:** 14 plans
+
+**Wave 1 — 命名与接口登记（零源码改动）**
+
+- [ ] 06-01-PLAN.md — `06-INTERFACE-NAME.md`（Plan 02–14 全部命名）+ 命名确认 checkpoint
+
+**Wave 2 — 跨包类型 / 常量 / 接线（仅声明）**
+
+- [ ] 06-02-PLAN.md — `event` 子路径类型与常量 + `./event` 导出 + 依赖边界规则
+
+**Wave 3 — 纯模型层**
+
+- [ ] 06-03-PLAN.md — 树操作 / 规范化 / 序列化 / 校验 + 共享测试夹具
+
+**Wave 4 — 注册表与事件集端口（并行）**
+
+- [ ] 06-04-PLAN.md — `BlockRegistry` + 内置通用块 pack
+- [ ] 06-05-PLAN.md — `createEventCatalog` 只读查询面 + 转译器契约测试
+
+**Wave 5 — tracer**
+
+- [ ] 06-06-PLAN.md — 端到端 tracer：打开 → 渲染 → 改参数 → 保存 → 重开读回
+
+**Wave 6 — 完整积木树**
+
+- [ ] 06-07-PLAN.md — 行 / 缩进 / 折叠 / 九种参数 / 值槽两态 / 未知块 / 手写 JS 弹层
+
+**Wave 7 — 拖拽 / 键盘重排**
+
+- [ ] 06-08-PLAN.md — 指针拖动 / 插入线 / 让位动画 / 自动滚动 / 键盘重排
+
+**Wave 8 — 积木搜索**
+
+- [ ] 06-09-PLAN.md — 分组过滤 / 键盘选择 / 三种插入位置
+
+**Wave 9 — 完整面板**
+
+- [ ] 06-10-PLAN.md — 事件列表四态 / 新建删除 / 工具栏 / 保存 / 关闭三态
+
+**Wave 10 — 双视图**
+
+- [ ] 06-11-PLAN.md — 中立文本可编辑 / 真实格式只读 / 复制 / `EventEditorView`
+
+**Wave 11 — 撤销 / 重做**
+
+- [ ] 06-12-PLAN.md — 整树快照 / 按类型分派 / 屏障 / 跨事件守卫
+
+**Wave 12 — 样式与开发宿主**
+
+- [ ] 06-13-PLAN.md — `event.css` + 开发宿主演示 + e2e
+
+**Wave 13 — 收口**
+
+- [ ] 06-14-PLAN.md — 全量门禁 / VALIDATION 回填 / UAT / 产出清单
+
 **UI hint**: yes
 
 ### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
@@ -933,7 +987,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 16/16 | Complete | 2026-11-09 |
 | 5. 代码编辑 | 13/13 | Complete    | 2026-11-12 |
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
-| 6. 事件编辑器 | 0/TBD | Not started | - |
+| 6. 事件编辑器 | 0/14 | Planned | - |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 
