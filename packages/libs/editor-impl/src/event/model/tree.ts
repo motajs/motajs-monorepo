@@ -1,10 +1,4 @@
-import {
-  EventBlockPath,
-  EventSlotKind,
-  IEventBlockNode,
-  IEventFlattenedRow,
-  IEventSlot,
-} from '../types';
+import { EventBlockPath, EventSlotKind, IEventBlockNode, IEventFlattenedRow, IEventSlot } from '../types';
 
 // 事件树纯函数：压平、查找、插入、删除、移动、改参数、改值槽与落点合法性。
 // 压平与子树查找使用显式栈，全树遍历绝不递归；只有沿单条路径的克隆使用深度递归（受 EVENT_MAX_DEPTH 约束）。
@@ -332,7 +326,14 @@ export function flattenEventTree(blocks: readonly IEventBlockNode[]): readonly I
   const stack: IEventFlattenTask[] = [];
 
   for (let index = blocks.length - 1; index >= 0; index--) {
-    stack.push({ node: blocks[index], depth: 0, parentPath: null, indexInParent: index, pathIndex: index, pathPrefix: '' });
+    stack.push({
+      node: blocks[index],
+      depth: 0,
+      parentPath: null,
+      indexInParent: index,
+      pathIndex: index,
+      pathPrefix: '',
+    });
   }
 
   while (stack.length > 0) {
@@ -481,10 +482,7 @@ export function insertEventBlock(
  * @param path 要删除的行路径
  * @returns 新根块数组；路径不存在时返回原数组
  */
-export function removeEventBlock(
-  blocks: readonly IEventBlockNode[],
-  path: EventBlockPath,
-): readonly IEventBlockNode[] {
+export function removeEventBlock(blocks: readonly IEventBlockNode[], path: EventBlockPath): readonly IEventBlockNode[] {
   const segments = parseEventBlockPath(path);
   if (segments === null) return blocks;
 
