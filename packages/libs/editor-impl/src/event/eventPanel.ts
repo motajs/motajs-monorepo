@@ -6,6 +6,7 @@ import { EVENT_PANEL_NAME } from './constants';
 import { createEventCatalog } from './eventSet';
 import {
   flattenEventTree,
+  moveEventBlock,
   normalizeNeutralEvent,
   serializeNeutralEvent,
   setEventParam,
@@ -146,6 +147,9 @@ export class EventPanel implements IEditorPanel {
         },
         onOpenSearch: (anchor: IEventSearchAnchor): void => {
           this.openSearch(anchor);
+        },
+        onMoveBlock: (fromPath: EventBlockPath, index: number, depth: number): void => {
+          this.moveBlock(fromPath, index, depth);
         },
       });
   }
@@ -370,6 +374,27 @@ export class EventPanel implements IEditorPanel {
     if (neutral === undefined) return;
 
     const blocks = setEventValue(neutral.blocks, path, slotId, slot);
+
+    if (blocks === neutral.blocks) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+
+    this.neutral = next;
+    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+  }
+
+  /**
+   * 移动一个积木子树到目标下标 / 深度：产出新树并重算行与脏状态，非法落点与原地不动都不改模型
+   * @param fromPath 被移动子树的路径
+   * @param toIndex 目标下标
+   * @param toDepth 目标深度
+   */
+  moveBlock(fromPath: EventBlockPath, toIndex: number, toDepth: number): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const blocks = moveEventBlock(neutral.blocks, fromPath, toIndex, toDepth);
 
     if (blocks === neutral.blocks) return;
 

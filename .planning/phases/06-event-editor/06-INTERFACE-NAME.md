@@ -450,6 +450,7 @@
 | `event-block-param-{path}-{name}` | 一行里的一个参数控件。 |
 | `event-block-unknown-{path}` | 未注册积木的只读叶子行。 |
 | `event-block-insert` | 拖拽插入指示线。 |
+| `event-block-announce` | 键盘重排后的 `aria-live="polite"` 播报元素。 |
 | `event-code-popover` | 手写 JS 弹层。 |
 | `event-code-input` | 手写 JS 弹层的文本域。 |
 | `event-code-confirm` | 手写 JS 弹层的「确定」。 |
@@ -639,6 +640,18 @@
 | `packages/libs/editor-impl/src/event/__tests__/blockDrag.test.tsx` | 纯几何、指针拖动、键盘重排、真实面板拖动用例。 |
 
 本计划新增的名字：`computeEventDropTarget`、`resolveEventDropDepth`、`EventPanel.moveBlock`。`event-block-insert` / `eevent-block-insert` / `eevent-block-dragging` / `eevent-block-shifting` 也在本计划首次挂载（样式由 Plan 13 提供）。
+
+**实现期补充（Plan 08 执行时新增，已登记待确认；不改变设计方向）：**
+
+| 名字 | 用途 |
+|------|------|
+| `IEventDropTarget` | `computeEventDropTarget` 的返回形状：`{ index, depth, top, valid }`，用具名接口避免内联对象类型。 |
+| `onDragHandlePointerDown` | `IBlockRowProps` 新增可选回调：手柄指针按下时把事件与该行路径交回 `BlockTree`。 |
+| `onDragHandleKeyDown` | `IBlockRowProps` 新增可选回调：手柄键盘重排时把事件与该行路径交回 `BlockTree`。 |
+| `dragging` | `IBlockRowProps` 新增可选布尔：该行正在被拖动，行以 40% 不透明度并挂 `eevent-block-dragging`。 |
+| `shiftOffset` | `IBlockRowProps` 新增可选数字：让位位移像素，非零时挂 `eevent-block-shifting` 并用 `translateY` 位移。 |
+| `dragHintId` | `IBlockRowProps` 新增可选字符串：拖动中该行 `aria-describedby` 指向的隐藏说明元素 id。 |
+| `event-block-announce` | 键盘重排后的 `aria-live="polite"` 播报元素 `data-test-id`。 |
 
 ---
 

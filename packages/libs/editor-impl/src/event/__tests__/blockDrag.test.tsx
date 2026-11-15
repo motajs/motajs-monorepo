@@ -1,10 +1,16 @@
-import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { IEditorPanelContext } from '@motajs/editor-core';
+import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockTree } from '../components/BlockTree';
+import { EVENT_NEUTRAL_VERSION } from '../constants';
+import { EventPanel } from '../eventPanel';
+import { createEventPanelType } from '../eventPanelType';
 import { canDropEventBlock, flattenEventTree } from '../model';
 import { computeEventDropTarget, resolveEventDropDepth } from '../model/drag';
+import { BlockRegistry } from '../registry';
 import { IEventBlockNode } from '../types';
-import { EVENT_TEST_SCHEMAS } from './fixtures';
+import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
 
@@ -332,5 +338,185 @@ describe('指针拖动', () => {
     unmount();
 
     expect(caf).toHaveBeenCalled();
+  });
+});
+
+/** 键盘重排用的树：一个带子块的条件块 + 两个顺序文本块 */
+function keyboardBlocks(): readonly IEventBlockNode[] {
+  return [
+    { type: 'control.if', params: {}, bodies: { then: [textBlock('x')] }, values: {} },
+    textBlock('B'),
+    textBlock('C'),
+  ];
+}
+
+/**
+ * 渲染键盘重排用的积木树并打桩矩形
+ * @param onMoveBlock 移动回调
+ */
+function renderKeyboardTree(onMoveBlock: (fromPath: string, index: number, depth: number) => void): void {
+  stubRects([
+    { path: '0', height: 24 },
+    { path: '0.0', height: 24 },
+    { path: '1', height: 24 },
+    { path: '2', height: 24 },
+  ]);
+  render(
+    <BlockTree
+      rows={flattenEventTree(keyboardBlocks())}
+      schemas={EVENT_TEST_SCHEMAS}
+      onParamChange={vi.fn()}
+      onMoveBlock={onMoveBlock}
+    />,
+  );
+}
+
+describe('键盘重排', () => {
+  // ↓ 与下一个同级兄弟交换，播报新位置与层级
+  it('ArrowDown 与下一个同级兄弟交换', () => {
+    const onMoveBlock = vi.fn();
+
+    renderKeyboardTree(onMoveBlock);
+
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-1'), { key: 'ArrowDown' });
+
+    expect(onMoveBlock).toHaveBeenCalledWith('1', 4, 0);
+    expect(screen.getByTestId('event-block-announce').textContent).toBe('已移动到第 4 项，第 1 级');
+  });
+
+  // ↑ 与上一个同级兄弟交换
+  it('ArrowUp 与上一个同级兄弟交换', () => {
+    const onMoveBlock = vi.fn();
+
+    renderKeyboardTree(onMoveBlock);
+
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-1'), { key: 'ArrowUp' });
+
+    expect(onMoveBlock).toHaveBeenCalledWith('1', 0, 0);
+    expect(screen.getByTestId('event-block-announce').textContent).toBe('已移动到第 1 项，第 1 级');
+  });
+
+  // Home 移到同级第一个
+  it('Home 移到同级第一个', () => {
+    const onMoveBlock = vi.fn();
+
+    renderKeyboardTree(onMoveBlock);
+
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-2'), { key: 'Home' });
+
+    expect(onMoveBlock).toHaveBeenCalledWith('2', 0, 0);
+  });
+
+  // End 移到同级最后一个
+  it('End 移到同级最后一个', () => {
+    const onMoveBlock = vi.fn();
+
+    renderKeyboardTree(onMoveBlock);
+
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-1'), { key: 'End' });
+
+    expect(onMoveBlock).toHaveBeenCalledWith('1', 4, 0);
+  });
+
+  // Alt+→ 缩进为上一个兄弟的最后一个子块
+  it('Alt+ArrowRight 缩进一级', () => {
+    const onMoveBlock = vi.fn();
+
+    renderKeyboardTree(onMoveBlock);
+
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-1'), { key: 'ArrowRight', altKey: true });
+
+    expect(onMoveBlock).toHaveBeenCalledWith('1', 2, 1);
+    expect(screen.getByTestId('event-block-announce').textContent).toBe('已移动到第 3 项，第 2 级');
+  });
+
+  // Alt+← 提升一级成为父块的下一个兄弟
+  it('Alt+ArrowLeft 提升一级', () => {
+    const onMoveBlock = vi.fn();
+
+    renderKeyboardTree(onMoveBlock);
+
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-0.0'), { key: 'ArrowLeft', altKey: true });
+
+    expect(onMoveBlock).toHaveBeenCalledWith('0.0', 2, 0);
+    expect(screen.getByTestId('event-block-announce').textContent).toBe('已移动到第 2 项，第 1 级');
+  });
+
+  // 越界与原地不动都不写模型
+  it('越界与原地不动不写模型', () => {
+    const onMoveBlock = vi.fn();
+
+    renderKeyboardTree(onMoveBlock);
+
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-0'), { key: 'ArrowUp' });
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-2'), { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByTestId('event-block-drag-0'), { key: 'ArrowLeft', altKey: true });
+
+    expect(onMoveBlock).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * 造一个最小面板上下文：事件面板不读路径资源，所有方法都返回空结果
+ * @returns 可交给面板工厂的上下文
+ */
+function createFakeContext(): IEditorPanelContext {
+  return {
+    requestResource: async () => null,
+    createResource: async () => null,
+    deleteResource: async (): Promise<void> => {},
+    moveResource: async (): Promise<void> => {},
+    listDirectory: async () => [],
+    flushResource: async (): Promise<void> => {},
+    discardPendingResource: (): void => {},
+    watchPendingChange: () => (): void => {},
+    focusResourceTab: (): boolean => false,
+    reportResourcePaths: (): void => {},
+    addUndoContext: (): void => {},
+  };
+}
+
+describe('真实面板拖动', () => {
+  // 经 panel.render() 的缓存视图完成一次拖动，再保存，端口里的块顺序按拖动结果写回
+  it('拖动后保存写回端口顺序', async () => {
+    const registry = new BlockRegistry();
+
+    registry.registerPack({ id: 'test', version: 1, blocks: EVENT_TEST_SCHEMAS });
+
+    const initial = { version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks: threeTextBlocks() };
+    const port = createFakeEventSetPort([{ id: 'custom-1', trigger: 'on-enter', data: initial }]);
+    const type = createEventPanelType({ registry, eventSet: port, translator: createFakeTranslator() });
+    const created = type.create({
+      context: createFakeContext(),
+      instanceId: 'panel-1',
+      openParam: { target: { eventId: 'custom-1' } },
+    });
+
+    if (!(created instanceof EventPanel)) throw new Error('事件面板工厂未返回 EventPanel');
+
+    const panel = created;
+
+    await panel.initialize();
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(createElement(panel.render()));
+
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 56, clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 56, clientX: 0, pointerId: 1 });
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as { blocks: readonly IEventBlockNode[] };
+
+    expect(parsed.blocks.map((block) => block.params.text)).toEqual(['B', 'A', 'C']);
   });
 });

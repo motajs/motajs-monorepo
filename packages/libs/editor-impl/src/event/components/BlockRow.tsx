@@ -130,7 +130,12 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
       <div
         className="eevent-value-slot eevent-value-slot-code"
         data-test-id={`event-block-value-${props.path}-${props.slotId}`}
-        style={{ display: 'flex', alignItems: 'center', gap: 4, paddingLeft: (props.depth + 1) * EVENT_INDENT_STEP + 8 }}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 4,
+          paddingLeft: (props.depth + 1) * EVENT_INDENT_STEP + 8,
+        }}
       >
         <span className="eevent-value-brace" aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 13 }}>
           {'{ }'}
@@ -209,9 +214,7 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
         className="eevent-value-choose"
         disabled={props.onOpenSearch === undefined}
         title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
-        onClick={(): void =>
-          props.onOpenSearch?.({ kind: EventSearchAnchorKind.ValueSlot, targetPath: props.path })
-        }
+        onClick={(): void => props.onOpenSearch?.({ kind: EventSearchAnchorKind.ValueSlot, targetPath: props.path })}
       >
         选择积木
       </button>
@@ -271,8 +274,10 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
       ⠿
     </button>
   );
-  const dragDescription =
-    props.dragging === true ? (
+  let dragDescription: ReactElement | null = null;
+
+  if (props.dragging === true) {
+    dragDescription = (
       <span
         className="eevent-block-drag-desc"
         id={props.dragHintId}
@@ -287,7 +292,8 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
       >
         正在拖动，使用上下方向键可移动，Escape 取消。
       </span>
-    ) : null;
+    );
+  }
   const guides = Array.from({ length: row.depth }, (_, level): ReactElement => (
     <span
       key={level}
@@ -331,7 +337,11 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
       >
         {guides}
         {dragHandle}
-        <span className="eevent-block-name" data-test-id={`event-block-unknown-${row.path}`} style={{ fontWeight: 600 }}>
+        <span
+          className="eevent-block-name"
+          data-test-id={`event-block-unknown-${row.path}`}
+          style={{ fontWeight: 600 }}
+        >
           未知积木：{row.node.type}
         </span>
         <span className="eevent-block-note" style={{ fontSize: 12, opacity: 0.65 }}>
@@ -439,9 +449,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
               className="eevent-block-add-child-button"
               disabled={props.onOpenSearch === undefined}
               title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
-              onClick={(): void =>
-                props.onOpenSearch?.({ kind: EventSearchAnchorKind.BodyEnd, targetPath: row.path })
-              }
+              onClick={(): void => props.onOpenSearch?.({ kind: EventSearchAnchorKind.BodyEnd, targetPath: row.path })}
             >
               添加子块
             </button>

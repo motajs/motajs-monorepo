@@ -1,11 +1,6 @@
 import { Button } from 'antd';
 import { KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
-import {
-  EVENT_AUTO_SCROLL_EDGE,
-  EVENT_AUTO_SCROLL_STEP,
-  EVENT_INDENT_STEP,
-  EVENT_ROW_MIN_HEIGHT,
-} from '../constants';
+import { EVENT_AUTO_SCROLL_EDGE, EVENT_AUTO_SCROLL_STEP, EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
 import { computeEventDropTarget, flattenEventTree, moveEventBlock } from '../model';
 import {
   EventBlockPath,
@@ -208,7 +203,8 @@ function resolveFirstRowTop(container: HTMLElement, rows: readonly IEventFlatten
 function resolveShift(drag: IEventDragState | undefined, index: number): number {
   if (drag === undefined || drag.cancelled || !drag.valid) return 0;
   if (index >= drag.fromIndex && index < drag.subtreeEnd) return 0;
-  if (drag.insertIndex < drag.fromIndex && index >= drag.insertIndex && index < drag.fromIndex) return drag.subtreeHeight;
+  if (drag.insertIndex < drag.fromIndex && index >= drag.insertIndex && index < drag.fromIndex)
+    return drag.subtreeHeight;
   if (drag.insertIndex > drag.subtreeEnd && index >= drag.subtreeEnd && index < drag.insertIndex) {
     return -drag.subtreeHeight;
   }
