@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BlockSearchPopover } from '../components/BlockSearchPopover';
 import { EVENT_BUILTIN_CATEGORIES } from '../constants';
 import {
   filterEventBlockSchemas,
@@ -10,8 +12,14 @@ import { flattenEventTree } from '../model/tree';
 import { EventSearchAnchorKind, EventSlotKind, IEventBlockNode, IEventBlockSchema } from '../types';
 import { EVENT_TEST_SCHEMAS } from './fixtures';
 
+configure({ testIdAttribute: 'data-test-id' });
+
 // 积木搜索测试：过滤 / 分组 / 高亮片段 / 三类插入锚点的纯函数，以及弹层与真实面板的插入接线。
-// 纯函数部分不碰 DOM；组件与面板用例在后续 describe 里补齐，每个用例后卸载。
+// 纯函数部分不碰 DOM；组件与面板用例每个跑完都卸载，避免 antd 弹层在用例之间累积。
+
+afterEach((): void => {
+  cleanup();
+});
 
 /**
  * 造一个叶子文本块
@@ -253,5 +261,199 @@ describe('积木搜索插入锚点', () => {
     const rows = flattenEventTree(anchorTree());
 
     expect(resolveEventInsertAnchor(rows, null, EventSearchAnchorKind.ValueSlot, '0.0')).toBeNull();
+  });
+});
+
+describe('积木搜索弹层', () => {
+  // 打开时同时渲染查询框、分组标题与结果项
+  it('打开时渲染输入框与分组结果', () => {
+    const groups = groupEventSearchItems(EVENT_TEST_SCHEMAS, '');
+
+    render(
+      <BlockSearchPopover
+        open
+        query=""
+        groups={groups}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={vi.fn()}
+        onPick={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('event-block-search-input')).not.toBeNull();
+    expect(screen.getByTestId('event-block-search-item-control.if')).not.toBeNull();
+    expect(screen.getAllByText('流程').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('event-block-search-empty')).toBeNull();
+  });
+
+  // 没有命中时显示居中空结果文案
+  it('空结果显示没有匹配的积木', () => {
+    const groups = groupEventSearchItems(EVENT_TEST_SCHEMAS, '不存在的积木');
+
+    render(
+      <BlockSearchPopover
+        open
+        query="不存在的积木"
+        groups={groups}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={vi.fn()}
+        onPick={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('event-block-search-empty').textContent).toContain('没有匹配的积木。');
+  });
+
+  // 输入变化只上报查询串，由面板重算分组
+  it('输入变化上报查询串', () => {
+    const onQueryChange = vi.fn();
+
+    render(
+      <BlockSearchPopover
+        open
+        query=""
+        groups={groupEventSearchItems(EVENT_TEST_SCHEMAS, '')}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={onQueryChange}
+        onPick={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByTestId('event-block-search-input'), { target: { value: '循环' } });
+
+    expect(onQueryChange).toHaveBeenCalledWith('循环');
+  });
+
+  // 回车插入当前高亮的首条结果
+  it('回车插入首条结果', () => {
+    const onPick = vi.fn();
+
+    render(
+      <BlockSearchPopover
+        open
+        query=""
+        groups={groupEventSearchItems(EVENT_TEST_SCHEMAS, '')}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={vi.fn()}
+        onPick={onPick}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.keyDown(screen.getByTestId('event-block-search-input'), { key: 'Enter' });
+
+    expect(onPick).toHaveBeenCalledWith('control.if');
+  });
+
+  // 下方向键移动高亮后回车插入第二条结果
+  it('下方向键移动高亮后回车插入', () => {
+    const onPick = vi.fn();
+    const input = (): HTMLElement => screen.getByTestId('event-block-search-input');
+
+    render(
+      <BlockSearchPopover
+        open
+        query=""
+        groups={groupEventSearchItems(EVENT_TEST_SCHEMAS, '')}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={vi.fn()}
+        onPick={onPick}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.keyDown(input(), { key: 'ArrowDown' });
+    fireEvent.keyDown(input(), { key: 'Enter' });
+
+    expect(onPick).toHaveBeenCalledWith('control.loop');
+  });
+
+  // 上方向键从首条回绕到末条
+  it('上方向键回绕到末条', () => {
+    const onPick = vi.fn();
+    const input = (): HTMLElement => screen.getByTestId('event-block-search-input');
+
+    render(
+      <BlockSearchPopover
+        open
+        query=""
+        groups={groupEventSearchItems(EVENT_TEST_SCHEMAS, '')}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={vi.fn()}
+        onPick={onPick}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.keyDown(input(), { key: 'ArrowUp' });
+    fireEvent.keyDown(input(), { key: 'Enter' });
+
+    expect(onPick).toHaveBeenCalledWith('comment.note');
+  });
+
+  // Escape 关闭弹层
+  it('Escape 关闭弹层', () => {
+    const onClose = vi.fn();
+
+    render(
+      <BlockSearchPopover
+        open
+        query=""
+        groups={groupEventSearchItems(EVENT_TEST_SCHEMAS, '')}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={vi.fn()}
+        onPick={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.keyDown(screen.getByTestId('event-block-search-input'), { key: 'Escape' });
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  // 鼠标点击结果项直接插入对应类型
+  it('点击结果项插入', () => {
+    const onPick = vi.fn();
+
+    render(
+      <BlockSearchPopover
+        open
+        query=""
+        groups={groupEventSearchItems(EVENT_TEST_SCHEMAS, '')}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={vi.fn()}
+        onPick={onPick}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('event-block-search-item-control.loop'));
+
+    expect(onPick).toHaveBeenCalledWith('control.loop');
+  });
+
+  // 命中关键字只用 mark 包住文本片段
+  it('命中关键字用 mark 包住文本', () => {
+    const groups = groupEventSearchItems(EVENT_TEST_SCHEMAS, '循');
+
+    render(
+      <BlockSearchPopover
+        open
+        query="循"
+        groups={groups}
+        anchor={{ kind: EventSearchAnchorKind.AfterRow, targetPath: null }}
+        onQueryChange={vi.fn()}
+        onPick={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const item = screen.getByTestId('event-block-search-item-control.loop');
+
+    expect(item.querySelector('mark')?.textContent).toBe('循');
   });
 });
