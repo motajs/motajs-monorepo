@@ -5,6 +5,7 @@ export * from './BlockSearchPopover';
 export * from './BlockTree';
 export * from './EventCreateRow';
 export * from './EventDeleteDialog';
+export * from './EventEditorView';
 export * from './EventList';
 export * from './EventListItem';
 export * from './EventPanelView';

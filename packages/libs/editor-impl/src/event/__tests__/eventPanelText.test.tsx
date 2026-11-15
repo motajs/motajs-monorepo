@@ -99,6 +99,8 @@ interface ITextHarnessOptions {
   readonly records?: readonly IEventSetRecord[];
   /** 复制能力：`ok` 成功、`fail` 拒绝；省略表示宿主未提供 */
   readonly copy?: 'ok' | 'fail';
+  /** 打开参数里指定的事件 id；省略时打开第一条 */
+  readonly targetEventId?: string;
 }
 
 /**
@@ -148,7 +150,7 @@ async function start(options: ITextHarnessOptions = {}): Promise<ITextHarness> {
   const created = type.create({
     context: createFakeContext(),
     instanceId: 'panel-1',
-    openParam: { target: { eventId: records[0]?.id ?? '' } },
+    openParam: { target: { eventId: options.targetEventId ?? records[0]?.id ?? '' } },
   });
 
   if (!(created instanceof EventPanel)) throw new Error('事件面板工厂未返回 EventPanel');
@@ -187,6 +189,16 @@ async function clickCopy(): Promise<void> {
     fireEvent.click(screen.getByTestId('event-copy'));
     await Promise.resolve();
     await Promise.resolve();
+  });
+}
+
+/**
+ * 点击视图条上的一个中文选项并等待视图刷新
+ * @param label 选项文案
+ */
+async function clickView(label: string): Promise<void> {
+  await act(async (): Promise<void> => {
+    fireEvent.click(screen.getByText(label));
   });
 }
 
@@ -428,5 +440,97 @@ describe('真实格式只读视图', () => {
 
     expect(after).not.toBe(before);
     expect(after).toContain('changed');
+  });
+});
+
+describe('视图条与三视图切换', () => {
+  // 视图条渲染三个中文选项，点击后依次切到文本视图与积木视图
+  it('三个视图选项可切换', async () => {
+    const harness = await start();
+
+    expect(screen.getByTestId('event-view-toggle')).not.toBeNull();
+    expect(screen.getByText('积木')).not.toBeNull();
+    expect(screen.getByText('中立结构')).not.toBeNull();
+    expect(screen.getByText('真实格式')).not.toBeNull();
+
+    await clickView('中立结构');
+
+    expect(screen.queryByTestId('event-text-editor')).not.toBeNull();
+
+    await clickView('真实格式');
+
+    expect(screen.queryByTestId('event-real-text')).not.toBeNull();
+
+    await clickView('积木');
+
+    expect(screen.queryByTestId('event-block-search')).not.toBeNull();
+    expect(harness.panel['store'].state.viewMode).toBe(EventViewMode.Blocks);
+  });
+
+  // 从中立视图带未应用草稿切走：先应用再切到积木
+  it('带未应用草稿切走会先应用', async () => {
+    const harness = await start();
+
+    await clickView('中立结构');
+    changeText(textDraftOf('from-draft'));
+    await clickView('积木');
+
+    const state = harness.panel['store'].state;
+
+    expect(state.viewMode).toBe(EventViewMode.Blocks);
+    expect(state.rows[0]?.node.params.text).toBe('from-draft');
+    expect(state.dirty).toBe(true);
+  });
+
+  // 未应用草稿解析失败：停留中立视图，保留文本与树
+  it('草稿非法时切走会停留在中立视图', async () => {
+    const harness = await start();
+
+    await clickView('中立结构');
+    changeText('{ not json');
+    await clickView('积木');
+
+    const state = harness.panel['store'].state;
+
+    expect(state.viewMode).toBe(EventViewMode.Neutral);
+    expect(screen.queryByTestId('event-text-editor')).not.toBeNull();
+    expect(screen.queryByTestId('event-text-error')).not.toBeNull();
+    expect(state.rows[0]?.node.params.text).toBe('hello');
+  });
+});
+
+describe('面板级错误与搜索接线', () => {
+  // 面板级读取失败由 EventStatusBlock 渲染，重试按钮可重新打开事件
+  it('读取失败用状态块渲染并可重试', async () => {
+    const harness = await start({ targetEventId: 'missing' });
+
+    const error = screen.getByTestId('event-error');
+
+    expect(error.className).toContain('eevent-state');
+    expect(error.textContent).toContain('事件读取失败');
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-retry'));
+    });
+
+    expect(screen.queryByTestId('event-error')).toBeNull();
+    expect(harness.panel['store'].state.rows[0]?.node.params.text).toBe('hello');
+  });
+
+  // BlockSearchPopover 迁到 EventEditorView 后，搜索插入仍然生效
+  it('搜索弹层仍可插入积木', async () => {
+    const harness = await start();
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-block-search'));
+    });
+
+    expect(screen.queryByTestId('event-block-search-popover')).not.toBeNull();
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-block-search-item-data.text'));
+    });
+
+    expect(harness.panel['store'].state.rows.length).toBe(2);
   });
 });
