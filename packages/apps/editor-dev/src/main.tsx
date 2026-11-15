@@ -4,11 +4,13 @@ import { EditorCore, IEditorPanelType } from '@motajs/editor-core';
 import '@motajs/editor-impl';
 import { AssetCapabilityProvider } from '@motajs/editor-impl/asset';
 import { createCodePanelType } from '@motajs/editor-impl/code';
+import { BlockRegistry, createBuiltinEventPack, createEventPanelType } from '@motajs/editor-impl/event';
 import { createFileExplorerPanelType } from '@motajs/editor-impl/explorer';
 import { tablePanelType } from '@motajs/editor-impl/table';
 import { MemoryBackend } from './backend/memoryBackend';
 import { ASSET_DEMO_CATEGORIES, registerAssetDemo, seedAssetDemo, seedUnregisteredAssetDemo } from './demo/assetDemo';
 import { createCodePanelOpener, registerCodeDemo, seedCodeDemo } from './demo/codeDemo';
+import { createDemoBlocks, createDemoEventPort, registerEventDemo } from './demo/eventDemo';
 import { registerDevMenu } from './demo/devMenu';
 import { DEMO_PANEL_TYPE, DEMO_SAMPLE_CONTENT, DEMO_SAMPLE_PATH } from './demo/demoPanel';
 import { registerMapDemo, seedMapDemo } from './demo/mapDemo';
@@ -30,6 +32,10 @@ import {
 
 const core = new EditorCore();
 const backend = new MemoryBackend();
+const eventRegistry = new BlockRegistry();
+eventRegistry.registerPack(createBuiltinEventPack());
+eventRegistry.registerPack({ id: 'demo', version: 1, blocks: createDemoBlocks() });
+const eventPort = createDemoEventPort();
 
 backend.seed(DEMO_SAMPLE_PATH, DEMO_SAMPLE_CONTENT);
 backend.seed(TABLE_DEMO_DATA_PATH, TABLE_DEMO_DATA);
@@ -48,6 +54,8 @@ core.shellSystem.registerPanelType(createCodePanelType({}));
 const codePanelOpener = createCodePanelOpener(core);
 registerDevMenu(core);
 registerCodeDemo(core, codePanelOpener, backend);
+const eventCapabilities = registerEventDemo(core, eventRegistry, eventPort);
+core.shellSystem.registerPanelType(createEventPanelType(eventCapabilities));
 registerAssetDemo(core);
 registerMapDemo(core, backend);
 core.shellSystem.registerPanelType(

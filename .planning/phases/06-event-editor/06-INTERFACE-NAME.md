@@ -595,6 +595,14 @@
 | `@internal/demo` | 演示内部事件 id，用于内部事件锁定验收。 |
 | `demo.toggle` | 演示领域块的 type id，带一个 `enabled` 布尔参数。 |
 
+**实现期补充（Plan 06 执行时新增，已登记待确认；不改变设计方向）：**
+
+| 名字 | 用途 |
+|------|------|
+| `createDemoEventPort` | 开发宿主演示用内存事件集端口工厂：每次调用返回一份独立的演示事件集（含 `custom-1` 与 `@internal/demo`），供组合根注入 `IEventSetPort`。 |
+
+另：`registerEventDemo` 的返回值定为装配好的 `IEventEditorCapabilities`，供组合根紧接着注册事件面板类型；菜单注册职责不变。
+
 ---
 
 ## Plan 07
