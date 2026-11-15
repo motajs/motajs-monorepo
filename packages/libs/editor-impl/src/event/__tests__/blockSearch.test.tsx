@@ -527,6 +527,23 @@ function searchAndPickFirst(query: string): void {
 }
 
 describe('真实面板插入', () => {
+  // 空树「添加积木」：没有选中行时新块追加到根末尾
+  it('从空树添加积木插入到根末尾', async () => {
+    const { panel, port } = await renderRealPanel([]);
+
+    fireEvent.click(screen.getByTestId('event-block-add'));
+    searchAndPickFirst('文本');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+
+    expect(parsed.blocks.map((block) => block.type)).toEqual(['data.text']);
+  });
+
   // 选中一行后从视图条搜索插入：新块落在该行之后、同深度，保存后端口树多出中间一块
   it('从视图条搜索插入到选中行之后', async () => {
     const { panel, port } = await renderRealPanel([textBlock('A'), textBlock('B'), textBlock('C')]);
