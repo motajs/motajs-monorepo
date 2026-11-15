@@ -273,7 +273,7 @@
 | `IEventListItemProps` | `meta`、`selected`、`onOpen`、`onRequestDelete` | 无。 |
 | `IEventCreateRowProps` | `state`、`onChangeInput`、`onConfirm`、`onCancel` | 无。 |
 | `IBlockTreeProps` | `rows`、`schemas`、`onParamChange` | `selectedPath`、`onSelectRow`、`onValueChange`、`onPickPoint`、`onPickAsset`、`onOpenSearch`、`onMoveBlock`、`onDeleteBlock`。 |
-| `IBlockRowProps` | `row`、`schema`、`onParamChange` | `selected`、`expanded`、`collapsedCount`、`onSelectRow`、`onToggleCollapse`、`onValueChange`、`onPickPoint`、`onPickAsset`、`onOpenSearch`、`onOpenCode`、`onDeleteBlock`（Plan 12 才挂删除按钮，未注入时不渲染）。 |
+| `IBlockRowProps` | `row`、`schema`、`onParamChange` | `selected`、`expanded`、`collapsedCount`、`onSelectRow`、`onToggleCollapse`、`onValueChange`、`onPickPoint`、`onPickAsset`、`onOpenSearch`、`onOpenCode`、`onDeleteBlock`（Plan 12 才挂删除按钮，未注入时不渲染）、`schemas`（结构化值槽递归渲染子块用的 schema 快照；缺省时子块按未知块兜底）。 |
 | `IBlockParamProps` | `path`、`param`、`value`、`onChange` | `onPickPoint`、`onPickAsset`（能力未注入时按钮禁用）、`events`（事件引用参数的候选列表）。 |
 | `IBlockSearchPopoverProps` | `open`、`query`、`groups`、`anchor`、`onQueryChange`、`onPick`、`onClose` | 无。 |
 | `IBlockCodePopoverProps` | `open`、`initialText`、`onConfirm`、`onCancel` | 无。 |
