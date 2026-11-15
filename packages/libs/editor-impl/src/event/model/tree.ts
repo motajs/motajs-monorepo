@@ -34,6 +34,7 @@ interface IEventSlotStep {
   readonly slotId: string;
 }
 
+/** 路径步骤：进入一个容器数组，或进入一个具名值槽 */
 type IEventPathStep = IEventIndexStep | IEventSlotStep;
 
 interface IEventContainerRef {
@@ -72,14 +73,19 @@ interface IEventFlattenTask {
   readonly node: IEventBlockNode;
   /** 当前节点深度 */
   readonly depth: number;
-  /** 当前节点父路径；根层为 null */
+  /** 当前节点的绝对路径 */
+  readonly path: EventBlockPath;
+  /** 当前节点父行路径；根层为 null */
   readonly parentPath: EventBlockPath | null;
-  /** 当前节点在所属 body（或根数组）里的下标 */
+  /** 当前节点在所属 body、值槽数组或根数组里的下标 */
   readonly indexInParent: number;
-  /** 当前节点在父节点合并子序列里的下标 */
-  readonly pathIndex: number;
-  /** 父节点路径前缀；根层为空串 */
-  readonly pathPrefix: string;
+}
+
+interface IEventNodeSearchTask {
+  /** 当前节点 */
+  readonly node: IEventBlockNode;
+  /** 当前节点的绝对路径 */
+  readonly path: EventBlockPath;
 }
 
 /** 沿路径替换单个节点的回调 */
@@ -373,13 +379,15 @@ function removeNodeAtPath(
 }
 
 /**
- * 判断一条路径是否落在某个子树内（含子树根自身）
+ * 判断一条路径是否落在某个子树内（含子树根自身与它的值槽子块）
  * @param path 待判断的路径
  * @param ancestor 子树根路径
  * @returns 落在子树内时为 true
  */
 function isPathInside(path: EventBlockPath, ancestor: EventBlockPath): boolean {
-  return path === ancestor || path.startsWith(`${ancestor}.`);
+  return (
+    path === ancestor || path.startsWith(`${ancestor}.`) || path.startsWith(`${ancestor}${EVENT_PATH_SLOT_PREFIX}`)
+  );
 }
 
 /**
@@ -449,16 +457,48 @@ function countEventNodes(blocks: readonly IEventBlockNode[]): number {
 }
 
 /**
- * 按对象身份找回节点路径（只走 body 子块；值槽路径解析不在本文件职责内）
+ * 按对象身份找回节点路径（含 body 子块与结构化值槽子块），用显式栈遍历
  * @param blocks 根块数组
  * @param target 目标节点
- * @returns 该节点的路径；不在当前树的 body 子块里时为 null
+ * @returns 该节点的绝对路径；不在当前树里时为 null
  */
 function findEventNodePath(blocks: readonly IEventBlockNode[], target: IEventBlockNode): EventBlockPath | null {
-  const rows = flattenEventTree(blocks);
+  const stack: IEventNodeSearchTask[] = [];
 
-  for (const row of rows) {
-    if (row.node === target) return row.path;
+  for (let index = blocks.length - 1; index >= 0; index--) {
+    stack.push({ node: blocks[index], path: formatEventBlockPath(null, { kind: 'root' }, index) });
+  }
+
+  while (stack.length > 0) {
+    const task = stack.pop()!;
+    if (task.node === target) return task.path;
+
+    const slotIds = Object.keys(task.node.values);
+
+    for (let slotIndex = slotIds.length - 1; slotIndex >= 0; slotIndex--) {
+      const slotId = slotIds[slotIndex];
+      const slot = task.node.values[slotId];
+
+      if (slot.kind !== EventSlotKind.Blocks) continue;
+
+      for (let index = slot.blocks.length - 1; index >= 0; index--) {
+        stack.push({
+          node: slot.blocks[index],
+          path: formatEventBlockPath(task.path, { kind: 'slot', slotId }, index),
+        });
+      }
+    }
+
+    const children = getCombinedChildren(task.node);
+
+    for (let index = children.length - 1; index >= 0; index--) {
+      const child = children[index];
+
+      stack.push({
+        node: child.node,
+        path: formatEventBlockPath(task.path, { kind: 'body', bodyId: child.bodyId }, index),
+      });
+    }
   }
 
   return null;
@@ -469,7 +509,7 @@ function findEventNodePath(blocks: readonly IEventBlockNode[], target: IEventBlo
  * @param blocks 根块数组
  * @param toIndex 插入位置在压平行里的下标
  * @param toDepth 目标深度
- * @returns 目标容器；落点非法（越界 / 隔层悬挂）时为 null
+ * @returns 目标容器；落点非法（越界 / 隔层悬挂 / 落进值槽）时为 null
  */
 function resolveMoveTarget(
   blocks: readonly IEventBlockNode[],
@@ -502,6 +542,23 @@ function resolveMoveTarget(
   if (parentRowIndex < 0) return null;
 
   const parentRow = rows[parentRowIndex];
+  let bodyChildCount = 0;
+  let slotChildCount = 0;
+  let childrenBeforeLine = 0;
+
+  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+    const row = rows[rowIndex];
+    if (row.depth !== toDepth || row.parentPath !== parentRow.path) continue;
+
+    if (row.path.startsWith(`${parentRow.path}${EVENT_PATH_SLOT_PREFIX}`)) slotChildCount += 1;
+    else bodyChildCount += 1;
+
+    if (rowIndex < toIndex) childrenBeforeLine += 1;
+  }
+
+  // 值槽子块排在 body 子块之后；插入线落在值槽区间时目标容器是值槽，拖拽不往值槽里塞块
+  if (slotChildCount > 0 && childrenBeforeLine >= bodyChildCount) return null;
+
   const parent = parentRow.node;
   let bodyId: string | null = null;
 
@@ -542,7 +599,7 @@ function resolveMoveTarget(
 }
 
 /**
- * 用显式栈把中立树压平成可见行
+ * 用显式栈把中立树压平成可见行（body 子块在前、结构化值槽子块在后）
  * @param blocks 根块数组
  * @returns 前序可见行
  */
@@ -554,36 +611,53 @@ export function flattenEventTree(blocks: readonly IEventBlockNode[]): readonly I
     stack.push({
       node: blocks[index],
       depth: 0,
+      path: formatEventBlockPath(null, { kind: 'root' }, index),
       parentPath: null,
       indexInParent: index,
-      pathIndex: index,
-      pathPrefix: '',
     });
   }
 
   while (stack.length > 0) {
     const task = stack.pop()!;
-    const path = task.pathPrefix === '' ? `${task.pathIndex}` : `${task.pathPrefix}.${task.pathIndex}`;
 
     rows.push({
       node: task.node,
       depth: task.depth,
-      path,
+      path: task.path,
       parentPath: task.parentPath,
       indexInParent: task.indexInParent,
     });
+
+    const slotIds = Object.keys(task.node.values);
+
+    for (let slotIndex = slotIds.length - 1; slotIndex >= 0; slotIndex--) {
+      const slotId = slotIds[slotIndex];
+      const slot = task.node.values[slotId];
+
+      if (slot.kind !== EventSlotKind.Blocks) continue;
+
+      for (let index = slot.blocks.length - 1; index >= 0; index--) {
+        stack.push({
+          node: slot.blocks[index],
+          depth: task.depth + 1,
+          path: formatEventBlockPath(task.path, { kind: 'slot', slotId }, index),
+          parentPath: task.path,
+          indexInParent: index,
+        });
+      }
+    }
 
     const children = getCombinedChildren(task.node);
 
     for (let index = children.length - 1; index >= 0; index--) {
       const child = children[index];
+
       stack.push({
         node: child.node,
         depth: task.depth + 1,
-        parentPath: path,
+        path: formatEventBlockPath(task.path, { kind: 'body', bodyId: child.bodyId }, index),
+        parentPath: task.path,
         indexInParent: child.index,
-        pathIndex: index,
-        pathPrefix: path,
       });
     }
   }
