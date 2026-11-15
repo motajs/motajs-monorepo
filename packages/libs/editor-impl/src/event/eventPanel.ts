@@ -344,10 +344,21 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
+   * 只改新建输入行的开合与错误，文本保持不动
+   *
+   * `create.input` 的文本只有 `EventPanel.setCreateInput` 会改写，这里只搬运已有文本。
+   * @param open 输入行是否打开
+   * @param error 输入校验错误；合法时为 null
+   */
+  private publishCreate(open: boolean, error: string | null): void {
+    this.publish({ create: { open, input: this.store.state.create.input, error } });
+  }
+
+  /**
    * 打开新建事件的内联输入：打开行后把第一个未占用的 `event-{n}` 写进输入并全选
    */
   beginCreate(): void {
-    this.publish({ create: { open: true, input: '', error: null } });
+    this.publishCreate(true, null);
     this.setCreateInput(this.suggestEventId());
   }
 
@@ -366,9 +377,7 @@ export class EventPanel implements IEditorPanel {
    * 取消新建：关闭内联输入并清掉错误，不改事件集
    */
   cancelCreate(): void {
-    const create = this.store.state.create;
-
-    this.publish({ create: { open: false, input: create.input, error: null } });
+    this.publishCreate(false, null);
   }
 
   /**
