@@ -131,7 +131,11 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           borderBottom: '1px solid var(--editor-border, #d0d7de)',
         }}
       >
-        <span className="eevent-id" title={state.currentEventId ?? ''} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span
+          className="eevent-id"
+          title={state.currentEventId ?? ''}
+          style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+        >
           {state.currentEventId ?? ''}
         </span>
         <span style={{ flex: '1 1 auto' }} />
@@ -171,7 +175,14 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
         </div>
         <div
           className="eevent-main"
-          style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minWidth: 0, minHeight: 0, overflow: 'hidden' }}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            flex: '1 1 auto',
+            minWidth: 0,
+            minHeight: 0,
+            overflow: 'hidden',
+          }}
         >
           {renderEventMain(state, props)}
         </div>

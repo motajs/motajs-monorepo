@@ -1,12 +1,7 @@
 import { Checkbox } from 'antd';
 import { ReactElement } from 'react';
 import { EVENT_INDENT_STEP } from '../constants';
-import {
-  BlockParamKind,
-  IBlockTreeProps,
-  IEventBlockSchema,
-  IEventFlattenedRow,
-} from '../types';
+import { BlockParamKind, IBlockTreeProps, IEventBlockSchema, IEventFlattenedRow } from '../types';
 
 // 积木树最小渲染：逐行渲染压平后的中立树，布尔参数用复选框，未注册块按原文只读兜底。
 // 行与 schema 都由 props 传入，组件不读面板 store、也不在内部保存选中状态；记忆化交给已启用的 React Compiler。
