@@ -119,6 +119,23 @@ function textBlock(text: string): IEventBlockNode {
 }
 
 /**
+ * 造一个只有 body 的循环块
+ * @param body 循环体子块
+ * @returns 循环块节点
+ */
+function loopBlock(body: readonly IEventBlockNode[]): IEventBlockNode {
+  return { type: 'control.loop', params: {}, bodies: { body }, values: {} };
+}
+
+/**
+ * 数出当前渲染出的积木行数量
+ * @returns 行元素数量
+ */
+function countRows(): number {
+  return screen.queryAllByTestId(/^event-block-row-/).length;
+}
+
+/**
  * 造一棵三行顺序文本树
  * @returns 根块数组
  */
@@ -518,5 +535,44 @@ describe('真实面板拖动', () => {
     const parsed = JSON.parse(String(record?.data)) as { blocks: readonly IEventBlockNode[] };
 
     expect(parsed.blocks.map((block) => block.params.text)).toEqual(['B', 'A', 'C']);
+  });
+
+  // 向下拖进后一个块的 body：行数守恒，被拖块整棵进入 body 而不是消失（CR-01 回归）
+  it('拖动进后一个块的 body 后总行数不变', async () => {
+    const registry = new BlockRegistry();
+
+    registry.registerPack({ id: 'test', version: 1, blocks: EVENT_TEST_SCHEMAS });
+
+    const initial = { version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks: [textBlock('A'), loopBlock([])] };
+    const port = createFakeEventSetPort([{ id: 'custom-2', trigger: 'on-enter', data: initial }]);
+    const type = createEventPanelType({ registry, eventSet: port, translator: createFakeTranslator() });
+    const created = type.create({
+      context: createFakeContext(),
+      instanceId: 'panel-2',
+      openParam: { target: { eventId: 'custom-2' } },
+    });
+
+    if (!(created instanceof EventPanel)) throw new Error('事件面板工厂未返回 EventPanel');
+
+    const panel = created;
+
+    await panel.initialize();
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+    ]);
+    render(createElement(panel.render()));
+
+    const handle = screen.getByTestId('event-block-drag-0');
+    const before = countRows();
+
+    expect(before).toBe(2);
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 48, clientX: 24, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 48, clientX: 24, pointerId: 1 });
+
+    expect(countRows()).toBe(before);
+    expect(screen.queryByTestId('event-block-row-0.0')).not.toBeNull();
   });
 });

@@ -409,7 +409,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     startAutoScroll();
   };
 
-  // 松手：非法 / 原地不动不写模型，其余只上报一次 onMoveBlock
+  // 松手：非法 / 原地不动 / 行数不守恒都不写模型，其余只上报一次 onMoveBlock
   const handlePointerUp = (): void => {
     if (drag === undefined) return;
 
@@ -423,6 +423,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     const moved = moveEventBlock(blocks, drag.fromPath, drag.insertIndex, drag.insertDepth);
 
     if (moved === blocks) return;
+    if (flattenEventTree(moved).length !== props.rows.length) return;
 
     props.onMoveBlock?.(drag.fromPath, drag.insertIndex, drag.insertDepth);
   };
@@ -515,12 +516,13 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
     const blocks = resolveRootBlocks(props.rows);
     const moved = moveEventBlock(blocks, path, toIndex, toDepth);
+    const movedRows = flattenEventTree(moved);
 
     if (moved === blocks) return;
+    if (movedRows.length !== props.rows.length) return;
 
     props.onMoveBlock(path, toIndex, toDepth);
 
-    const movedRows = flattenEventTree(moved);
     const movedIndex = movedRows.findIndex((candidate) => candidate.node === row.node);
 
     setAnnounce(`已移动到第 ${movedIndex + 1} 项，第 ${movedRows[movedIndex].depth + 1} 级`);
