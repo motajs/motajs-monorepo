@@ -546,7 +546,10 @@ describe('面板级错误与搜索接线', () => {
 describe('内部事件触发器守卫', () => {
   // 中立文本改触发器后应用：保留原触发器、给出提示、草稿回到与基线一致的未脏状态
   it('应用内部事件文本时保留原触发器并提示不可修改', async () => {
-    const harness = await start({ records: [createRecord('@internal/demo', 'on-enter')], targetEventId: '@internal/demo' });
+    const harness = await start({
+      records: [createRecord('@internal/demo', 'on-enter')],
+      targetEventId: '@internal/demo',
+    });
 
     await openNeutralView(harness);
     changeText(triggerChangedDraft());
@@ -566,7 +569,10 @@ describe('内部事件触发器守卫', () => {
 
   // 从中立结构直接切到真实格式：同样应用草稿并保留原触发器
   it('切到真实格式时保留内部事件原触发器', async () => {
-    const harness = await start({ records: [createRecord('@internal/demo', 'on-enter')], targetEventId: '@internal/demo' });
+    const harness = await start({
+      records: [createRecord('@internal/demo', 'on-enter')],
+      targetEventId: '@internal/demo',
+    });
 
     await openNeutralView(harness);
     changeText(triggerChangedDraft());
@@ -581,7 +587,10 @@ describe('内部事件触发器守卫', () => {
 
   // 保存后端口记录触发器不变
   it('保存后端口记录触发器不变', async () => {
-    const harness = await start({ records: [createRecord('@internal/demo', 'on-enter')], targetEventId: '@internal/demo' });
+    const harness = await start({
+      records: [createRecord('@internal/demo', 'on-enter')],
+      targetEventId: '@internal/demo',
+    });
 
     await openNeutralView(harness);
     changeText(triggerChangedDraft());
@@ -605,7 +614,10 @@ describe('内部事件触发器守卫', () => {
 
   // 保存守卫直接拒绝被改写的内部触发器：不经过文本应用，第二道防线仍生效
   it('保存守卫直接拒绝被改写的内部触发器', async () => {
-    const harness = await start({ records: [createRecord('@internal/demo', 'on-enter')], targetEventId: '@internal/demo' });
+    const harness = await start({
+      records: [createRecord('@internal/demo', 'on-enter')],
+      targetEventId: '@internal/demo',
+    });
     const neutral = harness.panel['neutral'];
 
     if (neutral === undefined) throw new Error('内部事件没有打开中立树');
@@ -614,7 +626,7 @@ describe('内部事件触发器守卫', () => {
     const serialized = serializeNeutralEvent(next);
 
     harness.panel['neutral'] = next;
-    harness.panel['textDraft'] = serialized;
+    harness.panel['publish']({ textDraft: serialized });
     harness.panel['textBaseline'] = serialized;
 
     let saved = true;
