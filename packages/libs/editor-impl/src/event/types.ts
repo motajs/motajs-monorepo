@@ -926,6 +926,8 @@ export interface IBlockTreeProps {
   readonly rows: readonly IEventFlattenedRow[];
   /** 注册表 schema 快照 */
   readonly schemas: readonly IEventBlockSchema[];
+  /** 事件引用参数的候选事件列表 */
+  readonly events?: readonly IEventMeta[];
 
   /**
    * 提交一个标量参数
@@ -994,6 +996,8 @@ export interface IBlockRowProps {
   readonly schema: IEventBlockSchema | null;
   /** schema 快照，供结构化值槽递归渲染子块；缺省时子块按未知块兜底 */
   readonly schemas?: readonly IEventBlockSchema[];
+  /** 事件引用参数的候选事件列表 */
+  readonly events?: readonly IEventMeta[];
 
   /**
    * 提交一个标量参数

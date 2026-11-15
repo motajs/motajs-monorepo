@@ -93,6 +93,7 @@ function renderEventMain(state: IEventPanelViewState, props: IEventPanelViewProp
     <BlockTree
       rows={state.rows}
       schemas={state.schemas}
+      events={state.events}
       selectedPath={state.selectedPath}
       onParamChange={props.onParamChange}
       onSelectRow={props.onSelectRow}

@@ -8,6 +8,7 @@ import {
   IBlockRowProps,
   IEventBlockSchema,
   IEventFlattenedRow,
+  IEventMeta,
   IEventSearchAnchor,
   IEventSlot,
 } from '../types';
@@ -53,6 +54,8 @@ interface IValueSlotProps {
   readonly depth: number;
   /** schema 快照，供结构化子块递归渲染 */
   readonly schemas: readonly IEventBlockSchema[];
+  /** 事件引用参数的候选事件列表 */
+  readonly events?: readonly IEventMeta[];
   /** 提交值槽 */
   readonly onChange?: SlotChangeHandler;
   /** 提交子块参数 */
@@ -71,6 +74,8 @@ interface ISlotRowListProps {
   readonly rows: readonly IEventFlattenedRow[];
   /** schema 快照 */
   readonly schemas: readonly IEventBlockSchema[];
+  /** 事件引用参数的候选事件列表 */
+  readonly events?: readonly IEventMeta[];
   /** 提交子块参数 */
   readonly onParamChange: ParamChangeHandler;
   /** 提交子块值槽 */
@@ -97,6 +102,7 @@ function SlotRowList(props: ISlotRowListProps): ReactElement {
           row={row}
           schema={findSchema(props.schemas, row.node.type)}
           schemas={props.schemas}
+          events={props.events}
           onParamChange={props.onParamChange}
           onValueChange={props.onValueChange}
           onPickPoint={props.onPickPoint}
@@ -170,6 +176,7 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
         <SlotRowList
           rows={flattenEventTree(slot.blocks)}
           schemas={props.schemas}
+          events={props.events}
           onParamChange={props.onParamChange}
           onValueChange={props.onChange}
           onPickPoint={props.onPickPoint}
@@ -360,6 +367,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
             onChange={(value): void => props.onParamChange(row.path, param.id, value)}
             onPickPoint={props.onPickPoint}
             onPickAsset={props.onPickAsset}
+            events={props.events}
           />
         ))}
         {hasChildren && !expanded ? (
@@ -399,6 +407,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
           slot={row.node.values[value.id]}
           depth={row.depth}
           schemas={props.schemas ?? []}
+          events={props.events}
           onParamChange={props.onParamChange}
           onChange={props.onValueChange}
           onPickPoint={props.onPickPoint}

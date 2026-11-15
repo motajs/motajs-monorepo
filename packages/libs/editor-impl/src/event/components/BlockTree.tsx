@@ -136,6 +136,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
             row={entry.row}
             schema={findSchema(props.schemas, entry.row.node.type)}
             schemas={props.schemas}
+            events={props.events}
             selected={props.selectedPath === entry.row.path}
             expanded={!collapsed.has(entry.row.path)}
             collapsedCount={countDescendants(props.rows, entry.index)}
