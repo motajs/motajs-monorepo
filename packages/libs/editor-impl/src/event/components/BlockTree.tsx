@@ -82,7 +82,7 @@ function findSchema(schemas: readonly IEventBlockSchema[], type: string): IEvent
  */
 function isHidden(row: IEventFlattenedRow, collapsed: ReadonlySet<string>): boolean {
   for (const path of collapsed) {
-    if (row.path.startsWith(`${path}.`)) return true;
+    if (row.path.startsWith(`${path}.`) || row.path.startsWith(`${path}#`)) return true;
   }
 
   return false;

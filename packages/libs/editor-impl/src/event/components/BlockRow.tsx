@@ -1,14 +1,10 @@
 import { ReactElement, useState } from 'react';
 import { EVENT_DRAG_TRANSITION_MS, EVENT_INDENT_STEP } from '../constants';
-import { flattenEventTree } from '../model';
 import {
   EventBlockPath,
   EventSearchAnchorKind,
   EventSlotKind,
   IBlockRowProps,
-  IEventBlockSchema,
-  IEventFlattenedRow,
-  IEventMeta,
   IEventSearchAnchor,
   IEventSlot,
 } from '../types';
@@ -17,28 +13,13 @@ import { BlockParam } from './BlockParam';
 
 // 一行积木：手柄占位、折叠箭头、名称、参数区、值槽与未知块兜底。
 // 行本身只渲染与回调；折叠集合与压平由 BlockTree 负责，组件不直接改节点。
-
-/** 参数提交回调 */
-type ParamChangeHandler = (path: EventBlockPath, paramId: string, value: unknown) => void;
+// 结构化值槽里的子块由主树逐行渲染，本组件只保留手写 JS 芯片与空槽入口。
 
 /** 值槽提交回调 */
 type SlotChangeHandler = (path: EventBlockPath, slotId: string, slot: IEventSlot) => void;
 
-/** 选点 / 素材选择回调 */
-type PickHandler = (path: EventBlockPath, paramId: string) => void;
-
 /** 打开积木搜索的回调 */
 type SearchOpenHandler = (anchor: IEventSearchAnchor) => void;
-
-/**
- * 在 schema 快照里按类型 id 查找积木说明书
- * @param schemas 全部 schema 快照
- * @param type 积木类型 id
- * @returns 对应 schema；未注册时为 null
- */
-function findSchema(schemas: readonly IEventBlockSchema[], type: string): IEventBlockSchema | null {
-  return schemas.find((schema) => schema.type === type) ?? null;
-}
 
 /** 值槽渲染的入参 */
 interface IValueSlotProps {
@@ -52,74 +33,18 @@ interface IValueSlotProps {
   readonly slot: IEventSlot | undefined;
   /** 该行所在的深度，用于空槽缩进 */
   readonly depth: number;
-  /** schema 快照，供结构化子块递归渲染 */
-  readonly schemas: readonly IEventBlockSchema[];
-  /** 事件引用参数的候选事件列表 */
-  readonly events?: readonly IEventMeta[];
   /** 提交值槽 */
   readonly onChange?: SlotChangeHandler;
-  /** 提交子块参数 */
-  readonly onParamChange: ParamChangeHandler;
-  /** 打开选点 */
-  readonly onPickPoint?: PickHandler;
-  /** 打开素材选择 */
-  readonly onPickAsset?: PickHandler;
-  /** 打开积木搜索 */
-  readonly onOpenSearch?: SearchOpenHandler;
-}
-
-/** 递归渲染结构化子块列表的入参 */
-interface ISlotRowListProps {
-  /** 子块压平后的可见行 */
-  readonly rows: readonly IEventFlattenedRow[];
-  /** schema 快照 */
-  readonly schemas: readonly IEventBlockSchema[];
-  /** 事件引用参数的候选事件列表 */
-  readonly events?: readonly IEventMeta[];
-  /** 提交子块参数 */
-  readonly onParamChange: ParamChangeHandler;
-  /** 提交子块值槽 */
-  readonly onValueChange?: SlotChangeHandler;
-  /** 打开选点 */
-  readonly onPickPoint?: PickHandler;
-  /** 打开素材选择 */
-  readonly onPickAsset?: PickHandler;
   /** 打开积木搜索 */
   readonly onOpenSearch?: SearchOpenHandler;
 }
 
 /**
- * 递归渲染结构化值槽里的子块行；路径沿用子块自身的相对下标
- * @param props 子块行、schema 与回调
- * @returns 子块行片段
- */
-function SlotRowList(props: ISlotRowListProps): ReactElement {
-  return (
-    <>
-      {props.rows.map((row): ReactElement => (
-        <BlockRow
-          key={row.path}
-          row={row}
-          schema={findSchema(props.schemas, row.node.type)}
-          schemas={props.schemas}
-          events={props.events}
-          onParamChange={props.onParamChange}
-          onValueChange={props.onValueChange}
-          onPickPoint={props.onPickPoint}
-          onPickAsset={props.onPickAsset}
-          onOpenSearch={props.onOpenSearch}
-        />
-      ))}
-    </>
-  );
-}
-
-/**
- * 渲染一个值槽：结构化子块、手写 JS 叶子或空槽虚线容器
+ * 渲染一个值槽：手写 JS 叶子、空槽虚线容器；结构化子块由主树渲染，这里返回 null
  * @param props 值槽 props
- * @returns 值槽片段
+ * @returns 值槽片段；非空结构化槽返回 null
  */
-function ValueSlot(props: IValueSlotProps): ReactElement {
+function ValueSlot(props: IValueSlotProps): ReactElement | null {
   const [open, setOpen] = useState(false);
   const slot = props.slot;
 
@@ -172,24 +97,7 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
   }
 
   if (slot !== undefined && slot.kind === EventSlotKind.Blocks && slot.blocks.length > 0) {
-    return (
-      <div
-        className="eevent-value-slot eevent-value-slot-blocks"
-        data-test-id={`event-block-value-${props.path}-${props.slotId}`}
-        style={{ display: 'flex', flexDirection: 'column', paddingLeft: EVENT_INDENT_STEP }}
-      >
-        <SlotRowList
-          rows={flattenEventTree(slot.blocks)}
-          schemas={props.schemas}
-          events={props.events}
-          onParamChange={props.onParamChange}
-          onValueChange={props.onChange}
-          onPickPoint={props.onPickPoint}
-          onPickAsset={props.onPickAsset}
-          onOpenSearch={props.onOpenSearch}
-        />
-      </div>
-    );
+    return null;
   }
 
   return (
@@ -214,7 +122,13 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
         className="eevent-value-choose"
         disabled={props.onOpenSearch === undefined}
         title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
-        onClick={(): void => props.onOpenSearch?.({ kind: EventSearchAnchorKind.ValueSlot, targetPath: props.path })}
+        onClick={(): void =>
+          props.onOpenSearch?.({
+            kind: EventSearchAnchorKind.ValueSlot,
+            targetPath: props.path,
+            slotId: props.slotId,
+          })
+        }
       >
         选择积木
       </button>
@@ -394,7 +308,12 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
   const bodies = schema.bodies ?? [];
   const values = schema.values ?? [];
   const params = schema.params ?? [];
-  const hasChildren = bodies.some((body) => (row.node.bodies[body.id]?.length ?? 0) > 0);
+  const hasValueChildren = values.some((value): boolean => {
+    const slot = row.node.values[value.id];
+
+    return slot !== undefined && slot.kind === EventSlotKind.Blocks && slot.blocks.length > 0;
+  });
+  const hasChildren = bodies.some((body) => (row.node.bodies[body.id]?.length ?? 0) > 0) || hasValueChildren;
   const showTailAdd = bodies.length > 0 && bodies.every((body) => (row.node.bodies[body.id]?.length ?? 0) > 0);
   const expanded = props.expanded ?? true;
   const collapsedCount = props.collapsedCount ?? 0;
@@ -504,7 +423,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
           <div
             key={body.id}
             className="eevent-block-add-child"
-            data-test-id={`event-block-add-child-${row.path}`}
+            data-test-id={`event-block-add-child-${row.path}-${body.id}`}
             style={{ paddingLeft: (row.depth + 1) * EVENT_INDENT_STEP + 8 }}
           >
             <button
@@ -512,13 +431,19 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
               className="eevent-block-add-child-button"
               disabled={props.onOpenSearch === undefined}
               title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
-              onClick={(): void => props.onOpenSearch?.({ kind: EventSearchAnchorKind.BodyEnd, targetPath: row.path })}
+              onClick={(): void =>
+                props.onOpenSearch?.({
+                  kind: EventSearchAnchorKind.BodyEnd,
+                  targetPath: row.path,
+                  bodyId: body.id,
+                })
+              }
             >
               添加子块
             </button>
           </div>
         ))}
-      {values.map((value): ReactElement => (
+      {values.map((value): ReactElement | null => (
         <ValueSlot
           key={value.id}
           path={row.path}
@@ -526,12 +451,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
           label={value.label ?? value.id}
           slot={row.node.values[value.id]}
           depth={row.depth}
-          schemas={props.schemas ?? []}
-          events={props.events}
-          onParamChange={props.onParamChange}
           onChange={props.onValueChange}
-          onPickPoint={props.onPickPoint}
-          onPickAsset={props.onPickAsset}
           onOpenSearch={props.onOpenSearch}
         />
       ))}
