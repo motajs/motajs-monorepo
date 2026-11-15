@@ -766,29 +766,31 @@
 
 **性质：接口与命名收口（gap 修复批次 Plan 15–23 的命名门禁）。** 只改类型形状、路径语法与登记表，不实现任何行为；为让 typecheck 保持绿色，同时做与删除 `readonly` 死字段相关的最小机械删改。
 
+本计划只做接口：本文件登记的路径解析 / 拼装、移动目标换算、搜索锚点解析、保存禁用第四条、列表键盘导航、JSON 参数与面板一致性等行为，分别由 Plan 16–23 实现，Plan 15 只落类型、注释、登记表与机械删改。
+
 本计划登记的改动与新增名字如下（**均待用户确认**）：
 
 ### 1. 路径语法扩展（Plan 17 实现，Plan 15 只登记语法）
 
 | 名字 | 种类 | 用途 / 形状 |
 |------|------|-------------|
-| 值槽路径段 | 语法 | `EventBlockPath` 增加「值槽段」：`$<转义后的值槽 id>`，如 `0$value.0`、`0$value.0$inner.1`。`$slotId` 表示进入该节点的具名值槽（必须是 `EventSlotKind.Blocks`），其后必须紧跟一个数字段表示槽内子块下标。 |
-| 值槽路径转义 | 语法 | 值槽 id 写入路径前，把 `%` → `%25`、`$` → `%24`、`.` → `%2E`；因此路径可以按 `.` 与 `$` 无歧义拆分。 |
+| 值槽路径段 | 语法 | `EventBlockPath` 增加「值槽段」：`#<转义后的值槽 id>`，如 `0#value.0`、`0#value.0#inner.1`。`#slotId` 表示进入该节点的具名值槽（必须是 `EventSlotKind.Blocks`），其后必须紧跟一个数字段表示槽内子块下标。 |
+| 值槽路径转义 | 语法 | 值槽 id 写入路径前，把 `%` → `%25`、`#` → `%23`、`.` → `%2E`；因此路径可以按 `.` 与 `#` 无歧义拆分。 |
 | `IEventIndexStep` | 内部 interface | 路径步骤：`{ kind: 'index'; index: number }`，表示在合并 body 序列或值槽数组里取一个子块。 |
 | `IEventSlotStep` | 内部 interface | 路径步骤：`{ kind: 'slot'; slotId: string }`，表示进入一个具名值槽。 |
 | `IEventPathStep` | 内部 type 别名 | `IEventIndexStep \| IEventSlotStep`，路径解析后的步骤联合。 |
 | `IEventContainerRef` | 内部 type 别名 | 容器引用：`{ kind: 'root' }` / `{ kind: 'body'; bodyId: string }` / `{ kind: 'slot'; slotId: string }`，供更新 / 删除 / 插入沿路径重建节点。 |
 | `parseEventBlockPath` | 内部函数（签名改变） | 返回 `readonly IEventPathStep[] \| null`；非法路径（首段是值槽、值槽段后没有数字段、非法转义）返回 `null`。 |
-| `encodeEventSlotPathSegment` | 内部函数 | 把值槽 id 转义成 `$` 段的载荷。 |
+| `encodeEventSlotPathSegment` | 内部函数 | 把值槽 id 转义成 `#` 段的载荷。 |
 | `decodeEventSlotPathSegment` | 内部函数 | 把路径里的值槽段还原成值槽 id。 |
-| `formatEventBlockPath` | 内部函数 | 拼绝对路径：根 `a`、body 子块 `a.b`、值槽子块 `a$slot.b`。 |
+| `formatEventBlockPath` | 内部函数 | 拼绝对路径：根 `a`、body 子块 `a.b`、值槽子块 `a#slot.b`。 |
 
 ### 2. 移动与计数（Plan 16 实现）
 
 | 名字 | 种类 | 用途 |
 |------|------|------|
 | `countEventNodes` | 内部函数 | 用显式栈统计整棵中立树的节点数（含值槽子块），用于移动后「节点守恒」兜底。 |
-| `findEventNodePath` | 内部函数 | 按**对象身份**在树里找回某个节点当前的绝对路径；找不到返回 `null`。Plan 16 先只按 body 规则拼路径；Plan 17 起改用 `formatEventBlockPath`，遍历 body 与值槽子块并拼出含 `$<转义 slotId>` 段的绝对路径。 |
+| `findEventNodePath` | 内部函数 | 按**对象身份**在树里找回某个节点当前的绝对路径；找不到返回 `null`。Plan 16 先只按 body 规则拼路径；Plan 17 起改用 `formatEventBlockPath`，遍历 body 与值槽子块并拼出含 `#<转义 slotId>` 段的绝对路径。 |
 | `resolveMoveTarget` | 内部函数（返回形状改变） | 不再返回「移除前的目标路径」，改为返回 `{ parent: IEventBlockNode \| null; parentPath: EventBlockPath \| null; bodyId: string \| null; index: number }`；`parent` 为 `null` 表示根层。`parentPath` 保留压平行的绝对路径，用于「按身份找回失败时」的兜底定位（祖先路径不因删除其内部节点而改变）。 |
 
 ### 3. 搜索锚点（Plan 20 实现）
