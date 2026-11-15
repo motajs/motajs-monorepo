@@ -867,12 +867,12 @@ Plans:
   2. 用户可用积木搭建 / 修改事件脚本。
   3. 事件脚本保存后生效，并与代码视图保持一致。
 
-**Plans:** 17/23 plans executed
+**Plans:** 18/23 plans executed
 
 - [x] 06-15-PLAN.md
 - [x] 06-16-PLAN.md
 - [x] 06-17-PLAN.md
-- [ ] 06-18-PLAN.md
+- [x] 06-18-PLAN.md
 - [ ] 06-19-PLAN.md
 - [ ] 06-20-PLAN.md
 - [ ] 06-21-PLAN.md
@@ -997,7 +997,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 4.4.1. 地图编辑器 UAT 收尾修复 (INSERTED) | 16/16 | Complete | 2026-11-09 |
 | 5. 代码编辑 | 13/13 | Complete    | 2026-11-12 |
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
-| 6. 事件编辑器 | 17/23 | In Progress|  |
+| 6. 事件编辑器 | 18/23 | In Progress|  |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 

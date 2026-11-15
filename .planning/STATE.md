@@ -5,16 +5,16 @@ current_phase: 06
 current_phase_name: 事件编辑器
 current_plan: 14
 status: verifying
-stopped_at: Completed 06-17-PLAN.md
-last_updated: "2026-11-15T15:52:01.864Z"
+stopped_at: Completed 06-18-PLAN.md
+last_updated: "2026-11-15T16:13:35.818Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: 623e31fcaacf0ce4682a40953c78b28869c202f0
+state_head: 0a65221aa2f6abbe701aea580e5d9b0901d684f0
 progress:
   total_phases: 14
   completed_phases: 3
   total_plans: 276
-  completed_plans: 268
+  completed_plans: 269
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -263,6 +263,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P15 | 9min | 2 tasks | 6 files |
 | Phase 06 P16 | 10min | 3 tasks | 4 files |
 | Phase 06 P17 | 12min | 3 tasks | 2 files |
+| Phase 06 P18 | 13 | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -711,6 +712,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-17: 值槽路径段对 % / # / . 分别转义为 %25 / %23 / %2E；解码只接受这三种序列，其它 % 序列返回 null
 - [Phase 06]: 06-17: 压平把 body 子块排在结构化值槽子块之前，值槽行使用绝对路径
 - [Phase 06]: 06-17: 拖拽落点落在非空值槽区间时判为非法且移动为空操作；从值槽把子块移到根或 body 仍合法
+- [Phase 06]: Value-slot rows are rendered only by the main BlockTree; BlockRow returns null for non-empty Blocks slots
+- [Phase 06]: Panel selection is remapped by node identity after insert and move (IN-05, WR-07)
 
 ### Pending Todos
 
@@ -756,7 +759,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-15T15:52:00.339Z
-Stopped at: Completed 06-17-PLAN.md
+Last session: 2026-11-15T16:13:16.960Z
+Stopped at: Completed 06-18-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
