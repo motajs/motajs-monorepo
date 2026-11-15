@@ -2,7 +2,7 @@ import { IEditorPanel, IEditorPanelContext, IEditorPanelFactoryParam, PanelClose
 import { Store } from '@tanstack/store';
 import { createElement, FC } from 'react';
 import { EventPanelView } from './components';
-import { EVENT_INTERNAL_ID_PREFIX, EVENT_PANEL_NAME } from './constants';
+import { EVENT_INTERNAL_ID_PREFIX, EVENT_NEUTRAL_VERSION, EVENT_PANEL_NAME } from './constants';
 import { createEventCatalog } from './eventSet';
 import {
   flattenEventTree,
@@ -14,6 +14,7 @@ import {
   serializeNeutralEvent,
   setEventParam,
   setEventValue,
+  validateEventId,
 } from './model';
 import {
   EventBlockPath,
@@ -192,6 +193,30 @@ export class EventPanel implements IEditorPanel {
         onRetryLoad: (): void => {
           void this.retryLoad();
         },
+        onBeginCreate: (): void => {
+          this.beginCreate();
+        },
+        onChangeCreateInput: (text: string): void => {
+          this.setCreateInput(text);
+        },
+        onConfirmCreate: (): void => {
+          void this.confirmCreate(this.store.state.create.input);
+        },
+        onCancelCreate: (): void => {
+          this.cancelCreate();
+        },
+        onRequestDelete: (id: string): void => {
+          this.requestDelete(id);
+        },
+        onConfirmDelete: (): void => {
+          void this.confirmDelete();
+        },
+        onCancelDelete: (): void => {
+          this.cancelDelete();
+        },
+        onRetryList: (): void => {
+          void this.refreshEventList();
+        },
       });
   }
 
@@ -307,6 +332,168 @@ export class EventPanel implements IEditorPanel {
       this.publish({ notice: `事件列表读取失败：${toErrorMessage(error)}` });
       this.setListStatus(EventPanelStatus.Error);
     }
+  }
+
+  /**
+   * 打开新建事件的内联输入：打开行后把第一个未占用的 `event-{n}` 写进输入并全选
+   */
+  beginCreate(): void {
+    this.publish({ create: { open: true, input: '', error: null } });
+    this.setCreateInput(this.suggestEventId());
+  }
+
+  /**
+   * `create.input` 的唯一写入点：写入文本并按现有事件 id 重算校验错误
+   * @param text 输入框文本
+   */
+  setCreateInput(text: string): void {
+    const create = this.store.state.create;
+    const error = validateEventId(text, this.eventIds()).reason;
+
+    this.publish({ create: { open: create.open, input: text, error } });
+  }
+
+  /**
+   * 取消新建：关闭内联输入并清掉错误，不改事件集
+   */
+  cancelCreate(): void {
+    const create = this.store.state.create;
+
+    this.publish({ create: { open: false, input: create.input, error: null } });
+  }
+
+  /**
+   * 确认新建：校验 id → 造空事件写端口 → 刷新列表 → 打开新事件
+   * @param id 用户输入的事件 id
+   * @returns 新建完成的 Promise
+   */
+  async confirmCreate(id: string): Promise<void> {
+    const validation = validateEventId(id, this.eventIds());
+
+    if (!validation.ok) {
+      this.setCreateInput(id);
+
+      return;
+    }
+
+    const empty: INeutralEvent = {
+      version: EVENT_NEUTRAL_VERSION,
+      trigger: this.store.state.triggerOptions[0]?.id ?? '',
+      blocks: [],
+    };
+    const translated = this.capabilities.translator.toReal(empty);
+
+    if (!translated.ok || translated.value === undefined) {
+      this.publish({ notice: `无法生成真实格式：${describeTranslateDiagnostics(translated.diagnostics)}` });
+
+      return;
+    }
+
+    try {
+      await this.capabilities.eventSet.create({ id, trigger: empty.trigger, data: translated.value });
+    } catch (error) {
+      this.publish({ notice: `新建事件失败：${toErrorMessage(error)}` });
+
+      return;
+    }
+
+    this.cancelCreate();
+    await this.refreshEventList();
+    await this.openEvent(id);
+  }
+
+  /**
+   * 请求删除一个事件：内部事件直接拒绝，其余打开二次确认
+   * @param id 要删除的事件 id
+   */
+  requestDelete(id: string): void {
+    if (id.startsWith(EVENT_INTERNAL_ID_PREFIX)) return;
+
+    this.publish({ deleteDialog: { open: true, eventId: id } });
+  }
+
+  /**
+   * 关闭删除确认框，不改任何数据
+   */
+  cancelDelete(): void {
+    this.publish({ deleteDialog: { open: false, eventId: null } });
+  }
+
+  /**
+   * 确认删除：删端口记录 → 刷新列表；若删的是当前事件则选中下一项，没有下一项进入未选择空态
+   * @returns 删除完成的 Promise
+   */
+  async confirmDelete(): Promise<void> {
+    const target = this.store.state.deleteDialog.eventId;
+
+    if (target === null) return;
+    if (target.startsWith(EVENT_INTERNAL_ID_PREFIX)) {
+      this.cancelDelete();
+
+      return;
+    }
+
+    const index = this.store.state.events.findIndex((event) => event.id === target);
+
+    try {
+      await this.capabilities.eventSet.remove(target);
+    } catch (error) {
+      this.publish({ notice: `删除事件失败：${toErrorMessage(error)}` });
+
+      return;
+    }
+
+    this.cancelDelete();
+
+    const wasCurrent = this.currentEventId === target;
+
+    if (wasCurrent) this.clearDraft();
+
+    await this.refreshEventList();
+
+    if (!wasCurrent) return;
+
+    const next = this.store.state.events[index];
+
+    if (next === undefined) {
+      this.publish({ currentEventId: null, rows: [], trigger: '', dirty: false });
+      this.setStatus(EventPanelStatus.Ready);
+      this.selectRow(null);
+
+      return;
+    }
+
+    await this.openEvent(next.id);
+  }
+
+  /**
+   * 列出当前列表里的事件 id，供新建校验判重
+   * @returns 现有事件 id
+   */
+  private eventIds(): readonly string[] {
+    return this.store.state.events.map((event) => event.id);
+  }
+
+  /**
+   * 给出第一个未占用的建议事件 id
+   * @returns `event-{n}` 形式的 id
+   */
+  private suggestEventId(): string {
+    const taken = new Set(this.eventIds());
+    let index = 1;
+
+    while (taken.has(`event-${index}`)) index += 1;
+
+    return `event-${index}`;
+  }
+
+  /**
+   * 丢弃当前事件的内存草稿，使随后打开的新事件不会被当成「有未保存改动的切换」
+   */
+  private clearDraft(): void {
+    this.currentEventId = undefined;
+    this.neutral = undefined;
+    this.baseline = undefined;
   }
 
   /**

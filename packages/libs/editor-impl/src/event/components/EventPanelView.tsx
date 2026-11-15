@@ -3,68 +3,13 @@ import { Button, Spin } from 'antd';
 import { ReactElement } from 'react';
 import { BlockSearchPopover } from './BlockSearchPopover';
 import { BlockTree } from './BlockTree';
+import { EventDeleteDialog } from './EventDeleteDialog';
+import { EventList } from './EventList';
 import { EventToolbar } from './EventToolbar';
 import { EventPanelStatus, EventSearchAnchorKind, IEventPanelViewProps, IEventPanelViewState } from '../types';
 
 // 事件面板根视图：工具栏 + 左侧事件列表 + 右侧正文（状态块或积木树）。
 // 视图只按面板发布的 store 快照渲染，并把用户动作交回面板；根与工具栏 overflow:hidden，正文是唯一滚动容器。
-
-/**
- * 渲染左侧事件列表：独立按 `listStatus` 显示加载 / 读取失败 / 空列表 / 就绪四态
- * @param state 面板视图快照
- * @param props 面板提供的打开事件回调
- * @returns 事件列表元素
- */
-function renderEventList(state: IEventPanelViewState, props: IEventPanelViewProps): ReactElement {
-  if (state.listStatus === EventPanelStatus.Loading) {
-    return (
-      <div className="eevent-list-state" data-test-id="event-list-loading" aria-busy="true">
-        <Spin size="small" />
-        <span>正在加载事件…</span>
-      </div>
-    );
-  }
-
-  if (state.listStatus === EventPanelStatus.Error) {
-    return (
-      <div className="eevent-list-state" data-test-id="event-list-error">
-        事件列表读取失败
-      </div>
-    );
-  }
-
-  if (state.events.length === 0) {
-    return (
-      <div className="eevent-list-state" data-test-id="event-list-empty">
-        <div className="eevent-state-title">还没有任何事件</div>
-        <div className="eevent-state-label">点击上方的 + 新建第一个事件。</div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="eevent-list" data-test-id="event-list" style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto' }}>
-      {state.events.map((event): ReactElement => (
-        <div
-          key={event.id}
-          className="eevent-list-row"
-          data-test-id={`event-list-item-${event.id}`}
-          role="button"
-          tabIndex={0}
-          aria-current={state.currentEventId === event.id ? 'true' : undefined}
-          onClick={(): void => {
-            props.onOpenEvent(event.id);
-          }}
-        >
-          <span className="eevent-list-id" title={event.id}>
-            {event.id}
-          </span>
-          <span className="eevent-list-trigger">{event.trigger}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /**
  * 渲染右侧正文：按正文 `status` 显示读取中 / 读取失败 / 未选择事件 / 积木树
@@ -197,20 +142,19 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
         {state.notice ?? ''}
       </div>
       <div className="eevent-body" style={{ display: 'flex', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' }}>
-        <div
-          className="eevent-side"
-          data-test-id="event-side"
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            flex: '0 0 220px',
-            minWidth: 0,
-            overflow: 'hidden',
-            borderRight: '1px solid var(--editor-border, #d0d7de)',
-          }}
-        >
-          {renderEventList(state, props)}
-        </div>
+        <EventList
+          status={state.listStatus}
+          events={state.events}
+          currentEventId={state.currentEventId}
+          create={state.create}
+          onOpenEvent={props.onOpenEvent}
+          onBeginCreate={(): void => props.onBeginCreate?.()}
+          onChangeCreateInput={(text): void => props.onChangeCreateInput?.(text)}
+          onConfirmCreate={(): void => props.onConfirmCreate?.()}
+          onCancelCreate={(): void => props.onCancelCreate?.()}
+          onRequestDelete={(id): void => props.onRequestDelete?.(id)}
+          onRetry={(): void => props.onRetryList?.()}
+        />
         <div
           className="eevent-main"
           style={{
@@ -225,6 +169,13 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           {renderEventMain(state, props)}
         </div>
       </div>
+      {state.deleteDialog.open ? (
+        <EventDeleteDialog
+          state={state.deleteDialog}
+          onConfirm={(): void => props.onConfirmDelete?.()}
+          onCancel={(): void => props.onCancelDelete?.()}
+        />
+      ) : null}
     </div>
   );
 }

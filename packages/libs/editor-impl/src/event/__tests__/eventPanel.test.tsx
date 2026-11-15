@@ -3,6 +3,7 @@ import { act, cleanup, configure, fireEvent, render, screen } from '@testing-lib
 import { createElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EventToolbar } from '../components/EventToolbar';
+import { EventList } from '../components/EventList';
 import { EVENT_NEUTRAL_VERSION } from '../constants';
 import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
@@ -11,8 +12,11 @@ import {
   EventPanelStatus,
   IEventBlockNode,
   IEventEditorCapabilities,
+  IEventMeta,
   IEventSetRecord,
+  IEventTranslateResult,
   IEventTriggerOption,
+  INeutralEvent,
 } from '../types';
 import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS, IFakeEventSetPort } from './fixtures';
 
@@ -97,10 +101,20 @@ function createHarness(options: IHarnessOptions): IEventPanelHarness {
   registry.registerPack({ id: 'test', version: 1, blocks: EVENT_TEST_SCHEMAS });
 
   const port = createFakeEventSetPort(options.records);
+  const fake = createFakeTranslator();
   const capabilities: IEventEditorCapabilities = {
     registry,
     eventSet: port,
-    translator: createFakeTranslator(),
+    translator: {
+      toNeutral(record: IEventSetRecord): IEventTranslateResult<INeutralEvent> {
+        if (typeof record.data !== 'string') return fake.toNeutral(record);
+
+        return { ok: true, diagnostics: [], value: JSON.parse(record.data) as INeutralEvent };
+      },
+      toReal(neutral: INeutralEvent): IEventTranslateResult<unknown> {
+        return fake.toReal(neutral);
+      },
+    },
     triggers: options.triggers,
   };
   const type = createEventPanelType(capabilities);
@@ -345,5 +359,273 @@ describe('正文读取失败重试', () => {
     expect(harness.panel['store'].state.status).toBe(EventPanelStatus.Ready);
     expect(screen.queryByTestId('event-error')).toBeNull();
     expect(screen.queryByTestId('event-block-tree')).not.toBeNull();
+  });
+});
+
+/**
+ * 只渲染事件列表组件，用于观察四态
+ * @param status 列表读取态
+ * @param events 事件快照
+ * @param onRetry 列表重试；省略时不渲染重试按钮
+ */
+function renderList(status: EventPanelStatus, events: readonly IEventMeta[], onRetry?: () => void): void {
+  render(
+    createElement(EventList, {
+      status,
+      events,
+      currentEventId: null,
+      create: { open: false, input: '', error: null },
+      onOpenEvent: (): void => {},
+      onBeginCreate: (): void => {},
+      onChangeCreateInput: (): void => {},
+      onConfirmCreate: (): void => {},
+      onCancelCreate: (): void => {},
+      onRequestDelete: (): void => {},
+      onRetry,
+    }),
+  );
+}
+
+describe('事件列表四态', () => {
+  // 加载态：显示「正在加载事件…」且不挂列表容器
+  it('加载态显示加载文案', () => {
+    renderList(EventPanelStatus.Loading, []);
+
+    expect(screen.getByTestId('event-side')).not.toBeNull();
+    expect(screen.getByTestId('event-list-loading').textContent).toContain('正在加载事件…');
+    expect(screen.queryByTestId('event-list')).toBeNull();
+  });
+
+  // 读取失败态：显示失败文案与重试按钮
+  it('失败态显示失败文案与重试', () => {
+    renderList(EventPanelStatus.Error, [], (): void => {});
+
+    expect(screen.getByTestId('event-list-error').textContent).toContain('事件列表读取失败');
+    expect(screen.queryByTestId('event-list-retry')).not.toBeNull();
+    expect(screen.queryByTestId('event-list')).toBeNull();
+  });
+
+  // 未提供重试回调时不渲染重试按钮
+  it('失败态缺少重试回调时不渲染按钮', () => {
+    renderList(EventPanelStatus.Error, []);
+
+    expect(screen.getByTestId('event-list-error').textContent).toContain('事件列表读取失败');
+    expect(screen.queryByTestId('event-list-retry')).toBeNull();
+  });
+
+  // 空态：显示「还没有任何事件」与新建指引
+  it('空态显示新建指引', () => {
+    renderList(EventPanelStatus.Ready, []);
+
+    expect(screen.getByTestId('event-list-empty').textContent).toContain('还没有任何事件');
+    expect(screen.getByTestId('event-list-empty').textContent).toContain('点击上方的 + 新建第一个事件。');
+    expect(screen.queryByTestId('event-list')).toBeNull();
+  });
+
+  // 就绪态：挂列表容器，自定义分组在前、内部分组在后，内部事件带锁与标签
+  it('就绪态按自定义在前内部在后分组', () => {
+    renderList(EventPanelStatus.Ready, [
+      { id: 'custom-1', trigger: 'on-enter', isInternal: false },
+      { id: '@internal/x', trigger: 'on-enter', isInternal: true },
+    ]);
+
+    expect(screen.getByTestId('event-list')).not.toBeNull();
+
+    const groups = screen.getAllByTestId(/^event-list-group-/);
+
+    expect(groups.map((group) => group.getAttribute('data-test-id'))).toEqual([
+      'event-list-group-custom',
+      'event-list-group-internal',
+    ]);
+    expect(screen.queryByTestId('event-list-item-custom-1')).not.toBeNull();
+    expect(screen.queryByTestId('event-list-item-@internal/x')).not.toBeNull();
+    expect(screen.queryByTestId('event-tag-@internal/x')).not.toBeNull();
+    expect(screen.getByTestId('event-delete-@internal/x').hasAttribute('disabled')).toBe(true);
+  });
+});
+
+describe('新建事件', () => {
+  // 点「+」打开内联输入并预填第一个未占用的事件 id
+  it('点新建打开内联输入并预填建议 id', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter'), createRecord('event-1', 'on-enter')],
+    });
+
+    await start(harness);
+    fireEvent.click(screen.getByTestId('event-create'));
+
+    const input = screen.getByTestId('event-create-input') as HTMLInputElement;
+
+    expect(input.value).toBe('event-2');
+  });
+
+  // 四类非法 id 都显示错误且不关闭输入
+  it('空 id / 空白 / 内部前缀 / 重名都显示错误且不关闭输入', async () => {
+    const harness = createHarness({ records: [createRecord('custom-1', 'on-enter')] });
+
+    await start(harness);
+    fireEvent.click(screen.getByTestId('event-create'));
+
+    const invalid: readonly string[] = ['', 'a b', '@internal/x', 'custom-1'];
+
+    for (const id of invalid) {
+      fireEvent.change(screen.getByTestId('event-create-input'), { target: { value: id } });
+
+      expect(screen.queryByTestId('event-create-input')).not.toBeNull();
+      expect(screen.queryByTestId('event-create-error')).not.toBeNull();
+    }
+  });
+
+  // Escape 取消新建：关闭输入且不新建任何事件
+  it('Escape 取消新建', async () => {
+    const harness = createHarness({ records: [createRecord('custom-1', 'on-enter')] });
+
+    await start(harness);
+    fireEvent.click(screen.getByTestId('event-create'));
+    fireEvent.keyDown(screen.getByTestId('event-create-input'), { key: 'Escape' });
+
+    expect(screen.queryByTestId('event-create-input')).toBeNull();
+    expect(harness.panel['store'].state.events).toHaveLength(1);
+  });
+
+  // 失焦取消新建：关闭输入且不新建任何事件
+  it('失焦取消新建', async () => {
+    const harness = createHarness({ records: [createRecord('custom-1', 'on-enter')] });
+
+    await start(harness);
+    fireEvent.click(screen.getByTestId('event-create'));
+    fireEvent.blur(screen.getByTestId('event-create-input'));
+
+    expect(screen.queryByTestId('event-create-input')).toBeNull();
+    expect(harness.panel['store'].state.events).toHaveLength(1);
+  });
+
+  // 合法 id 回车确认：事件写入端口、列表出现新行、并自动打开
+  it('合法 id 回车后新建并打开', async () => {
+    const harness = createHarness({ records: [createRecord('custom-1', 'on-enter')] });
+
+    await start(harness);
+    fireEvent.click(screen.getByTestId('event-create'));
+    fireEvent.change(screen.getByTestId('event-create-input'), { target: { value: 'custom-2' } });
+
+    await act(async (): Promise<void> => {
+      fireEvent.keyDown(screen.getByTestId('event-create-input'), { key: 'Enter' });
+    });
+
+    expect(harness.port.records.has('custom-2')).toBe(true);
+    expect(screen.queryByTestId('event-create-input')).toBeNull();
+    expect(screen.queryByTestId('event-list-item-custom-2')).not.toBeNull();
+    expect(harness.panel['store'].state.currentEventId).toBe('custom-2');
+  });
+});
+
+describe('删除事件', () => {
+  // 点垃圾桶先弹二次确认；取消后事件仍在
+  it('删除需要二次确认且可取消', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter'), createRecord('custom-2', 'on-enter')],
+    });
+
+    await start(harness);
+    fireEvent.click(screen.getByTestId('event-delete-custom-2'));
+
+    expect(screen.getByTestId('event-delete-dialog').textContent).toContain('确定要删除事件「custom-2」吗？');
+    fireEvent.click(screen.getByTestId('event-delete-cancel'));
+
+    expect(screen.queryByTestId('event-delete-dialog')).toBeNull();
+    expect(harness.port.records.has('custom-2')).toBe(true);
+  });
+
+  // 确认后删除；删的是当前事件时选中下一项
+  it('确认删除当前事件后选中下一项', async () => {
+    const harness = createHarness({
+      records: [
+        createRecord('custom-1', 'on-enter'),
+        createRecord('custom-2', 'on-enter'),
+        createRecord('custom-3', 'on-enter'),
+      ],
+      targetEventId: 'custom-2',
+    });
+
+    await start(harness);
+    fireEvent.click(screen.getByTestId('event-delete-custom-2'));
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-delete-confirm'));
+    });
+
+    expect(harness.port.records.has('custom-2')).toBe(false);
+    expect(screen.queryByTestId('event-list-item-custom-2')).toBeNull();
+    expect(harness.panel['store'].state.currentEventId).toBe('custom-3');
+    expect(screen.getByTestId('event-list-item-custom-3').getAttribute('aria-current')).toBe('true');
+  });
+
+  // 删掉最后一项后没有下一项，进入「尚未选择事件」空态
+  it('删除最后一项后进入未选择空态', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter'), createRecord('custom-2', 'on-enter')],
+      targetEventId: 'custom-2',
+    });
+
+    await start(harness);
+    fireEvent.click(screen.getByTestId('event-delete-custom-2'));
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-delete-confirm'));
+    });
+
+    expect(harness.port.records.has('custom-2')).toBe(false);
+    expect(harness.panel['store'].state.currentEventId).toBeNull();
+    expect(screen.queryByTestId('event-empty')).not.toBeNull();
+  });
+
+  // 内部事件的删除按钮禁用，面板也直接拒绝请求
+  it('内部事件不能删除', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter'), createRecord('@internal/x', 'on-enter')],
+    });
+
+    await start(harness);
+
+    const button = screen.getByTestId('event-delete-@internal/x');
+
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(button.getAttribute('title')).toBe('内部事件不能删除。');
+
+    fireEvent.click(button);
+
+    expect(harness.panel['store'].state.deleteDialog.open).toBe(false);
+    expect(harness.port.records.has('@internal/x')).toBe(true);
+  });
+});
+
+describe('事件列表读取失败重试', () => {
+  // 列表首次读取失败显示失败态；点重试后列表恢复就绪
+  it('列表失败后点重试恢复', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter'), createRecord('custom-2', 'on-enter')],
+    });
+    const originalList = harness.port.list.bind(harness.port);
+    let failed = false;
+
+    harness.port.list = (): Promise<readonly IEventSetRecord[]> => {
+      if (failed) return originalList();
+
+      failed = true;
+      return Promise.reject(new Error('列表读取失败'));
+    };
+
+    await start(harness);
+
+    expect(screen.queryByTestId('event-list-error')).not.toBeNull();
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-list-retry'));
+    });
+
+    expect(harness.panel['store'].state.listStatus).toBe(EventPanelStatus.Ready);
+    expect(screen.queryByTestId('event-list-error')).toBeNull();
+    expect(screen.queryByTestId('event-list-item-custom-1')).not.toBeNull();
+    expect(screen.queryByTestId('event-list-item-custom-2')).not.toBeNull();
   });
 });
