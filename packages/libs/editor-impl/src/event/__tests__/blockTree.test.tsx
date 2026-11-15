@@ -82,9 +82,7 @@ describe('积木树渲染', () => {
 
   // 未注册块显示未知积木文案、JSON 摘要与 title，且不提供参数控件
   it('未知块按原文只读兜底', () => {
-    const blocks: readonly IEventBlockNode[] = [
-      { type: 'demo.missing', params: { a: 1 }, bodies: {}, values: {} },
-    ];
+    const blocks: readonly IEventBlockNode[] = [{ type: 'demo.missing', params: { a: 1 }, bodies: {}, values: {} }];
     const rows = flattenEventTree(blocks);
     const { container } = render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
 

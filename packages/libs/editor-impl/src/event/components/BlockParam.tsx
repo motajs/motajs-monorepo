@@ -89,12 +89,7 @@ function isFiniteNumber(value: unknown): value is number {
  * @returns 复选框控件
  */
 function BoolParam(props: IBlockParamProps): ReactElement {
-  return (
-    <Checkbox
-      checked={Boolean(props.value)}
-      onChange={(event): void => props.onChange(event.target.checked)}
-    />
-  );
+  return <Checkbox checked={Boolean(props.value)} onChange={(event): void => props.onChange(event.target.checked)} />;
 }
 
 /**
@@ -131,7 +126,9 @@ function EnumParam(props: IBlockParamProps): ReactElement {
 function NumberParam(props: IBlockParamProps): ReactElement {
   const initial = isFiniteNumber(props.value) ? props.value : null;
   const [draft, setDraft] = useState<number | null>(initial);
-  const [invalid, setInvalid] = useState(!isFiniteNumber(props.value) && props.value !== undefined && props.value !== null);
+  const [invalid, setInvalid] = useState(
+    !isFiniteNumber(props.value) && props.value !== undefined && props.value !== null,
+  );
 
   // 只有有限数字才提交；清空或非有限值保持输入并标红
   const commit = (): void => {
@@ -390,7 +387,9 @@ function EventRefParam(props: IBlockParamProps): ReactElement {
  */
 function EventRefListParam(props: IBlockParamProps): ReactElement {
   const options = toAuthorEventOptions(props.events ?? []);
-  const value = Array.isArray(props.value) ? props.value.filter((item): item is string => typeof item === 'string') : [];
+  const value = Array.isArray(props.value)
+    ? props.value.filter((item): item is string => typeof item === 'string')
+    : [];
 
   if (options.length === 0) {
     return <Select mode="multiple" size="small" disabled placeholder="没有可插入的事件。" />;
