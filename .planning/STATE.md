@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 06
 current_phase_name: 事件编辑器
-current_plan: 11
+current_plan: 12
 status: executing
-stopped_at: Completed 06-10-PLAN.md
-last_updated: "2026-11-15T08:45:36.740Z"
+stopped_at: Completed 06-11-PLAN.md
+last_updated: "2026-11-15T09:14:39.357Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: b9f5e6114d3ffd2982a3fb31397275456a370de0
+state_head: 2c3ce8a08998f551983d1b3b040d831b6945bbb2
 progress:
   total_phases: 14
   completed_phases: 3
   total_plans: 267
-  completed_plans: 261
+  completed_plans: 262
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06 (事件编辑器) — EXECUTING
-Current Plan: 11
+Current Plan: 12
 Total Plans in Phase: 14
 Status: Ready to execute
 Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
@@ -256,6 +256,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P08 | 18 | 3 tasks | 9 files |
 | Phase 06 P09 | 14min | 3 tasks | 8 files |
 | Phase 06 P10 | 31min | 3 tasks | 11 files |
+| Phase 06 P11 | 17min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -689,6 +690,9 @@ Recent decisions affecting current work:
 - [Phase 06]: BodyEnd picks first empty body else last body; row-tail + only when all bodies have children
 - [Phase 06]: ValueSlot insertion replaces the slot with a Blocks array and selects the owning row
 - [Phase 06]: 06-10: EventPanel.save returns boolean so switch/close triads stop on failed save; trigger catalog published right after publishSchemas so the toolbar degrades even when the list read fails
+- [Phase 06]: 06-11: 中立文本只走 serializeNeutralEvent / parseNeutralEvent，真实格式只走 IEventTranslator.toReal，绝不反向解析（D-02）
+- [Phase 06]: 06-11: 未应用文本草稿计入 isDirty，保存 / 切换 / 关闭前统一先应用，避免文本改动被静默丢弃
+- [Phase 06]: 06-11: 复制只经注入 ICopyCapability；无能力时不传回调、按钮禁用，不回退 navigator
 
 ### Pending Todos
 
@@ -734,7 +738,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-15T08:45:35.030Z
-Stopped at: Completed 06-10-PLAN.md
+Last session: 2026-11-15T09:14:37.682Z
+Stopped at: Completed 06-11-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
