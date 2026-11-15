@@ -692,7 +692,7 @@
 | `packages/libs/editor-impl/src/event/__tests__/eventPanel.test.tsx` | 工具栏 / 列表 / 新建 / 删除 / 重试 / 触发器接线测试。 |
 | `packages/libs/editor-impl/src/event/__tests__/eventPanelSwitch.test.tsx` | 切换三态 / 关闭三态 / 保存失败测试。 |
 
-本计划新增的名字：`EventToolbar`、`EventList`、`EventListItem`、`EventCreateRow`、`EventDeleteDialog`、`EventSwitchDialog`，以及面板方法 `EventPanel.setTrigger`、`EventPanel.retryLoad`、`EventPanel.publishTriggerCatalog`、`EventPanel.refreshEventList`、`EventPanel.beginCreate`、`EventPanel.setCreateInput`、`EventPanel.cancelCreate`、`EventPanel.confirmCreate`、`EventPanel.requestDelete`、`EventPanel.confirmDelete`、`EventPanel.resolveSwitch`、`EventPanel.resolveClose`。`EventPanel.onRequestClose` / `EventPanel.onDiscard` / `EventPanel.onSwitchIn` / `EventPanel.onSwitchOut` / `EventPanel.dispose` 的完整实现也落在本计划。
+本计划新增的名字：`EventToolbar`、`EventList`、`EventListItem`、`EventCreateRow`、`EventDeleteDialog`、`EventSwitchDialog`，以及面板方法 `EventPanel.setTrigger`、`EventPanel.retryLoad`、`EventPanel.publishTriggerCatalog`、`EventPanel.refreshEventList`、`EventPanel.beginCreate`、`EventPanel.setCreateInput`、`EventPanel.cancelCreate`、`EventPanel.confirmCreate`、`EventPanel.requestDelete`、`EventPanel.confirmDelete`、`EventPanel.cancelDelete`（关闭删除确认框，对应 `onCancelDelete`）、`EventPanel.resolveSwitch`、`EventPanel.resolveClose`。`EventPanel.onRequestClose` / `EventPanel.onDiscard` / `EventPanel.onSwitchIn` / `EventPanel.onSwitchOut` / `EventPanel.dispose` 的完整实现也落在本计划。私有发布点 `EventPanel.publishCreate`（`create` 状态的唯一写入路径）不导出。
 
 ---
 
