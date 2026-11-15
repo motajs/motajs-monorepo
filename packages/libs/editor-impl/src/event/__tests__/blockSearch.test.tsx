@@ -1,0 +1,260 @@
+import { describe, expect, it } from 'vitest';
+import { EVENT_BUILTIN_CATEGORIES } from '../constants';
+import {
+  filterEventBlockSchemas,
+  groupEventSearchItems,
+  highlightEventSearchLabel,
+  resolveEventInsertAnchor,
+} from '../model/search';
+import { flattenEventTree } from '../model/tree';
+import { EventSearchAnchorKind, EventSlotKind, IEventBlockNode, IEventBlockSchema } from '../types';
+import { EVENT_TEST_SCHEMAS } from './fixtures';
+
+// 积木搜索测试：过滤 / 分组 / 高亮片段 / 三类插入锚点的纯函数，以及弹层与真实面板的插入接线。
+// 纯函数部分不碰 DOM；组件与面板用例在后续 describe 里补齐，每个用例后卸载。
+
+/**
+ * 造一个叶子文本块
+ * @param text 文本参数
+ * @returns 文本块节点
+ */
+function textBlock(text: string): IEventBlockNode {
+  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+}
+
+/**
+ * 造一棵「条件块（then 有子块、else 为空）+ 根文本」的两层树
+ * @returns 根块数组
+ */
+function anchorTree(): readonly IEventBlockNode[] {
+  return [
+    {
+      type: 'control.if',
+      params: {},
+      bodies: { then: [textBlock('a'), textBlock('b')], else: [] },
+      values: {},
+    },
+    textBlock('d'),
+  ];
+}
+
+describe('积木搜索过滤', () => {
+  // 空查询与纯空白查询都返回全部 schema
+  it('空查询返回全部 schema', () => {
+    expect(filterEventBlockSchemas(EVENT_TEST_SCHEMAS, '').length).toBe(EVENT_TEST_SCHEMAS.length);
+    expect(filterEventBlockSchemas(EVENT_TEST_SCHEMAS, '   ').length).toBe(EVENT_TEST_SCHEMAS.length);
+  });
+
+  // 按类型 id 命中的结果只保留类型 id 含查询串的块
+  it('按类型 id 匹配且大小写不敏感', () => {
+    const types = filterEventBlockSchemas(EVENT_TEST_SCHEMAS, 'CONTROL').map((schema) => schema.type);
+
+    expect(types).toEqual(['control.if', 'control.loop', 'control.return']);
+  });
+
+  // 按名称命中：查询「文本」只留下文本块
+  it('按名称匹配', () => {
+    const types = filterEventBlockSchemas(EVENT_TEST_SCHEMAS, '文本').map((schema) => schema.type);
+
+    expect(types).toEqual(['data.text']);
+  });
+
+  // 关键字命中属于名称 / 类型 id 之外的第三路匹配
+  it('按关键字匹配', () => {
+    const schemas: readonly IEventBlockSchema[] = [
+      { type: 'pack.move', label: '移动', keywords: ['位移', 'move'] },
+      { type: 'pack.stop', label: '停下' },
+    ];
+
+    expect(filterEventBlockSchemas(schemas, '位移').map((schema) => schema.type)).toEqual(['pack.move']);
+    expect(filterEventBlockSchemas(schemas, 'MOVE').map((schema) => schema.type)).toEqual(['pack.move']);
+  });
+});
+
+describe('积木搜索分组', () => {
+  // 分组顺序：内置四类在前，注入分类随后，缺失分类归「其他」排在最后
+  it('内置分类在前、注入分类随后、缺失分类归其他', () => {
+    const schemas: readonly IEventBlockSchema[] = [
+      ...EVENT_TEST_SCHEMAS,
+      { type: 'pack.extra', label: '扩展块', category: '扩展' },
+      { type: 'pack.orphan', label: '无分类块' },
+    ];
+    const groups = groupEventSearchItems(schemas, '');
+
+    expect(groups.map((group) => group.key)).toEqual([...EVENT_BUILTIN_CATEGORIES, '扩展', '其他']);
+  });
+
+  // 每条结果带插入用的类型 id、显示名称与分类；缺失分类的项 category 为 null
+  it('结果项带类型 id、名称与分类', () => {
+    const groups = groupEventSearchItems([...EVENT_TEST_SCHEMAS, { type: 'pack.orphan', label: '无分类块' }], '');
+
+    expect(groups[0]).toMatchObject({
+      key: '流程',
+      label: '流程',
+      items: [{ type: 'control.if', label: '条件', category: '流程' }],
+    });
+    expect(groups[groups.length - 1].items).toEqual([{ type: 'pack.orphan', label: '无分类块', category: null }]);
+  });
+
+  // 过滤后没有结果的分组不出现，只留下仍有命中的分类
+  it('过滤后空分类不出现', () => {
+    const groups = groupEventSearchItems(EVENT_TEST_SCHEMAS, '文本');
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].key).toBe('数据');
+    expect(groups[0].items.map((item) => item.type)).toEqual(['data.text']);
+  });
+});
+
+describe('积木搜索高亮', () => {
+  // 中文查询：命中段与未命中段切成两个片段
+  it('中文标签切成命中与未命中片段', () => {
+    expect(highlightEventSearchLabel('条件', '件')).toEqual([
+      { text: '条', matched: false },
+      { text: '件', matched: true },
+    ]);
+  });
+
+  // 大小写不敏感，命中段保留原文大小写
+  it('英文匹配保留原文大小写', () => {
+    expect(highlightEventSearchLabel('Control If', 'control')).toEqual([
+      { text: 'Control', matched: true },
+      { text: ' If', matched: false },
+    ]);
+  });
+
+  // 同一标签里的多处命中都切成片段
+  it('多处命中都切成片段', () => {
+    expect(highlightEventSearchLabel('a-b-a', 'a')).toEqual([
+      { text: 'a', matched: true },
+      { text: '-b-', matched: false },
+      { text: 'a', matched: true },
+    ]);
+  });
+
+  // 空查询不产生命中片段，整段原文作为未命中片段返回
+  it('空查询返回整段未命中片段', () => {
+    expect(highlightEventSearchLabel('文本', '')).toEqual([{ text: '文本', matched: false }]);
+  });
+
+  // 未命中时只返回一个未命中片段
+  it('未命中时整段返回', () => {
+    expect(highlightEventSearchLabel('文本', '循环')).toEqual([{ text: '文本', matched: false }]);
+  });
+});
+
+describe('积木搜索插入锚点', () => {
+  // 选中行之后：插入到同一 body、选中行下标 +1
+  it('选中行之后同深度插入', () => {
+    const rows = flattenEventTree(anchorTree());
+
+    expect(resolveEventInsertAnchor(rows, '0.0', EventSearchAnchorKind.AfterRow)).toMatchObject({
+      parentPath: '0',
+      bodyId: 'then',
+      index: 1,
+      slotId: null,
+    });
+  });
+
+  // 无选中行：追加到根数组末尾
+  it('无选中时追加根末尾', () => {
+    const rows = flattenEventTree(anchorTree());
+
+    expect(resolveEventInsertAnchor(rows, null, EventSearchAnchorKind.AfterRow)).toMatchObject({
+      parentPath: null,
+      bodyId: null,
+      index: 2,
+      slotId: null,
+    });
+  });
+
+  // 选中路径已失效：按无选中处理，仍追加根末尾
+  it('选中路径失效时追加根末尾', () => {
+    const rows = flattenEventTree(anchorTree());
+
+    expect(resolveEventInsertAnchor(rows, '9.9', EventSearchAnchorKind.AfterRow)).toMatchObject({
+      parentPath: null,
+      bodyId: null,
+      index: 2,
+    });
+  });
+
+  // body 末尾：优先选空 body，等价于「添加子块」插入到该 body 末尾
+  it('body 末尾优先选空 body', () => {
+    const rows = flattenEventTree(anchorTree());
+
+    expect(resolveEventInsertAnchor(rows, null, EventSearchAnchorKind.BodyEnd, '0')).toMatchObject({
+      parentPath: '0',
+      bodyId: 'else',
+      index: 0,
+      slotId: null,
+    });
+  });
+
+  // body 末尾：所有 body 都非空时追加到最后一个 body
+  it('body 全部非空时追加最后一个 body', () => {
+    const rows = flattenEventTree([
+      {
+        type: 'control.if',
+        params: {},
+        bodies: { then: [textBlock('a')], else: [textBlock('b')] },
+        values: {},
+      },
+    ]);
+
+    expect(resolveEventInsertAnchor(rows, null, EventSearchAnchorKind.BodyEnd, '0')).toMatchObject({
+      parentPath: '0',
+      bodyId: 'else',
+      index: 1,
+    });
+  });
+
+  // 叶子块没有 body：body 末尾锚点无法换算
+  it('叶子块没有 body 时返回 null', () => {
+    const rows = flattenEventTree(anchorTree());
+
+    expect(resolveEventInsertAnchor(rows, null, EventSearchAnchorKind.BodyEnd, '0.0')).toBeNull();
+  });
+
+  // 值槽锚点：选中第一个空槽，供面板把新块写进该槽
+  it('值槽锚点选第一个空槽', () => {
+    const rows = flattenEventTree([
+      {
+        type: 'control.return',
+        params: {},
+        bodies: {},
+        values: { value: { kind: EventSlotKind.Blocks, blocks: [] } },
+      },
+    ]);
+
+    expect(resolveEventInsertAnchor(rows, null, EventSearchAnchorKind.ValueSlot, '0')).toMatchObject({
+      parentPath: '0',
+      bodyId: null,
+      slotId: 'value',
+    });
+  });
+
+  // 值槽都已填内容时仍回落到第一个槽
+  it('值槽都非空时回落到第一个槽', () => {
+    const rows = flattenEventTree([
+      {
+        type: 'control.return',
+        params: {},
+        bodies: {},
+        values: { value: { kind: EventSlotKind.Code, code: 'result' } },
+      },
+    ]);
+
+    expect(resolveEventInsertAnchor(rows, null, EventSearchAnchorKind.ValueSlot, '0')).toMatchObject({
+      parentPath: '0',
+      slotId: 'value',
+    });
+  });
+
+  // 没有值槽的块无法按值槽锚点插入
+  it('没有值槽时返回 null', () => {
+    const rows = flattenEventTree(anchorTree());
+
+    expect(resolveEventInsertAnchor(rows, null, EventSearchAnchorKind.ValueSlot, '0.0')).toBeNull();
+  });
+});
