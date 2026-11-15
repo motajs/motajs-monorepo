@@ -1,10 +1,12 @@
 import { useStore } from '@tanstack/react-store';
 import { Button, Spin } from 'antd';
 import { ReactElement } from 'react';
+import { PanelCloseDialog } from '../../shared/panelDialogs';
 import { BlockSearchPopover } from './BlockSearchPopover';
 import { BlockTree } from './BlockTree';
 import { EventDeleteDialog } from './EventDeleteDialog';
 import { EventList } from './EventList';
+import { EventSwitchDialog } from './EventSwitchDialog';
 import { EventToolbar } from './EventToolbar';
 import { EventPanelStatus, EventSearchAnchorKind, IEventPanelViewProps, IEventPanelViewState } from '../types';
 
@@ -174,6 +176,16 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           state={state.deleteDialog}
           onConfirm={(): void => props.onConfirmDelete?.()}
           onCancel={(): void => props.onCancelDelete?.()}
+        />
+      ) : null}
+      {state.switchDialog.open ? (
+        <EventSwitchDialog state={state.switchDialog} onResolve={(choice): void => props.onResolveSwitch?.(choice)} />
+      ) : null}
+      {state.closeDialog.open ? (
+        <PanelCloseDialog
+          open
+          saving={state.closeDialog.saving}
+          onChoose={(choice): void => props.onResolveClose?.(choice)}
         />
       ) : null}
     </div>

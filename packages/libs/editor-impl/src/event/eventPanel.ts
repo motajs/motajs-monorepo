@@ -117,6 +117,9 @@ export class EventPanel implements IEditorPanel {
   /** 关闭三态弹窗的结算函数；弹窗未打开时 undefined */
   private closeDialogResolve?: (choice: PanelCloseChoice) => void;
 
+  /** 切换事件三态弹窗的结算函数；弹窗未打开时 undefined */
+  private switchDialogResolve?: (choice: PanelCloseChoice) => void;
+
   constructor(param: IEditorPanelFactoryParam, capabilities: IEventEditorCapabilities) {
     this.id = param.instanceId;
     this.context = param.context;
@@ -216,6 +219,12 @@ export class EventPanel implements IEditorPanel {
         },
         onRetryList: (): void => {
           void this.refreshEventList();
+        },
+        onResolveSwitch: (choice: PanelCloseChoice): void => {
+          void this.resolveSwitch(choice);
+        },
+        onResolveClose: (choice: PanelCloseChoice): void => {
+          void this.resolveClose(choice);
         },
       });
   }
@@ -497,11 +506,22 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 打开一个事件：读端口、转译、规范化，成功后发布树与基线；任一失败只进通知行，不写模型
+   * 打开一个事件：脏时先走切换三态；读端口、转译、规范化成功后发布树与基线；任一失败只进通知行，不写模型
    * @param id 要打开的事件 id
    * @returns 打开完成的 Promise
    */
   async openEvent(id: string): Promise<void> {
+    if (id !== this.currentEventId && this.isDirty()) {
+      const choice = await this.requestSwitchChoice();
+
+      if (choice === PanelCloseChoice.Cancel) return;
+
+      if (choice === PanelCloseChoice.Discard) {
+        this.baseline = this.neutral;
+        this.publish({ dirty: false });
+      }
+    }
+
     this.setStatus(EventPanelStatus.Loading);
 
     try {
@@ -873,15 +893,105 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 释放面板：结算未决关闭弹窗，避免等待方永远悬着
+   * 结算关闭三态：取消 / 不保存都立刻收回弹窗，保存分支先落盘，失败按取消处理并保留草稿
+   * @param choice 用户的选择
+   * @returns 结算完成的 Promise
+   */
+  async resolveClose(choice: PanelCloseChoice): Promise<void> {
+    const resolve = this.closeDialogResolve;
+
+    if (resolve === undefined) return;
+
+    if (choice === PanelCloseChoice.Cancel || choice === PanelCloseChoice.Discard) {
+      this.closeDialogResolve = undefined;
+
+      if (choice === PanelCloseChoice.Discard) {
+        this.baseline = this.neutral;
+        this.publish({ closeDialog: { open: false, saving: false }, dirty: false });
+
+        resolve(choice);
+
+        return;
+      }
+
+      this.publish({ closeDialog: { open: false, saving: false } });
+      resolve(choice);
+
+      return;
+    }
+
+    this.publish({ closeDialog: { open: true, saving: true } });
+
+    const saved = await this.save();
+
+    this.closeDialogResolve = undefined;
+    this.publish({ closeDialog: { open: false, saving: false } });
+    resolve(saved ? PanelCloseChoice.Save : PanelCloseChoice.Cancel);
+  }
+
+  /**
+   * 结算切换三态：保存分支先落盘，失败按取消处理，当前事件与草稿都留在原处
+   * @param choice 用户的选择
+   * @returns 结算完成的 Promise
+   */
+  async resolveSwitch(choice: PanelCloseChoice): Promise<void> {
+    const resolve = this.switchDialogResolve;
+
+    if (resolve === undefined) return;
+
+    if (choice === PanelCloseChoice.Cancel || choice === PanelCloseChoice.Discard) {
+      this.switchDialogResolve = undefined;
+
+      if (choice === PanelCloseChoice.Discard) {
+        this.baseline = this.neutral;
+        this.publish({ switchDialog: { open: false, saving: false }, dirty: false });
+
+        resolve(choice);
+
+        return;
+      }
+
+      this.publish({ switchDialog: { open: false, saving: false } });
+      resolve(choice);
+
+      return;
+    }
+
+    this.publish({ switchDialog: { open: true, saving: true } });
+
+    const saved = await this.save();
+
+    this.switchDialogResolve = undefined;
+    this.publish({ switchDialog: { open: false, saving: false } });
+    resolve(saved ? PanelCloseChoice.Save : PanelCloseChoice.Cancel);
+  }
+
+  /**
+   * 打开切换三态弹窗并等待用户选择
+   * @returns 保存并切换 / 不保存切换 / 取消
+   */
+  private requestSwitchChoice(): Promise<PanelCloseChoice> {
+    this.publish({ switchDialog: { open: true, saving: false } });
+
+    return new Promise<PanelCloseChoice>((resolve): void => {
+      this.switchDialogResolve = resolve;
+    });
+  }
+
+  /**
+   * 释放面板：结算未决的关闭 / 切换弹窗，避免等待方永远悬着
    * @returns 释放完成的 Promise
    */
   async dispose(): Promise<void> {
-    const resolve = this.closeDialogResolve;
+    const closeResolve = this.closeDialogResolve;
+    const switchResolve = this.switchDialogResolve;
 
     this.closeDialogResolve = undefined;
+    this.switchDialogResolve = undefined;
+    this.publish({ closeDialog: { open: false, saving: false }, switchDialog: { open: false, saving: false } });
 
-    if (resolve !== undefined) resolve(PanelCloseChoice.Cancel);
+    if (closeResolve !== undefined) closeResolve(PanelCloseChoice.Cancel);
+    if (switchResolve !== undefined) switchResolve(PanelCloseChoice.Cancel);
   }
 
   /**
