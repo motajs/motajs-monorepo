@@ -633,6 +633,91 @@ describe('真实面板插入', () => {
       expect(slot.blocks[0].type).toBe('data.text');
     }
   });
+
+  // then 与 else 都为空时：点 then 下的「添加子块」，新块只进 then，else 保持空
+  it('then 与 else 都为空时点 then 下的按钮插入 then', async () => {
+    const { panel, port } = await renderRealPanel([
+      { type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} },
+    ]);
+    const addButtons = screen.getAllByText('添加子块');
+
+    fireEvent.click(addButtons[0]);
+    searchAndPickFirst('文本');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+
+    expect(parsed.blocks[0].bodies.then).toHaveLength(1);
+    expect(parsed.blocks[0].bodies.then[0].type).toBe('data.text');
+    expect(parsed.blocks[0].bodies.else).toHaveLength(0);
+  });
+
+  // then 与 else 都为空时：点 else 下的「添加子块」，新块只进 else，then 保持空
+  it('then 与 else 都为空时点 else 下的按钮插入 else', async () => {
+    const { panel, port } = await renderRealPanel([
+      { type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} },
+    ]);
+    const addButtons = screen.getAllByText('添加子块');
+
+    fireEvent.click(addButtons[1]);
+    searchAndPickFirst('文本');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+
+    expect(parsed.blocks[0].bodies.then).toHaveLength(0);
+    expect(parsed.blocks[0].bodies.else).toHaveLength(1);
+    expect(parsed.blocks[0].bodies.else[0].type).toBe('data.text');
+  });
+
+  // 两个空 body 的「添加子块」容器各有自己的 test id，测试选择器不会重复命中
+  it('两个空 body 的添加按钮 test id 互不相同', async () => {
+    await renderRealPanel([{ type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} }]);
+
+    expect(screen.getByTestId('event-block-add-child-0-then')).not.toBeNull();
+    expect(screen.getByTestId('event-block-add-child-0-else')).not.toBeNull();
+  });
+
+  // 选中值槽子块后从视图条搜索插入：新块回落到同一个值槽，且追加在原有子块之后
+  it('选中值槽子块后从视图条搜索插入回同一槽', async () => {
+    const { panel, port } = await renderRealPanel([
+      {
+        type: 'control.return',
+        params: {},
+        bodies: {},
+        values: { value: { kind: EventSlotKind.Blocks, blocks: [textBlock('A')] } },
+      },
+    ]);
+
+    fireEvent.click(screen.getByTestId('event-block-row-0#value.0'));
+    fireEvent.click(screen.getByTestId('event-block-search'));
+    searchAndPickFirst('文本');
+
+    expect(screen.queryByTestId('event-block-row-0#value.1')).not.toBeNull();
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+    const slot = parsed.blocks[0].values.value;
+
+    expect(slot.kind).toBe(EventSlotKind.Blocks);
+
+    if (slot.kind === EventSlotKind.Blocks) {
+      expect(slot.blocks).toHaveLength(2);
+      expect(slot.blocks.map((block) => block.params.text)).toEqual(['A', '']);
+    }
+  });
 });
 
 describe('值槽子块编辑', () => {
