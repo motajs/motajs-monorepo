@@ -219,3 +219,8 @@ None — no external service configuration required.
 ---
 *Phase: 06-event-editor*
 *Completed: 2026-11-15*
+
+## Self-Check: PASSED
+
+- All eight created files were found on disk.
+- All four task/format commits (`2e77fb5d`, `38a49b96`, `37867dc3`, `448406c3`) exist in git history.
