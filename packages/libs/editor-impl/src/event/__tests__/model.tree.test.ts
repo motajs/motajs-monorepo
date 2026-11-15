@@ -41,7 +41,22 @@ function ifBlock(then: readonly IEventBlockNode[]): IEventBlockNode {
 }
 
 /**
- * 统计整棵树的节点总数（含各级 body 子块），用显式栈遍历
+ * 造一个带具名值槽的返回值块
+ * @param slotId 值槽 id
+ * @param children 值槽里的结构化子块
+ * @returns 新的返回值块节点
+ */
+function returnBlock(slotId: string, children: readonly IEventBlockNode[]): IEventBlockNode {
+  return {
+    type: 'control.return',
+    params: {},
+    bodies: {},
+    values: { [slotId]: { kind: EventSlotKind.Blocks, blocks: children } },
+  };
+}
+
+/**
+ * 统计整棵树的节点总数（含各级 body 子块与结构化值槽子块），用显式栈遍历
  * @param blocks 根块数组
  * @returns 节点总数
  */
@@ -55,6 +70,14 @@ function countNodes(blocks: readonly IEventBlockNode[]): number {
 
     for (const bodyId of Object.keys(node.bodies)) {
       for (const child of node.bodies[bodyId]) stack.push(child);
+    }
+
+    for (const slotId of Object.keys(node.values)) {
+      const slot = node.values[slotId];
+
+      if (slot.kind !== EventSlotKind.Blocks) continue;
+
+      for (const child of slot.blocks) stack.push(child);
     }
   }
 
@@ -267,5 +290,129 @@ describe('setEventParam / setEventValue', () => {
 
     expect(next[0].values.condition).toEqual({ kind: EventSlotKind.Code, code: 'true' });
     expect(next[0].bodies.body[0]).toBe(blocks[0].bodies.body[0]);
+  });
+});
+
+describe('值槽路径', () => {
+  // 值槽子块按父路径 + #槽 id + 槽内下标组成的绝对路径命中
+  it('按值槽路径查找', () => {
+    const blocks = [returnBlock('value', [textBlock('a')])];
+
+    expect(findEventBlock(blocks, '0#value.0')?.params.text).toBe('a');
+  });
+
+  // 改槽内子块参数只克隆子块与祖先，根块自身参数保持空
+  it('改值槽子块参数只改子块', () => {
+    const blocks = [returnBlock('value', [textBlock('a')])];
+    const next = setEventParam(blocks, '0#value.0', 'text', 'b');
+    const slot = next[0].values.value;
+
+    expect(next[0].params).toEqual({});
+    expect(next[0].type).toBe('control.return');
+    expect(next[0]).not.toBe(blocks[0]);
+    expect(slot.kind).toBe(EventSlotKind.Blocks);
+
+    if (slot.kind === EventSlotKind.Blocks) {
+      expect(slot.blocks[0].params.text).toBe('b');
+      expect(blocks[0].values.value).toMatchObject({ kind: EventSlotKind.Blocks });
+    }
+  });
+
+  // 嵌套值槽的写入命中内层槽，不覆盖外层槽
+  it('嵌套值槽写入内层槽', () => {
+    const blocks = [returnBlock('value', [returnBlock('initial', [textBlock('x')])])];
+    const next = setEventValue(blocks, '0#value.0', 'initial', { kind: EventSlotKind.Code, code: 'y' });
+    const outer = next[0].values.value;
+
+    expect(outer.kind).toBe(EventSlotKind.Blocks);
+
+    if (outer.kind === EventSlotKind.Blocks) {
+      expect(outer.blocks).toHaveLength(1);
+      expect(outer.blocks[0].type).toBe('control.return');
+      expect(outer.blocks[0].values.initial).toEqual({ kind: EventSlotKind.Code, code: 'y' });
+    }
+  });
+
+  // 删除值槽子块只把槽内数组清空，根块仍保留同一个值槽
+  it('删除值槽子块', () => {
+    const blocks = [returnBlock('value', [textBlock('a')])];
+    const next = removeEventBlock(blocks, '0#value.0');
+    const slot = next[0].values.value;
+
+    expect(slot.kind).toBe(EventSlotKind.Blocks);
+
+    if (slot.kind === EventSlotKind.Blocks) expect(slot.blocks).toHaveLength(0);
+  });
+
+  // 值槽 id 里的 . 与 # 先转义再拼路径，转义后的路径仍能精确命中
+  it('值槽 id 转义', () => {
+    const blocks = [returnBlock('a.b#c', [textBlock('z')])];
+
+    expect(findEventBlock(blocks, '0#a%2Eb%23c.0')?.params.text).toBe('z');
+  });
+
+  // 值槽 id 里的百分号按 %25 转义，解码顺序写错时这条会落空
+  it('值槽 id 含百分号转义', () => {
+    const blocks = [returnBlock('100%', [textBlock('z')])];
+
+    expect(findEventBlock(blocks, '0#100%25.0')?.params.text).toBe('z');
+  });
+});
+
+describe('值槽压平', () => {
+  // 值槽子块作为父行的下一行出现，深度 +1，父路径与槽内下标都正确
+  it('压平包含值槽子块', () => {
+    const blocks = [returnBlock('value', [textBlock('a')])];
+    const rows = flattenEventTree(blocks);
+
+    expect(rows).toHaveLength(2);
+    expect(rows[1].path).toBe('0#value.0');
+    expect(rows[1].depth).toBe(1);
+    expect(rows[1].parentPath).toBe('0');
+    expect(rows[1].indexInParent).toBe(0);
+  });
+});
+
+describe('值槽移动', () => {
+  // 把值槽里的子块拖到根末尾：槽清空、根数组多出一块
+  it('从值槽移动到根', () => {
+    const blocks = [returnBlock('value', [textBlock('a')])];
+    const next = moveEventBlock(blocks, '0#value.0', 2, 0);
+    const slot = next[0].values.value;
+
+    expect(next).toHaveLength(2);
+    expect(next[1].type).toBe('data.text');
+    expect(slot.kind).toBe(EventSlotKind.Blocks);
+
+    if (slot.kind === EventSlotKind.Blocks) expect(slot.blocks).toHaveLength(0);
+  });
+
+  // 落点是值槽容器时不合法，移动按原数组返回（模型层把「拖进值槽」当无操作）
+  it('落点是值槽容器时不合法且移动为空操作', () => {
+    const blocks = [returnBlock('value', [textBlock('a')])];
+
+    expect(canDropEventBlock(blocks, '0', 1, 1)).toBe(false);
+    expect(moveEventBlock(blocks, '0', 1, 1)).toBe(blocks);
+
+    const slot = blocks[0].values.value;
+
+    if (slot.kind === EventSlotKind.Blocks) expect(slot.blocks.map((node) => node.params.text)).toEqual(['a']);
+  });
+
+  // 把根块拖进「位于值槽内的子块」的 body：目标父路径含 # 段，节点总数守恒
+  it('把块拖进值槽内子块的 body 不丢节点', () => {
+    const blocks = [returnBlock('value', [loopBlock([])]), textBlock('a')];
+    const next = moveEventBlock(blocks, '1', 2, 2);
+    const slot = next[0]?.values.value;
+
+    expect(next).toHaveLength(1);
+    expect(slot?.kind).toBe(EventSlotKind.Blocks);
+
+    if (slot !== undefined && slot.kind === EventSlotKind.Blocks) {
+      expect(slot.blocks[0].type).toBe('control.loop');
+      expect(slot.blocks[0].bodies.body.map((node) => node.params.text)).toEqual(['a']);
+    }
+
+    expect(countNodes(next)).toBe(3);
   });
 });
