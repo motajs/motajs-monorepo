@@ -6,8 +6,11 @@ import { EVENT_PANEL_NAME } from './constants';
 import { createEventCatalog } from './eventSet';
 import {
   flattenEventTree,
+  groupEventSearchItems,
+  insertEventBlock,
   moveEventBlock,
   normalizeNeutralEvent,
+  resolveEventInsertAnchor,
   serializeNeutralEvent,
   setEventParam,
   setEventValue,
@@ -15,13 +18,17 @@ import {
 import {
   EventBlockPath,
   EventPanelStatus,
+  EventSlotKind,
   EventViewMode,
+  IEventBlockNode,
+  IEventBlockSchema,
   IEventCatalog,
   IEventEditorCapabilities,
   IEventMeta,
   IEventPanelTarget,
   IEventPanelViewState,
   IEventSearchAnchor,
+  IEventSearchGroup,
   IEventSlot,
   IEventTranslateDiagnostic,
   INeutralEvent,
@@ -48,6 +55,25 @@ function describeTranslateDiagnostics(diagnostics: readonly IEventTranslateDiagn
   if (diagnostics.length === 0) return '未知转译错误';
 
   return diagnostics.map((item) => item.message).join('；');
+}
+
+/**
+ * 按 schema 造一个新积木节点：只带声明过的默认参数、body 键与空值槽表
+ * @param schema 要插入的积木说明书
+ * @returns 可直接插入的中立节点
+ */
+function createBlockNode(schema: IEventBlockSchema): IEventBlockNode {
+  const params: Record<string, unknown> = {};
+
+  for (const param of schema.params ?? []) {
+    if (param.defaultValue !== undefined) params[param.id] = param.defaultValue;
+  }
+
+  const bodies: Record<string, readonly IEventBlockNode[]> = {};
+
+  for (const body of schema.bodies ?? []) bodies[body.id] = [];
+
+  return { type: schema.type, params, bodies, values: {} };
 }
 
 export class EventPanel implements IEditorPanel {
@@ -147,6 +173,15 @@ export class EventPanel implements IEditorPanel {
         },
         onOpenSearch: (anchor: IEventSearchAnchor): void => {
           this.openSearch(anchor);
+        },
+        onSearchQueryChange: (query: string): void => {
+          this.setSearchQuery(query);
+        },
+        onCloseSearch: (): void => {
+          this.closeSearch();
+        },
+        onInsertBlock: (type: string): void => {
+          this.insertBlock(type);
         },
         onMoveBlock: (fromPath: EventBlockPath, index: number, depth: number): void => {
           this.moveBlock(fromPath, index, depth);
@@ -445,11 +480,98 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 打开积木搜索并设置插入锚点；本计划只发布打开态，结果与插入由后续计划补齐
+   * 重算某个查询串下的搜索分组
+   * @param query 查询串
+   * @returns 分组结果
+   */
+  private groupSearch(query: string): readonly IEventSearchGroup[] {
+    return groupEventSearchItems(this.capabilities.registry.listSchemas(), query);
+  }
+
+  /**
+   * 关闭搜索弹层并清空查询 / 结果 / 锚点
+   */
+  private closeSearch(): void {
+    this.publish({ search: { open: false, query: '', groups: [], anchor: null } });
+  }
+
+  /**
+   * 打开积木搜索并设置插入锚点；结果按空查询与当前注册表立即算好
    * @param anchor 插入锚点
    */
   openSearch(anchor: IEventSearchAnchor): void {
-    this.publish({ search: { open: true, query: '', groups: [], anchor } });
+    this.publish({ search: { open: true, query: '', groups: this.groupSearch(''), anchor } });
+  }
+
+  /**
+   * 更新搜索查询并重算分组结果；保持打开态与插入锚点不变
+   * @param query 新查询串
+   */
+  setSearchQuery(query: string): void {
+    const search = this.store.state.search;
+
+    this.publish({ search: { open: search.open, query, groups: this.groupSearch(query), anchor: search.anchor } });
+  }
+
+  /**
+   * 按当前搜索锚点插入一个积木：使用 schema 默认参数，插入后选中新块并关闭搜索
+   * @param type 积木类型 id
+   */
+  insertBlock(type: string): void {
+    const neutral = this.neutral;
+    const anchor = this.store.state.search.anchor;
+
+    if (neutral === undefined || anchor === null) return;
+
+    const schema = this.capabilities.registry.getSchema(type);
+
+    if (schema === undefined) return;
+
+    const node = createBlockNode(schema);
+    const rows = this.store.state.rows;
+    const location = resolveEventInsertAnchor(
+      rows,
+      this.store.state.selectedPath,
+      anchor.kind,
+      anchor.targetPath ?? undefined,
+    );
+
+    if (location === null) return;
+
+    let blocks: readonly IEventBlockNode[];
+    let newPath: EventBlockPath | null = null;
+
+    if (location.slotId !== null && location.parentPath !== null) {
+      const row = rows.find((candidate) => candidate.path === location.parentPath);
+      const slot = row?.node.values[location.slotId];
+      const existing = slot !== undefined && slot.kind === EventSlotKind.Blocks ? slot.blocks : [];
+
+      blocks = setEventValue(neutral.blocks, location.parentPath, location.slotId, {
+        kind: EventSlotKind.Blocks,
+        blocks: [...existing, node],
+      });
+      newPath = location.parentPath;
+    } else {
+      blocks = insertEventBlock(neutral.blocks, node, location.parentPath, location.bodyId, location.index);
+    }
+
+    if (blocks === neutral.blocks) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const nextRows = flattenEventTree(next.blocks);
+    const inserted = nextRows.find((row) => row.node === node);
+
+    this.neutral = next;
+    this.publish({
+      rows: nextRows,
+      trigger: next.trigger,
+      dirty: this.isDirty(),
+      search: { open: false, query: '', groups: [], anchor: null },
+    });
+
+    if (newPath === null) newPath = inserted?.path ?? null;
+
+    if (newPath !== null) this.selectRow(newPath);
   }
 
   /**

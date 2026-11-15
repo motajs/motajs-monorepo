@@ -28,15 +28,20 @@ function flattenSearchItems(groups: readonly IEventSearchGroup[]): readonly IEve
  * @returns 片段元素数组
  */
 function renderHighlightedLabel(label: string, query: string): readonly ReactElement[] {
-  return highlightEventSearchLabel(label, query).map((fragment, index): ReactElement =>
-    fragment.matched ? (
-      <mark key={index} style={{ background: 'var(--editor-accent-weak, rgba(22, 119, 255, 0.2))', color: 'inherit' }}>
-        {fragment.text}
-      </mark>
-    ) : (
-      <span key={index}>{fragment.text}</span>
-    ),
-  );
+  return highlightEventSearchLabel(label, query).map((fragment, index): ReactElement => {
+    if (fragment.matched) {
+      return (
+        <mark
+          key={index}
+          style={{ background: 'var(--editor-accent-weak, rgba(22, 119, 255, 0.2))', color: 'inherit' }}
+        >
+          {fragment.text}
+        </mark>
+      );
+    }
+
+    return <span key={index}>{fragment.text}</span>;
+  });
 }
 
 /**

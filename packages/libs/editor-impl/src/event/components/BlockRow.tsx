@@ -372,6 +372,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
   const values = schema.values ?? [];
   const params = schema.params ?? [];
   const hasChildren = bodies.some((body) => (row.node.bodies[body.id]?.length ?? 0) > 0);
+  const showTailAdd = bodies.length > 0 && bodies.every((body) => (row.node.bodies[body.id]?.length ?? 0) > 0);
   const expanded = props.expanded ?? true;
   const collapsedCount = props.collapsedCount ?? 0;
 
@@ -432,6 +433,22 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
           <span className="eevent-block-collapsed" style={{ fontSize: 12, opacity: 0.65 }}>
             已折叠 {collapsedCount} 个子块
           </span>
+        ) : null}
+        {showTailAdd ? (
+          <button
+            type="button"
+            className="eevent-block-add-child-button"
+            data-test-id={`event-block-add-child-${row.path}`}
+            aria-label="添加子块"
+            title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
+            disabled={props.onOpenSearch === undefined}
+            onClick={(event): void => {
+              event.stopPropagation();
+              props.onOpenSearch?.({ kind: EventSearchAnchorKind.BodyEnd, targetPath: row.path });
+            }}
+          >
+            +
+          </button>
         ) : null}
         {dragDescription}
       </div>

@@ -1,8 +1,9 @@
 import { useStore } from '@tanstack/react-store';
 import { Button, Spin } from 'antd';
 import { ReactElement } from 'react';
+import { BlockSearchPopover } from './BlockSearchPopover';
 import { BlockTree } from './BlockTree';
-import { EventPanelStatus, IEventPanelViewProps, IEventPanelViewState } from '../types';
+import { EventPanelStatus, EventSearchAnchorKind, IEventPanelViewProps, IEventPanelViewState } from '../types';
 
 // 事件面板最小根视图：工具栏 + 左侧事件列表 + 右侧正文（状态块或积木树）。
 // 视图只按面板发布的 store 快照渲染，并把用户动作交回面板；根与工具栏 overflow:hidden，正文是唯一滚动容器。
@@ -149,6 +150,32 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           <span className="eevent-unsaved" data-test-id="event-unsaved">
             未保存
           </span>
+        ) : null}
+        <Button
+          size="small"
+          autoInsertSpace={false}
+          data-test-id="event-block-search"
+          disabled={props.onOpenSearch === undefined}
+          title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
+          onClick={(): void =>
+            props.onOpenSearch?.({
+              kind: EventSearchAnchorKind.AfterRow,
+              targetPath: state.selectedPath,
+            })
+          }
+        >
+          搜索积木
+        </Button>
+        {state.search.open ? (
+          <BlockSearchPopover
+            open
+            query={state.search.query}
+            groups={state.search.groups}
+            anchor={state.search.anchor}
+            onQueryChange={(text): void => props.onSearchQueryChange?.(text)}
+            onPick={(type): void => props.onInsertBlock?.(type)}
+            onClose={(): void => props.onCloseSearch?.()}
+          />
         ) : null}
         <Button
           size="small"

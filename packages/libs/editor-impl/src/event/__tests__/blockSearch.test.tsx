@@ -1,7 +1,11 @@
-import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { IEditorPanelContext } from '@motajs/editor-core';
+import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockSearchPopover } from '../components/BlockSearchPopover';
-import { EVENT_BUILTIN_CATEGORIES } from '../constants';
+import { EVENT_BUILTIN_CATEGORIES, EVENT_NEUTRAL_VERSION } from '../constants';
+import { EventPanel } from '../eventPanel';
+import { createEventPanelType } from '../eventPanelType';
 import {
   filterEventBlockSchemas,
   groupEventSearchItems,
@@ -9,8 +13,9 @@ import {
   resolveEventInsertAnchor,
 } from '../model/search';
 import { flattenEventTree } from '../model/tree';
-import { EventSearchAnchorKind, EventSlotKind, IEventBlockNode, IEventBlockSchema } from '../types';
-import { EVENT_TEST_SCHEMAS } from './fixtures';
+import { BlockRegistry } from '../registry';
+import { EventSearchAnchorKind, EventSlotKind, IEventBlockNode, IEventBlockSchema, INeutralEvent } from '../types';
+import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
 
@@ -455,5 +460,160 @@ describe('积木搜索弹层', () => {
     const item = screen.getByTestId('event-block-search-item-control.loop');
 
     expect(item.querySelector('mark')?.textContent).toBe('循');
+  });
+});
+
+/**
+ * 造一个最小面板上下文：事件面板不读路径资源，所有方法都返回空结果
+ * @returns 可交给面板工厂的上下文
+ */
+function createFakeContext(): IEditorPanelContext {
+  return {
+    requestResource: async () => null,
+    createResource: async () => null,
+    deleteResource: async (): Promise<void> => {},
+    moveResource: async (): Promise<void> => {},
+    listDirectory: async () => [],
+    flushResource: async (): Promise<void> => {},
+    discardPendingResource: (): void => {},
+    watchPendingChange: () => (): void => {},
+    focusResourceTab: (): boolean => false,
+    reportResourcePaths: (): void => {},
+    addUndoContext: (): void => {},
+  };
+}
+
+/**
+ * 用给定初始块造一个已初始化的真实面板并渲染它的缓存视图
+ * @param blocks 初始中立树根块
+ * @returns 面板与内存事件集端口
+ */
+async function renderRealPanel(blocks: readonly IEventBlockNode[]): Promise<{
+  /** 已初始化的面板 */
+  readonly panel: EventPanel;
+  /** 内存事件集端口 */
+  readonly port: ReturnType<typeof createFakeEventSetPort>;
+}> {
+  const registry = new BlockRegistry();
+
+  registry.registerPack({ id: 'test', version: 1, blocks: EVENT_TEST_SCHEMAS });
+
+  const initial = { version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks };
+  const port = createFakeEventSetPort([{ id: 'custom-1', trigger: 'on-enter', data: initial }]);
+  const type = createEventPanelType({ registry, eventSet: port, translator: createFakeTranslator() });
+  const created = type.create({
+    context: createFakeContext(),
+    instanceId: 'panel-1',
+    openParam: { target: { eventId: 'custom-1' } },
+  });
+
+  if (!(created instanceof EventPanel)) throw new Error('事件面板工厂未返回 EventPanel');
+
+  await created.initialize();
+  render(createElement(created.render()));
+
+  return { panel: created, port };
+}
+
+/**
+ * 在搜索弹层里输入关键字并回车插入第一条结果
+ * @param query 搜索关键字
+ */
+function searchAndPickFirst(query: string): void {
+  const input = screen.getByTestId('event-block-search-input');
+
+  fireEvent.change(input, { target: { value: query } });
+  fireEvent.keyDown(screen.getByTestId('event-block-search-input'), { key: 'Enter' });
+}
+
+describe('真实面板插入', () => {
+  // 选中一行后从视图条搜索插入：新块落在该行之后、同深度，保存后端口树多出中间一块
+  it('从视图条搜索插入到选中行之后', async () => {
+    const { panel, port } = await renderRealPanel([textBlock('A'), textBlock('B'), textBlock('C')]);
+
+    fireEvent.click(screen.getByTestId('event-block-row-1'));
+    fireEvent.click(screen.getByTestId('event-block-search'));
+    searchAndPickFirst('文本');
+
+    expect(screen.queryByTestId('event-block-search-input')).toBeNull();
+    expect(screen.getByTestId('event-block-row-2').getAttribute('aria-selected')).toBe('true');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+
+    expect(parsed.blocks.map((block) => block.params.text)).toEqual(['A', 'B', '', 'C']);
+  });
+
+  // 从容器块行尾加号搜索插入：新块追加到该 body 末尾
+  it('从容器块加号插入到 body 末尾', async () => {
+    const { panel, port } = await renderRealPanel([
+      { type: 'control.loop', params: {}, bodies: { body: [textBlock('A')] }, values: {} },
+    ]);
+
+    fireEvent.click(screen.getByTestId('event-block-add-child-0'));
+    searchAndPickFirst('文本');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+
+    expect(parsed.blocks[0].bodies.body.map((block) => block.params.text)).toEqual(['A', '']);
+  });
+
+  // 从空 body「添加子块」搜索插入：新块作为该 body 的第一个子块
+  it('从空 body 添加子块插入', async () => {
+    const { panel, port } = await renderRealPanel([
+      { type: 'control.loop', params: {}, bodies: { body: [] }, values: {} },
+    ]);
+
+    fireEvent.click(screen.getByText('添加子块'));
+    searchAndPickFirst('文本');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+
+    expect(parsed.blocks[0].bodies.body).toHaveLength(1);
+    expect(parsed.blocks[0].bodies.body[0].type).toBe('data.text');
+  });
+
+  // 从值槽「选择积木」搜索插入：新块写进该值槽的结构化子块数组
+  it('从值槽选择积木插入', async () => {
+    const { panel, port } = await renderRealPanel([
+      {
+        type: 'control.return',
+        params: {},
+        bodies: {},
+        values: { value: { kind: EventSlotKind.Blocks, blocks: [] } },
+      },
+    ]);
+
+    fireEvent.click(screen.getByText('选择积木'));
+    searchAndPickFirst('文本');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+    const slot = parsed.blocks[0].values.value;
+
+    expect(slot.kind).toBe(EventSlotKind.Blocks);
+
+    if (slot.kind === EventSlotKind.Blocks) {
+      expect(slot.blocks).toHaveLength(1);
+      expect(slot.blocks[0].type).toBe('data.text');
+    }
   });
 });
