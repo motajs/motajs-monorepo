@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 06
 current_phase_name: 事件编辑器
-current_plan: 13
+current_plan: 14
 status: executing
-stopped_at: Completed 06-12-PLAN.md
-last_updated: "2026-11-15T09:40:03.888Z"
+stopped_at: Completed 06-13-PLAN.md
+last_updated: "2026-11-15T10:02:32.084Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: d981be8a78048307cdc66867d7326a38cce6e298
+state_head: c1c3dfd54514c9cd855aebb9797bb1c2fb4bfa41
 progress:
   total_phases: 14
   completed_phases: 3
   total_plans: 267
-  completed_plans: 263
+  completed_plans: 264
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06 (事件编辑器) — EXECUTING
-Current Plan: 13
+Current Plan: 14
 Total Plans in Phase: 14
 Status: Ready to execute
 Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
@@ -258,6 +258,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P10 | 31min | 3 tasks | 11 files |
 | Phase 06 P11 | 17min | 3 tasks | 9 files |
 | Phase 06 P12 | ~35min | 3 tasks | 3 files |
+| Phase 06 P13 | 20min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -697,6 +698,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 撤销只经 IEditorPanelContext.addUndoContext，不新增第二套历史栈
 - [Phase 06]: 每次可逆编辑登记整棵中立树 before/after 快照，一次提交一条撤销
 - [Phase 06]: 切换/新建/删除事件登记 barrier: true，保存不登记；每条记录带 eventId 守卫且跨事件跳过
+- [Phase 06]: event.css 选中态用 aria-selected/aria-current 驱动，不新增类名
+- [Phase 06]: 开发宿主复制能力用 navigator.clipboard 且只在 editor-dev；editor-impl 只调注入接口
 
 ### Pending Todos
 
@@ -742,7 +745,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-15T09:40:02.250Z
-Stopped at: Completed 06-12-PLAN.md
+Last session: 2026-11-15T10:02:30.688Z
+Stopped at: Completed 06-13-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
