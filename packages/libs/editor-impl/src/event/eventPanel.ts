@@ -204,7 +204,6 @@ export class EventPanel implements IEditorPanel {
       triggerCatalogAvailable: false,
       dirty: false,
       saving: false,
-      readonly: false,
       selectedPath: null,
       viewMode: EventViewMode.Blocks,
       search: { open: false, query: '', groups: [], anchor: null },

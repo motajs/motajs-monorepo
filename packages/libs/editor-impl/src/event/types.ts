@@ -89,7 +89,14 @@ export const enum EventSearchAnchorKind {
   ValueSlot,
 }
 
-/** 行路径字符串（如 `0.1.2`），表示从根到该节点的下标链 */
+/**
+ * 行路径字符串：从根到某个节点的段链，段之间用 `.` 分隔。
+ * 数字段表示在「合并 body 序列」（父节点的全部具名子块按 schema 顺序拼成的一条序列）或值槽数组里的下标。
+ * 值槽段写成 `#<转义后的值槽 id>`，表示进入该节点的具名值槽；其后必须紧跟一个数字段表示槽内子块下标。
+ * 示例：`0`、`0.1`、`0#value.0`、`0#value.0#inner.1`。
+ * 值槽 id 写入路径前按 `%` → `%25`、`#` → `%23`、`.` → `%2E` 转义，因此路径可以按 `.` 与 `#` 无歧义拆分。
+ * 值槽段只能作为非首段出现，且只能进入 `EventSlotKind.Blocks` 的槽。
+ */
 export type EventBlockPath = string;
 
 /** 值槽的两态联合：结构化子块或手写 JS；模型层解析时先把两态并存归一为 Code */
@@ -453,6 +460,10 @@ export interface IEventSearchAnchor {
   readonly kind: EventSearchAnchorKind;
   /** 锚点关联的行路径；无关联时为 null */
   readonly targetPath: EventBlockPath | null;
+  /** 显式指定的 body id；缺省时才回退到「第一个空 body」的旧启发式 */
+  readonly bodyId?: string;
+  /** 显式指定的值槽 id；缺省时才回退到「第一个空槽」的旧启发式 */
+  readonly slotId?: string;
 }
 
 export interface IEventSearchItem {
@@ -507,8 +518,6 @@ export interface IEventPanelViewState {
   readonly dirty: boolean;
   /** 是否正在保存 */
   readonly saving: boolean;
-  /** 当前事件是否处于只读态 */
-  readonly readonly: boolean;
   /** 当前选中的积木行路径；未选中时为 null */
   readonly selectedPath: EventBlockPath | null;
   /** 当前视图 */
@@ -837,8 +846,8 @@ export interface IEventToolbarProps {
   readonly triggerOptions: readonly IEventTriggerOption[];
   /** 宿主是否提供触发器清单 */
   readonly triggerCatalogAvailable: boolean;
-  /** 当前事件是否只读 */
-  readonly readonly: boolean;
+  /** 中立结构文本当前的解析错误；非空即表示存在未应用且非法的结构文本，参与保存禁用判断 */
+  readonly textError?: string | null;
   /** 是否有未保存改动 */
   readonly dirty: boolean;
   /** 是否正在保存 */

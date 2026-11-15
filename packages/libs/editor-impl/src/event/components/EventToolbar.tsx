@@ -54,13 +54,11 @@ function createTriggerOptions(current: string, options: readonly IEventTriggerOp
 
 /**
  * 给出保存按钮的禁用原因
- * @param readonly 当前事件是否只读
  * @param saving 是否正在保存
  * @param dirty 是否有未保存改动
  * @returns 禁用原因；可保存时为 undefined
  */
-function resolveSaveDisabledReason(readonly: boolean, saving: boolean, dirty: boolean): string | undefined {
-  if (readonly) return '事件处于只读状态，无法保存。';
+function resolveSaveDisabledReason(saving: boolean, dirty: boolean): string | undefined {
   if (saving) return '正在保存，请稍候。';
   if (!dirty) return '没有未保存的改动。';
 
@@ -122,7 +120,7 @@ function renderTrigger(props: IEventToolbarProps, internal: boolean): ReactEleme
  */
 export function EventToolbar(props: IEventToolbarProps): ReactElement {
   const internal = props.id !== null && props.id.startsWith(EVENT_INTERNAL_ID_PREFIX);
-  const disabledReason = resolveSaveDisabledReason(props.readonly, props.saving, props.dirty);
+  const disabledReason = resolveSaveDisabledReason(props.saving, props.dirty);
 
   return (
     <div

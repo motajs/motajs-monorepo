@@ -152,7 +152,6 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
           trigger={state.trigger}
           triggerOptions={state.triggerOptions}
           triggerCatalogAvailable={state.triggerCatalogAvailable}
-          readonly={state.readonly}
           dirty={state.dirty}
           saving={state.saving}
           onSetTrigger={props.onSetTrigger ?? noop}

@@ -157,16 +157,14 @@ async function pickTriggerOption(label: string): Promise<void> {
  * 用默认回调渲染一个独立工具栏
  * @param dirty 是否有未保存改动
  * @param saving 是否正在保存
- * @param readonly 是否只读
  */
-function renderToolbar(dirty: boolean, saving: boolean, readonly: boolean): void {
+function renderToolbar(dirty: boolean, saving: boolean): void {
   render(
     createElement(EventToolbar, {
       id: 'custom-1',
       trigger: 'on-enter',
       triggerOptions: [{ id: 'on-enter', label: '进入地图' }],
       triggerCatalogAvailable: true,
-      readonly,
       dirty,
       saving,
       onSetTrigger: (): void => {},
@@ -178,7 +176,7 @@ function renderToolbar(dirty: boolean, saving: boolean, readonly: boolean): void
 describe('工具栏保存按钮禁用', () => {
   // 没有未保存改动时禁用，并在 title 里说明原因
   it('无脏改动时禁用保存并给出原因', () => {
-    renderToolbar(false, false, false);
+    renderToolbar(false, false);
 
     const save = screen.getByTestId('event-save');
 
@@ -188,24 +186,16 @@ describe('工具栏保存按钮禁用', () => {
 
   // 保存中禁用，并显示「正在保存…」
   it('保存中禁用保存并显示正在保存', () => {
-    renderToolbar(true, true, false);
+    renderToolbar(true, true);
 
     expect(screen.getByTestId('event-save').hasAttribute('disabled')).toBe(true);
     expect(screen.getByTestId('event-save').getAttribute('title')).toBe('正在保存，请稍候。');
     expect(screen.getByTestId('event-saving').textContent).toContain('正在保存…');
   });
 
-  // 只读时禁用保存，并在 title 里说明只读
-  it('只读时禁用保存并给出原因', () => {
-    renderToolbar(true, false, true);
-
-    expect(screen.getByTestId('event-save').hasAttribute('disabled')).toBe(true);
-    expect(screen.getByTestId('event-save').getAttribute('title')).toBe('事件处于只读状态，无法保存。');
-  });
-
   // 有脏改动且可写时保存可用，且没有禁用原因
   it('有脏改动时可保存', () => {
-    renderToolbar(true, false, false);
+    renderToolbar(true, false);
 
     const save = screen.getByTestId('event-save');
 
