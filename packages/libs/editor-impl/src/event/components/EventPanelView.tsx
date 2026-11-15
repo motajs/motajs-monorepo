@@ -101,6 +101,7 @@ function renderEventMain(state: IEventPanelViewState, props: IEventPanelViewProp
       onPickPoint={props.onPickPoint}
       onPickAsset={props.onPickAsset}
       onOpenSearch={props.onOpenSearch}
+      onMoveBlock={props.onMoveBlock}
     />
   );
 }

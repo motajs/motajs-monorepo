@@ -1,5 +1,5 @@
 import { ReactElement, useState } from 'react';
-import { EVENT_INDENT_STEP } from '../constants';
+import { EVENT_DRAG_TRANSITION_MS, EVENT_INDENT_STEP } from '../constants';
 import { flattenEventTree } from '../model';
 import {
   EventBlockPath,
@@ -239,6 +239,55 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
 export function BlockRow(props: IBlockRowProps): ReactElement {
   const row = props.row;
   const indent = row.depth * EVENT_INDENT_STEP + 8;
+  const shift = props.shiftOffset ?? 0;
+  const rowClasses = ['eevent-block-row'];
+
+  if (props.dragging === true) rowClasses.push('eevent-block-dragging');
+  if (shift !== 0) rowClasses.push('eevent-block-shifting');
+
+  const rowMotionStyle = {
+    opacity: props.dragging === true ? 0.4 : undefined,
+    transform: shift === 0 ? undefined : `translateY(${shift}px)`,
+    transition: `transform ${EVENT_DRAG_TRANSITION_MS}ms ease-out`,
+  };
+  const dragHandle = (
+    <button
+      type="button"
+      className="eevent-block-drag"
+      data-test-id={`event-block-drag-${row.path}`}
+      aria-label="拖动积木"
+      title="拖动积木"
+      disabled={props.onDragHandlePointerDown === undefined}
+      onPointerDown={(event): void => props.onDragHandlePointerDown?.(event, row.path)}
+      onKeyDown={(event): void => props.onDragHandleKeyDown?.(event, row.path)}
+      style={{
+        cursor: props.onDragHandlePointerDown === undefined ? 'default' : 'grab',
+        opacity: 0.5,
+        background: 'none',
+        border: 'none',
+        padding: 0,
+      }}
+    >
+      ⠿
+    </button>
+  );
+  const dragDescription =
+    props.dragging === true ? (
+      <span
+        className="eevent-block-drag-desc"
+        id={props.dragHintId}
+        style={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clip: 'rect(0 0 0 0)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        正在拖动，使用上下方向键可移动，Escape 取消。
+      </span>
+    ) : null;
   const guides = Array.from({ length: row.depth }, (_, level): ReactElement => (
     <span
       key={level}
@@ -261,11 +310,12 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
 
     return (
       <div
-        className="eevent-block-row eevent-block-unknown"
+        className={`${rowClasses.join(' ')} eevent-block-unknown`}
         data-test-id={`event-block-row-${row.path}`}
         role="treeitem"
         aria-level={row.depth + 1}
         aria-selected={Boolean(props.selected)}
+        aria-describedby={props.dragging === true ? props.dragHintId : undefined}
         style={{
           position: 'relative',
           display: 'flex',
@@ -275,10 +325,12 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
           paddingRight: 8,
           paddingLeft: indent,
           borderLeft: '2px solid #d46b08',
+          ...rowMotionStyle,
         }}
         onClick={(): void => props.onSelectRow?.(row.path)}
       >
         {guides}
+        {dragHandle}
         <span className="eevent-block-name" data-test-id={`event-block-unknown-${row.path}`} style={{ fontWeight: 600 }}>
           未知积木：{row.node.type}
         </span>
@@ -300,6 +352,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
         >
           {summary}
         </span>
+        {dragDescription}
       </div>
     );
   }
@@ -315,12 +368,13 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
   return (
     <>
       <div
-        className="eevent-block-row"
+        className={rowClasses.join(' ')}
         data-test-id={`event-block-row-${row.path}`}
         role="treeitem"
         aria-level={row.depth + 1}
         aria-selected={Boolean(props.selected)}
         aria-expanded={hasChildren ? expanded : undefined}
+        aria-describedby={props.dragging === true ? props.dragHintId : undefined}
         style={{
           position: 'relative',
           display: 'flex',
@@ -329,18 +383,12 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
           minHeight: 24,
           paddingRight: 8,
           paddingLeft: indent,
+          ...rowMotionStyle,
         }}
         onClick={(): void => props.onSelectRow?.(row.path)}
       >
         {guides}
-        <span
-          className="eevent-block-drag"
-          data-test-id={`event-block-drag-${row.path}`}
-          aria-label="拖动积木"
-          style={{ cursor: 'grab', opacity: 0.5 }}
-        >
-          ⠿
-        </span>
+        {dragHandle}
         {hasChildren ? (
           <button
             type="button"
@@ -375,6 +423,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
             已折叠 {collapsedCount} 个子块
           </span>
         ) : null}
+        {dragDescription}
       </div>
       {bodies
         .filter((body) => (row.node.bodies[body.id]?.length ?? 0) === 0)

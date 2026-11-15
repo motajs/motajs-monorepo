@@ -1,10 +1,107 @@
-import { describe, expect, it } from 'vitest';
+import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BlockTree } from '../components/BlockTree';
 import { canDropEventBlock, flattenEventTree } from '../model';
 import { computeEventDropTarget, resolveEventDropDepth } from '../model/drag';
 import { IEventBlockNode } from '../types';
+import { EVENT_TEST_SCHEMAS } from './fixtures';
 
-// 拖拽几何纯函数测试：行中点、16px 深度吸附、自身子树 / 隔层悬挂 / 越界非法，以及变行高。
-// 只调纯函数，不挂组件、不碰指针事件与 DOM。
+configure({ testIdAttribute: 'data-test-id' });
+
+// 拖拽测试：纯几何（行中点 / 16px 吸附 / 非法落点 / 变行高）、指针拖动（插入线 / 让位 / 自动滚动）。
+// jsdom 的 getBoundingClientRect 恒为 0，这里按 data-test-id 造矩形；PointerEvent 用 MouseEvent 顶替。
+
+/** 测试里用的一行布局：路径与高度 */
+interface IRowLayout {
+  /** 行路径 */
+  readonly path: string;
+  /** 行高像素 */
+  readonly height: number;
+}
+
+interface IRectLike {
+  /** 左上角横坐标 */
+  readonly x: number;
+  /** 左上角纵坐标 */
+  readonly y: number;
+  /** 宽 */
+  readonly width: number;
+  /** 高 */
+  readonly height: number;
+  /** 上边 */
+  readonly top: number;
+  /** 左边 */
+  readonly left: number;
+  /** 右边 */
+  readonly right: number;
+  /** 下边 */
+  readonly bottom: number;
+  /** 序列化替身 */
+  toJSON(): Record<string, never>;
+}
+
+/**
+ * 造一个矩形替身
+ * @param top 上边
+ * @param bottom 下边
+ * @returns 矩形替身
+ */
+function makeRect(top: number, bottom: number): IRectLike {
+  return {
+    x: 0,
+    y: top,
+    width: 400,
+    height: bottom - top,
+    top,
+    left: 0,
+    right: 400,
+    bottom,
+    toJSON: (): Record<string, never> => ({}),
+  };
+}
+
+/**
+ * 把矩形替身当作 DOMRect 交给实现
+ * @param top 上边
+ * @param bottom 下边
+ * @returns DOMRect 形状的矩形
+ */
+function makeDomRect(top: number, bottom: number): DOMRect {
+  return makeRect(top, bottom);
+}
+
+/**
+ * 按行布局给树容器与每行一个递增矩形；行首留 8px 内边距
+ * @param layout 行路径与高度
+ */
+function stubRects(layout: readonly IRowLayout[]): void {
+  const indexByPath = new Map<string, number>(layout.map((row, index) => [row.path, index]));
+  const tops: number[] = [];
+  let cursor = 8;
+
+  for (const row of layout) {
+    tops.push(cursor);
+    cursor += row.height;
+  }
+
+  const containerBottom = cursor + 8;
+
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
+    const testId = this.getAttribute('data-test-id') ?? '';
+
+    if (testId === 'event-block-tree') return makeDomRect(0, containerBottom);
+
+    const match = /^event-block-row-(.+)$/.exec(testId);
+
+    if (match !== null) {
+      const index = indexByPath.get(match[1]);
+
+      if (index !== undefined) return makeDomRect(tops[index], tops[index] + layout[index].height);
+    }
+
+    return makeDomRect(0, 0);
+  });
+}
 
 /**
  * 造一个叶子文本块
@@ -22,6 +119,16 @@ function textBlock(text: string): IEventBlockNode {
 function threeTextBlocks(): readonly IEventBlockNode[] {
   return [textBlock('A'), textBlock('B'), textBlock('C')];
 }
+
+beforeEach((): void => {
+  // jsdom 没有 PointerEvent：用 MouseEvent 顶上，测试才能带 clientX / clientY 触发拖动
+  Object.defineProperty(window, 'PointerEvent', { configurable: true, writable: true, value: MouseEvent });
+});
+
+afterEach((): void => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('拖拽几何纯函数', () => {
   // 指针落在行上半 → 插入到该行之前；落在下半 → 插入到该行之后
@@ -81,5 +188,149 @@ describe('拖拽几何纯函数', () => {
 
     expect(computeEventDropTarget(rows, [28, 24, 28], 30, 0, 0, '0')).toMatchObject({ index: 1, top: 28 });
     expect(computeEventDropTarget(rows, [28, 24, 28], 55, 0, 0, '0')).toMatchObject({ index: 2, top: 52 });
+  });
+});
+
+describe('指针拖动', () => {
+  // 按下手柄即标记被拖行 40% 不透明与拖动类名
+  it('按下手柄标记被拖行', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={vi.fn()} />);
+
+    fireEvent.pointerDown(screen.getByTestId('event-block-drag-0'), { clientY: 18, clientX: 0, pointerId: 1 });
+
+    const row = screen.getByTestId('event-block-row-0');
+
+    expect(row.classList.contains('eevent-block-dragging')).toBe(true);
+    expect(row.style.opacity).toBe('0.4');
+  });
+
+  // 拖到行下方出现插入线，让位行用 translateY；松手只上报一次 onMoveBlock
+  it('拖动到目标位置松手上报一次并清掉视觉状态', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onMoveBlock = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={onMoveBlock} />);
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 56, clientX: 0, pointerId: 1 });
+
+    expect(screen.getByTestId('event-block-insert')).not.toBeNull();
+    expect(screen.getByTestId('event-block-row-1').classList.contains('eevent-block-shifting')).toBe(true);
+
+    fireEvent.pointerUp(handle(), { clientY: 56, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlock).toHaveBeenCalledTimes(1);
+    expect(onMoveBlock).toHaveBeenCalledWith('0', 2, 0);
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+    expect(screen.getByTestId('event-block-row-0').classList.contains('eevent-block-dragging')).toBe(false);
+  });
+
+  // 非法落点：插入线变 Muted（data-invalid），松手不写模型
+  it('非法落点松手不写模型', () => {
+    const rows = flattenEventTree([
+      { type: 'control.if', params: {}, bodies: { then: [textBlock('x')] }, values: {} },
+      textBlock('y'),
+    ]);
+    const onMoveBlock = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '0.0', height: 24 },
+      { path: '1', height: 24 },
+    ]);
+    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={onMoveBlock} />);
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: 24, pointerId: 1 });
+
+    expect(screen.getByTestId('event-block-insert').getAttribute('data-invalid')).toBe('true');
+
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: 24, pointerId: 1 });
+
+    expect(onMoveBlock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+  });
+
+  // 原地松手视为无变化，不写模型
+  it('原地松手不写模型', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onMoveBlock = vi.fn();
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={onMoveBlock} />);
+
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlock).not.toHaveBeenCalled();
+  });
+
+  // pointercancel 取消拖动，不写模型
+  it('pointercancel 取消拖动', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onMoveBlock = vi.fn();
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={onMoveBlock} />);
+
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 56, clientX: 0, pointerId: 1 });
+    fireEvent.pointerCancel(screen.getByTestId('event-block-tree'), { pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 56, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlock).not.toHaveBeenCalled();
+  });
+
+  // 自动滚动在拖动时请求动画帧，卸载后取消
+  it('自动滚动在卸载后取消动画帧', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((): number => 1);
+    const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((): void => {});
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+
+    const { unmount } = render(
+      <BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={vi.fn()} />,
+    );
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 85, clientX: 0, pointerId: 1 });
+
+    expect(raf).toHaveBeenCalled();
+
+    unmount();
+
+    expect(caf).toHaveBeenCalled();
   });
 });

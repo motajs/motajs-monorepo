@@ -1,5 +1,6 @@
 import { PanelCloseChoice } from '@motajs/editor-core';
 import { Store } from '@tanstack/store';
+import { KeyboardEvent, PointerEvent } from 'react';
 import { IAssetPickerOpener, ICopyCapability, IPointSelectOpener } from '../react/capabilities';
 
 // 事件编辑器的域类型：中立树、积木注册表、事件集端口、双向转译器、只读查询面、注入能力、
@@ -1066,6 +1067,27 @@ export interface IBlockRowProps {
    * @param path 要删除的行路径
    */
   onDeleteBlock?(path: EventBlockPath): void;
+
+  /** 该行是否正在被拖动；为 true 时行保持原位并以 40% 不透明度显示 */
+  readonly dragging?: boolean;
+  /** 让位位移像素：正数向下、负数向上；缺省 0 表示不位移 */
+  readonly shiftOffset?: number;
+  /** 拖动进行时该行 `aria-describedby` 指向的隐藏说明元素 id */
+  readonly dragHintId?: string;
+
+  /**
+   * 从拖拽手柄按下指针开始拖动
+   * @param event 指针按下事件
+   * @param path 该行路径
+   */
+  onDragHandlePointerDown?(event: PointerEvent<HTMLElement>, path: EventBlockPath): void;
+
+  /**
+   * 在拖拽手柄上按键做键盘重排
+   * @param event 键盘事件
+   * @param path 该行路径
+   */
+  onDragHandleKeyDown?(event: KeyboardEvent<HTMLElement>, path: EventBlockPath): void;
 }
 
 export interface IBlockParamProps {
