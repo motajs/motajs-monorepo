@@ -1,4 +1,10 @@
-import { IEditorPanel, IEditorPanelContext, IEditorPanelFactoryParam, PanelCloseChoice } from '@motajs/editor-core';
+import {
+  IEditorPanel,
+  IEditorPanelContext,
+  IEditorPanelFactoryParam,
+  IUndoContext,
+  PanelCloseChoice,
+} from '@motajs/editor-core';
 import { Store } from '@tanstack/store';
 import { createElement, FC } from 'react';
 import { EventPanelView } from './components';
@@ -26,6 +32,7 @@ import {
   EventViewMode,
   IEventBlockNode,
   IEventBlockSchema,
+  IEventBarrierData,
   IEventCatalog,
   IEventEditorCapabilities,
   IEventMeta,
@@ -93,6 +100,45 @@ function createBlockNode(schema: IEventBlockSchema): IEventBlockNode {
   for (const body of schema.bodies ?? []) bodies[body.id] = [];
 
   return { type: schema.type, params, bodies, values: {} };
+}
+
+/**
+ * 判断一个未知值是否是中立事件快照
+ * @param value 待判断的值
+ * @returns 形状符合中立事件时为 true
+ */
+function isNeutralEventSnapshot(value: unknown): value is INeutralEvent {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('version' in value) || typeof value.version !== 'number') return false;
+  if (!('trigger' in value) || typeof value.trigger !== 'string') return false;
+
+  return 'blocks' in value && Array.isArray(value.blocks);
+}
+
+/**
+ * 判断一个未知值是否是积木类编辑的撤销载荷
+ * @param value 待判断的值
+ * @returns 形状符合整树快照载荷时为 true
+ */
+function isEventUndoSnapshotData(value: unknown): value is IEventUndoData {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('eventId' in value) || typeof value.eventId !== 'string') return false;
+  if (!('before' in value) || !isNeutralEventSnapshot(value.before)) return false;
+
+  return 'after' in value && isNeutralEventSnapshot(value.after);
+}
+
+/**
+ * 判断一个未知值是否是触发器修改的撤销载荷
+ * @param value 待判断的值
+ * @returns 形状符合触发器前后字符串载荷时为 true
+ */
+function isEventTriggerUndoSnapshotData(value: unknown): value is IEventTriggerUndoData {
+  if (typeof value !== 'object' || value === null) return false;
+  if (!('eventId' in value) || typeof value.eventId !== 'string') return false;
+  if (!('before' in value) || typeof value.before !== 'string') return false;
+
+  return 'after' in value && typeof value.after === 'string';
 }
 
 export class EventPanel implements IEditorPanel {
@@ -299,6 +345,88 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
+   * 登记一条不可撤销的屏障：撤销碰到即停，不跳过它
+   * @param eventId 屏障归属的事件 id；缺省表示全局屏障
+   */
+  private registerBarrier(eventId?: string): void {
+    const data: IEventBarrierData = eventId === undefined ? {} : { eventId };
+
+    this.context.addUndoContext(this, { type: EventUndoType.Barrier, data, barrier: true });
+  }
+
+  /**
+   * 把整棵中立树设回某个快照，并重算行、脏状态与选中行
+   * @param next 要恢复的中立树快照
+   */
+  private applySnapshot(next: INeutralEvent): void {
+    const serialized = serializeNeutralEvent(next);
+    const rows = flattenEventTree(next.blocks);
+    const selected = this.store.state.selectedPath;
+
+    this.neutral = next;
+    this.textBaseline = serialized;
+    this.publish({
+      rows,
+      trigger: next.trigger,
+      dirty: this.computeDirty(serialized),
+      textDraft: serialized,
+      textError: null,
+    });
+
+    if (selected !== null && !rows.some((row) => row.path === selected)) this.selectRow(null);
+  }
+
+  /**
+   * 把当前事件的触发器设回某个值，并重算脏状态与文本草稿
+   * @param trigger 要恢复的触发器字符串 id
+   */
+  private applyTrigger(trigger: string): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger, blocks: neutral.blocks };
+    const serialized = serializeNeutralEvent(next);
+
+    this.neutral = next;
+    this.textBaseline = serialized;
+    this.publish({ trigger, dirty: this.computeDirty(serialized), textDraft: serialized, textError: null });
+  }
+
+  /**
+   * 按撤销记录类型分派：整树快照类恢复中立树，触发器类恢复触发器，屏障不套用
+   * @param context 撤销 / 重做上下文
+   * @param useBefore 真表示撤销（取 before），假表示重做（取 after）
+   */
+  private applyUndoContext(context: IUndoContext<unknown>, useBefore: boolean): void {
+    switch (context.type) {
+      case EventUndoType.Insert:
+      case EventUndoType.Delete:
+      case EventUndoType.Move:
+      case EventUndoType.Param:
+      case EventUndoType.Code:
+      case EventUndoType.ReplaceTree: {
+        if (!isEventUndoSnapshotData(context.data)) return;
+        if (context.data.eventId !== this.currentEventId) return;
+
+        this.applySnapshot(useBefore ? context.data.before : context.data.after);
+
+        return;
+      }
+      case EventUndoType.Trigger: {
+        if (!isEventTriggerUndoSnapshotData(context.data)) return;
+        if (context.data.eventId !== this.currentEventId) return;
+
+        this.applyTrigger(useBefore ? context.data.before : context.data.after);
+
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  /**
    * 记录打开参数里的目标事件 id，initialize 时优先打开它
    * @param target 打开参数里的目标
    */
@@ -476,6 +604,7 @@ export class EventPanel implements IEditorPanel {
       return;
     }
 
+    this.registerBarrier(id);
     this.cancelCreate();
     await this.refreshEventList();
     await this.openEvent(id);
@@ -522,6 +651,7 @@ export class EventPanel implements IEditorPanel {
       return;
     }
 
+    this.registerBarrier(target);
     this.cancelDelete();
 
     const wasCurrent = this.currentEventId === target;
@@ -582,7 +712,9 @@ export class EventPanel implements IEditorPanel {
    * @returns 打开完成的 Promise
    */
   async openEvent(id: string): Promise<void> {
-    if (id !== this.currentEventId && this.isDirty()) {
+    const switching = id !== this.currentEventId;
+
+    if (switching && this.isDirty()) {
       const choice = await this.requestSwitchChoice();
 
       if (choice === PanelCloseChoice.Cancel) return;
@@ -606,6 +738,8 @@ export class EventPanel implements IEditorPanel {
       if (!result.ok || result.value === undefined) throw new Error(describeTranslateDiagnostics(result.diagnostics));
 
       const neutral = normalizeNeutralEvent(result.value);
+
+      if (switching) this.registerBarrier(id);
 
       this.currentEventId = id;
       this.neutral = neutral;
@@ -1308,14 +1442,20 @@ export class EventPanel implements IEditorPanel {
   async onUpdateResource(): Promise<void> {}
 
   /**
-   * 撤销；真正的分派留给后续计划在原位补齐
-   * @returns 空 Promise
+   * 撤销：按记录类型分派，跨事件时直接跳过，屏障不套用
+   * @param context 撤销上下文
+   * @returns 撤销完成的 Promise
    */
-  async undo(): Promise<void> {}
+  async undo(context: IUndoContext<unknown>): Promise<void> {
+    this.applyUndoContext(context, true);
+  }
 
   /**
-   * 重做；真正的分派留给后续计划在原位补齐
-   * @returns 空 Promise
+   * 重做：按记录类型分派，跨事件时直接跳过，屏障不套用
+   * @param context 重做上下文
+   * @returns 重做完成的 Promise
    */
-  async redo(): Promise<void> {}
+  async redo(context: IUndoContext<unknown>): Promise<void> {
+    this.applyUndoContext(context, false);
+  }
 }
