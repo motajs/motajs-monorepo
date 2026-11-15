@@ -25,6 +25,17 @@ interface IEventNodeLocation {
   readonly index: number;
 }
 
+interface IEventMoveTarget {
+  /** 目标父节点本身；根层为 null */
+  readonly parent: IEventBlockNode | null;
+  /** 目标父节点的路径；根层为 null */
+  readonly parentPath: EventBlockPath | null;
+  /** 目标 body id；根层为 null */
+  readonly bodyId: string | null;
+  /** 目标下标（该容器内、尚未扣除被移除的源节点） */
+  readonly index: number;
+}
+
 interface IEventFlattenTask {
   /** 当前节点 */
   readonly node: IEventBlockNode;
@@ -240,6 +251,51 @@ function findBodyOfChild(node: IEventBlockNode, child: IEventBlockNode): string 
 }
 
 /**
+ * 统计整棵树的节点总数（含 body 子块与结构化值槽子块），用显式栈遍历
+ * @param blocks 根块数组
+ * @returns 节点总数
+ */
+function countEventNodes(blocks: readonly IEventBlockNode[]): number {
+  let count = 0;
+  const stack: IEventBlockNode[] = [...blocks];
+
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    count += 1;
+
+    for (const bodyId of Object.keys(node.bodies)) {
+      for (const child of node.bodies[bodyId]) stack.push(child);
+    }
+
+    for (const slotId of Object.keys(node.values)) {
+      const slot = node.values[slotId];
+
+      if (slot.kind !== EventSlotKind.Blocks) continue;
+
+      for (const child of slot.blocks) stack.push(child);
+    }
+  }
+
+  return count;
+}
+
+/**
+ * 按对象身份找回节点路径（只走 body 子块；值槽路径解析不在本文件职责内）
+ * @param blocks 根块数组
+ * @param target 目标节点
+ * @returns 该节点的路径；不在当前树的 body 子块里时为 null
+ */
+function findEventNodePath(blocks: readonly IEventBlockNode[], target: IEventBlockNode): EventBlockPath | null {
+  const rows = flattenEventTree(blocks);
+
+  for (const row of rows) {
+    if (row.node === target) return row.path;
+  }
+
+  return null;
+}
+
+/**
  * 把「压平行下标 + 目标深度」换算成目标容器与下标
  * @param blocks 根块数组
  * @param toIndex 插入位置在压平行里的下标
@@ -250,7 +306,7 @@ function resolveMoveTarget(
   blocks: readonly IEventBlockNode[],
   toIndex: number,
   toDepth: number,
-): IEventNodeLocation | null {
+): IEventMoveTarget | null {
   if (!Number.isFinite(toIndex) || !Number.isFinite(toDepth) || toDepth < 0) return null;
 
   const rows = flattenEventTree(blocks);
@@ -262,7 +318,7 @@ function resolveMoveTarget(
       if (rows[rowIndex].parentPath === null) index += 1;
     }
 
-    return { parentPath: null, bodyId: null, index };
+    return { parent: null, parentPath: null, bodyId: null, index };
   }
 
   let parentRowIndex = -1;
@@ -313,7 +369,7 @@ function resolveMoveTarget(
     if (bodyContains(parent, bodyId, row.node)) index += 1;
   }
 
-  return { parentPath: parentRow.path, bodyId, index };
+  return { parent, parentPath: parentRow.path, bodyId, index };
 }
 
 /**
@@ -523,7 +579,26 @@ export function moveEventBlock(
   const without = removeNodeAtPath(blocks, segments);
   if (node === null || without === null) return blocks;
 
-  return insertEventBlock(without, node, target.parentPath, target.bodyId, destinationIndex);
+  let parentPath: EventBlockPath | null = null;
+
+  if (target.parent !== null) {
+    const relocated = findEventNodePath(without, target.parent);
+
+    if (relocated !== null) {
+      parentPath = relocated;
+    } else if (target.parentPath !== null && findEventBlock(without, target.parentPath) !== null) {
+      // 移除源节点会克隆它路径上的祖先，目标父正好是祖先时按身份找不回；祖先自身路径不变，改按路径兜底
+      parentPath = target.parentPath;
+    } else {
+      return blocks;
+    }
+  }
+
+  const result = insertEventBlock(without, node, parentPath, target.bodyId, destinationIndex);
+
+  if (countEventNodes(result) !== countEventNodes(blocks)) return blocks;
+
+  return result;
 }
 
 /**
