@@ -992,6 +992,8 @@ export interface IBlockRowProps {
   readonly row: IEventFlattenedRow;
   /** 该行的积木 schema；未注册时为 null */
   readonly schema: IEventBlockSchema | null;
+  /** schema 快照，供结构化值槽递归渲染子块；缺省时子块按未知块兜底 */
+  readonly schemas?: readonly IEventBlockSchema[];
 
   /**
    * 提交一个标量参数
