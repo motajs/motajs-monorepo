@@ -51,6 +51,19 @@ import {
 // 事件面板的数据层：全部事件集读写只经 IEventSetPort / IEventTranslator / IBlockRegistry 三个注入面。
 // 可变状态只放实例字段；模块级只有 import 与纯函数，不 import 其它能力目录，也不读取文件或宿主类型。
 
+/** 内部事件触发器被文本应用拦下时的提示文案 */
+const INTERNAL_TRIGGER_APPLY_NOTICE = '内部事件触发器不可修改，已按原触发器应用。';
+
+/** 内部事件触发器被保存拦下时的提示文案 */
+const INTERNAL_TRIGGER_SAVE_NOTICE = '内部事件触发器不可修改，已拒绝保存。';
+
+interface ITextApplyResult {
+  /** 是否成功把文本替换进积木树 */
+  readonly ok: boolean;
+  /** 内部事件的触发器是否被守卫拦下 */
+  readonly triggerRejected: boolean;
+}
+
 /**
  * 把未知错误折叠成可显示的纯文本
  * @param error 抛出的错误
@@ -766,6 +779,16 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
+   * 判断当前打开的事件是否是内部事件
+   * @returns 当前事件 id 以内部前缀开头时为 true
+   */
+  private isInternalEvent(): boolean {
+    const eventId = this.currentEventId;
+
+    return eventId !== undefined && eventId.startsWith(EVENT_INTERNAL_ID_PREFIX);
+  }
+
+  /**
    * 显式保存：无脏短路；转译失败拒绝保存；成功把当前树设为基线
    * @returns 保存成功（或本来就没有改动）时为 true
    */
@@ -777,12 +800,21 @@ export class EventPanel implements IEditorPanel {
     if (this.neutral === undefined || id === undefined) return false;
 
     if (this.store.state.viewMode === EventViewMode.Neutral && this.store.state.textDraft !== this.textBaseline) {
-      if (!this.applyTextDraftCore()) return false;
+      if (!this.applyTextDraftCore().ok) return false;
     }
 
     const neutral = this.neutral;
 
     if (neutral === undefined) return false;
+
+    const baseline = this.baseline;
+
+    if (this.isInternalEvent() && baseline !== undefined && neutral.trigger !== baseline.trigger) {
+      this.publish({ notice: INTERNAL_TRIGGER_SAVE_NOTICE });
+
+      return false;
+    }
+
     if (!this.isDirty()) return true;
 
     const result = this.capabilities.translator.toReal(neutral);
@@ -894,23 +926,25 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 把当前文本草稿解析并替换进积木树；失败只写错误、保留文本与树
-   * @returns 解析并替换成功时为 true
+   * 把当前文本草稿解析并替换进积木树；内部事件保留原触发器；失败只写错误、保留文本与树
+   * @returns 是否替换成功，以及触发器是否被内部事件守卫拦下
    */
-  private applyTextDraftCore(): boolean {
+  private applyTextDraftCore(): ITextApplyResult {
     const neutral = this.neutral;
 
-    if (neutral === undefined) return false;
+    if (neutral === undefined) return { ok: false, triggerRejected: false };
 
     const result = parseNeutralEvent(this.store.state.textDraft);
 
     if (!result.ok || result.value === undefined) {
       this.publish({ textError: `结构文本无法解析：${result.error ?? '未知原因'}。修正后才能应用到积木。` });
 
-      return false;
+      return { ok: false, triggerRejected: false };
     }
 
-    const next = result.value;
+    const parsed = result.value;
+    const triggerRejected = this.isInternalEvent() && parsed.trigger !== neutral.trigger;
+    const next = triggerRejected ? { ...parsed, trigger: neutral.trigger } : parsed;
     const serialized = serializeNeutralEvent(next);
 
     this.neutral = next;
@@ -921,9 +955,10 @@ export class EventPanel implements IEditorPanel {
       rows: flattenEventTree(next.blocks),
       trigger: next.trigger,
       dirty: this.computeDirty(serialized),
+      notice: triggerRejected ? INTERNAL_TRIGGER_APPLY_NOTICE : null,
     });
 
-    return true;
+    return { ok: true, triggerRejected };
   }
 
   /**
@@ -934,13 +969,16 @@ export class EventPanel implements IEditorPanel {
     const before = this.neutral;
     const applied = this.applyTextDraftCore();
 
-    if (!applied) return false;
+    if (!applied.ok) return false;
 
     const after = this.neutral;
 
     if (before !== undefined && after !== undefined) this.recordEdit(EventUndoType.ReplaceTree, before, after);
 
-    this.publish({ viewMode: EventViewMode.Blocks, notice: '已应用到积木' });
+    this.publish({
+      viewMode: EventViewMode.Blocks,
+      notice: applied.triggerRejected ? INTERNAL_TRIGGER_APPLY_NOTICE : '已应用到积木',
+    });
 
     return true;
   }
@@ -1016,7 +1054,7 @@ export class EventPanel implements IEditorPanel {
     if (mode === current) return;
 
     if (current === EventViewMode.Neutral) {
-      if (this.store.state.textDraft !== this.textBaseline && !this.applyTextDraftCore()) return;
+      if (this.store.state.textDraft !== this.textBaseline && !this.applyTextDraftCore().ok) return;
     }
 
     if (mode === EventViewMode.Neutral) {
