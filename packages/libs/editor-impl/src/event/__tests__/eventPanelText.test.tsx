@@ -81,6 +81,14 @@ function textDraftOf(text: string): string {
   return JSON.stringify({ version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks: [textBlock(text)] }, null, 2);
 }
 
+/**
+ * 造一份只把触发器改成 `on-leave` 的中立结构文本，块内容与基线相同
+ * @returns 严格 JSON 文本
+ */
+function triggerChangedDraft(): string {
+  return JSON.stringify({ version: EVENT_NEUTRAL_VERSION, trigger: 'on-leave', blocks: [textBlock('hello')] }, null, 2);
+}
+
 /** 测试用的面板、端口与转译器 */
 interface ITextHarness {
   /** 已初始化的面板 */
@@ -532,5 +540,94 @@ describe('面板级错误与搜索接线', () => {
     });
 
     expect(harness.panel['store'].state.rows.length).toBe(2);
+  });
+});
+
+describe('内部事件触发器守卫', () => {
+  // 中立文本改触发器后应用：保留原触发器、给出提示、草稿回到与基线一致的未脏状态
+  it('应用内部事件文本时保留原触发器并提示不可修改', async () => {
+    const harness = await start({ records: [createRecord('@internal/demo', 'on-enter')], targetEventId: '@internal/demo' });
+
+    await openNeutralView(harness);
+    changeText(triggerChangedDraft());
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-text-apply'));
+    });
+
+    const state = harness.panel['store'].state;
+
+    expect(state.trigger).toBe('on-enter');
+    expect(state.notice).toContain('内部事件触发器不可修改');
+    expect(state.dirty).toBe(false);
+    expect(state.textDraft).toContain('on-enter');
+    expect(state.textDraft).not.toContain('on-leave');
+  });
+
+  // 从中立结构直接切到真实格式：同样应用草稿并保留原触发器
+  it('切到真实格式时保留内部事件原触发器', async () => {
+    const harness = await start({ records: [createRecord('@internal/demo', 'on-enter')], targetEventId: '@internal/demo' });
+
+    await openNeutralView(harness);
+    changeText(triggerChangedDraft());
+    await openRealView(harness);
+
+    const state = harness.panel['store'].state;
+
+    expect(state.trigger).toBe('on-enter');
+    expect(state.realText).toContain('on-enter');
+    expect(state.realText).not.toContain('on-leave');
+  });
+
+  // 保存后端口记录触发器不变
+  it('保存后端口记录触发器不变', async () => {
+    const harness = await start({ records: [createRecord('@internal/demo', 'on-enter')], targetEventId: '@internal/demo' });
+
+    await openNeutralView(harness);
+    changeText(triggerChangedDraft());
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-text-apply'));
+    });
+
+    let saved = false;
+
+    await act(async (): Promise<void> => {
+      saved = await harness.panel.save();
+    });
+
+    const record = await harness.port.read('@internal/demo');
+
+    expect(saved).toBe(true);
+    expect(record?.trigger).toBe('on-enter');
+    expect(record?.data).toMatchObject({ trigger: 'on-enter' });
+  });
+
+  // 保存守卫直接拒绝被改写的内部触发器：不经过文本应用，第二道防线仍生效
+  it('保存守卫直接拒绝被改写的内部触发器', async () => {
+    const harness = await start({ records: [createRecord('@internal/demo', 'on-enter')], targetEventId: '@internal/demo' });
+    const neutral = harness.panel['neutral'];
+
+    if (neutral === undefined) throw new Error('内部事件没有打开中立树');
+
+    const next: INeutralEvent = { ...neutral, trigger: 'on-leave' };
+    const serialized = serializeNeutralEvent(next);
+
+    harness.panel['neutral'] = next;
+    harness.panel['textDraft'] = serialized;
+    harness.panel['textBaseline'] = serialized;
+
+    let saved = true;
+
+    await act(async (): Promise<void> => {
+      saved = await harness.panel.save();
+    });
+
+    const record = await harness.port.read('@internal/demo');
+
+    expect(saved).toBe(false);
+    expect(harness.panel['store'].state.notice).toContain('内部事件触发器不可修改，已拒绝保存');
+    expect(record?.trigger).toBe('on-enter');
+    expect(record?.data).toEqual(createRecord('@internal/demo', 'on-enter').data);
   });
 });
