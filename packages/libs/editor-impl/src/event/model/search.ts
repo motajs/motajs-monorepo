@@ -1,9 +1,14 @@
+import { EVENT_BUILTIN_CATEGORIES } from '../constants';
 import {
   EventBlockPath,
   EventSearchAnchorKind,
+  EventSlotKind,
+  IEventBlockNode,
   IEventBlockSchema,
   IEventFlattenedRow,
   IEventSearchGroup,
+  IEventSearchItem,
+  IEventSlot,
 } from '../types';
 
 // 积木搜索纯函数：按名称 / 类型 id / 关键字过滤、按分类分组、切出高亮片段、把插入锚点换算成插入位置。
@@ -29,6 +34,58 @@ interface IEventInsertLocation {
   readonly slotId: string | null;
 }
 
+/** 缺失分类的兜底分组名 */
+const EVENT_SEARCH_OTHER_CATEGORY = '其他';
+
+/**
+ * 判断 schema 是否命中查询串：名称 / 类型 id / 关键字任一包含即可
+ * @param schema 积木说明书
+ * @param needle 已转小写的查询串
+ * @returns 命中时为 true
+ */
+function matchesQuery(schema: IEventBlockSchema, needle: string): boolean {
+  if (schema.label.toLowerCase().includes(needle)) return true;
+  if (schema.type.toLowerCase().includes(needle)) return true;
+
+  return (schema.keywords ?? []).some((keyword) => keyword.toLowerCase().includes(needle));
+}
+
+/**
+ * 按路径查找压平行
+ * @param rows 当前树的压平行
+ * @param path 行路径
+ * @returns 对应行；不存在时为 undefined
+ */
+function findRow(rows: readonly IEventFlattenedRow[], path: EventBlockPath): IEventFlattenedRow | undefined {
+  return rows.find((row) => row.path === path);
+}
+
+/**
+ * 在父节点的 body 表里按对象身份找到子块所在的 body id
+ * @param parent 父节点
+ * @param child 子节点
+ * @returns body id；不在任何 body 里时为 null
+ */
+function findBodyIdOfChild(parent: IEventBlockNode, child: IEventBlockNode): string | null {
+  for (const bodyId of Object.keys(parent.bodies)) {
+    if (parent.bodies[bodyId].includes(child)) return bodyId;
+  }
+
+  return null;
+}
+
+/**
+ * 判断一个值槽是否已经填了内容
+ * @param slot 值槽；未声明时为 undefined
+ * @returns 手写 JS 或非空子块数组时为 true
+ */
+function isSlotFilled(slot: IEventSlot | undefined): boolean {
+  if (slot === undefined) return false;
+  if (slot.kind === EventSlotKind.Code) return true;
+
+  return slot.blocks.length > 0;
+}
+
 /**
  * 按名称 / 类型 id / 关键字过滤 schema，大小写不敏感
  * @param schemas 注册表 schema 快照
@@ -39,7 +96,11 @@ export function filterEventBlockSchemas(
   schemas: readonly IEventBlockSchema[],
   query: string,
 ): readonly IEventBlockSchema[] {
-  return schemas;
+  const needle = query.trim().toLowerCase();
+
+  if (needle === '') return schemas;
+
+  return schemas.filter((schema) => matchesQuery(schema, needle));
 }
 
 /**
@@ -52,7 +113,38 @@ export function groupEventSearchItems(
   schemas: readonly IEventBlockSchema[],
   query: string,
 ): readonly IEventSearchGroup[] {
-  return [];
+  const buckets = new Map<string, IEventSearchItem[]>();
+  const seenCategories: string[] = [];
+
+  for (const schema of filterEventBlockSchemas(schemas, query)) {
+    const category = schema.category ?? EVENT_SEARCH_OTHER_CATEGORY;
+    let items = buckets.get(category);
+
+    if (items === undefined) {
+      items = [];
+      buckets.set(category, items);
+      seenCategories.push(category);
+    }
+
+    items.push({ type: schema.type, label: schema.label, category: schema.category ?? null });
+  }
+
+  const orderedCategories: string[] = [];
+
+  for (const category of EVENT_BUILTIN_CATEGORIES) {
+    if (buckets.has(category)) orderedCategories.push(category);
+  }
+
+  for (const category of seenCategories) {
+    if (EVENT_BUILTIN_CATEGORIES.includes(category)) continue;
+    if (category === EVENT_SEARCH_OTHER_CATEGORY) continue;
+
+    orderedCategories.push(category);
+  }
+
+  if (buckets.has(EVENT_SEARCH_OTHER_CATEGORY)) orderedCategories.push(EVENT_SEARCH_OTHER_CATEGORY);
+
+  return orderedCategories.map((key) => ({ key, label: key, items: buckets.get(key)! }));
 }
 
 /**
@@ -62,7 +154,30 @@ export function groupEventSearchItems(
  * @returns 文本片段数组
  */
 export function highlightEventSearchLabel(label: string, query: string): readonly IEventSearchLabelFragment[] {
-  return [{ text: label, matched: false }];
+  const needle = query.trim().toLowerCase();
+  const fragments: IEventSearchLabelFragment[] = [];
+
+  if (needle === '') {
+    if (label.length > 0) fragments.push({ text: label, matched: false });
+
+    return fragments;
+  }
+
+  const haystack = label.toLowerCase();
+  let cursor = 0;
+  let index = haystack.indexOf(needle);
+
+  while (index >= 0) {
+    if (index > cursor) fragments.push({ text: label.slice(cursor, index), matched: false });
+
+    fragments.push({ text: label.slice(index, index + needle.length), matched: true });
+    cursor = index + needle.length;
+    index = haystack.indexOf(needle, cursor);
+  }
+
+  if (cursor < label.length) fragments.push({ text: label.slice(cursor), matched: false });
+
+  return fragments;
 }
 
 /**
@@ -79,5 +194,53 @@ export function resolveEventInsertAnchor(
   kind: EventSearchAnchorKind,
   targetPath?: EventBlockPath,
 ): IEventInsertLocation | null {
-  return null;
+  if (kind === EventSearchAnchorKind.AfterRow) {
+    const row = selectedPath === null ? undefined : findRow(rows, selectedPath);
+
+    if (row === undefined) {
+      const rootCount = rows.filter((candidate) => candidate.parentPath === null).length;
+
+      return { parentPath: null, bodyId: null, index: rootCount, slotId: null };
+    }
+
+    if (row.parentPath === null) {
+      return { parentPath: null, bodyId: null, index: row.indexInParent + 1, slotId: null };
+    }
+
+    const parent = findRow(rows, row.parentPath);
+
+    if (parent === undefined) return null;
+
+    const bodyId = findBodyIdOfChild(parent.node, row.node);
+
+    if (bodyId === null) return null;
+
+    return { parentPath: row.parentPath, bodyId, index: row.indexInParent + 1, slotId: null };
+  }
+
+  if (targetPath === undefined) return null;
+
+  const target = findRow(rows, targetPath);
+
+  if (target === undefined) return null;
+
+  if (kind === EventSearchAnchorKind.BodyEnd) {
+    const bodyIds = Object.keys(target.node.bodies);
+
+    if (bodyIds.length === 0) return null;
+
+    const emptyBodyId = bodyIds.find((bodyId) => target.node.bodies[bodyId].length === 0);
+    const bodyId = emptyBodyId ?? bodyIds[bodyIds.length - 1];
+
+    return { parentPath: target.path, bodyId, index: target.node.bodies[bodyId].length, slotId: null };
+  }
+
+  const slotIds = Object.keys(target.node.values);
+
+  if (slotIds.length === 0) return null;
+
+  const emptySlotId = slotIds.find((slotId) => !isSlotFilled(target.node.values[slotId]));
+  const slotId = emptySlotId ?? slotIds[0];
+
+  return { parentPath: target.path, bodyId: null, index: 0, slotId };
 }

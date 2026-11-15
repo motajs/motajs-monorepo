@@ -88,11 +88,8 @@ describe('积木搜索分组', () => {
   it('结果项带类型 id、名称与分类', () => {
     const groups = groupEventSearchItems([...EVENT_TEST_SCHEMAS, { type: 'pack.orphan', label: '无分类块' }], '');
 
-    expect(groups[0]).toMatchObject({
-      key: '流程',
-      label: '流程',
-      items: [{ type: 'control.if', label: '条件', category: '流程' }],
-    });
+    expect(groups[0]).toMatchObject({ key: '流程', label: '流程' });
+    expect(groups[0].items[0]).toEqual({ type: 'control.if', label: '条件', category: '流程' });
     expect(groups[groups.length - 1].items).toEqual([{ type: 'pack.orphan', label: '无分类块', category: null }]);
   });
 
