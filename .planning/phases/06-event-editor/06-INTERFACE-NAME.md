@@ -1,12 +1,12 @@
 # Phase 6 — 接口与命名登记（`06-INTERFACE-NAME.md`）
 
-**状态：待用户确认（Plan 01 Task 2 阻塞点）。**
-**适用范围：Plan 02–Plan 14。**
+**状态：Plan 02–14 已确认；Plan 15–23（gap 修复批次）待用户确认。**
+**适用范围：Plan 02–Plan 23。**
 **优先级：本文件是 Phase 6 全部新名字的唯一来源。`06-UI-SPEC.md` 的 `## Proposed Naming`、各 PLAN 正文与 RESEARCH 里的名字都只是提案；一旦与本文件冲突，以本文件为准。**
 
 怎么用这份文件：
 
-- Plan 02–14 只按本文件已登记的名字写代码；执行中发现缺名时，先补登记并交用户确认，不得自行发明。
+- Plan 02–23 只按本文件已登记的名字写代码；执行中发现缺名时，先补登记并交用户确认，不得自行发明。
 - 每个名字后面都有一句「它是干什么的」；方法一律写成 `ClassName.methodName`，裸函数直接写函数名。
 - 本文件只登记命名与形状，不含实现；所有 `packages/` 源码改动从 Plan 02 才开始。
 
@@ -759,6 +759,96 @@
 | `.planning/phases/06-event-editor/06-14-SUMMARY.md` | 本阶段产出清单、Source audit、EVENT-01 追溯、未做 / 已知限制、偏差与建议。 |
 
 本计划不新增代码名字；它汇总并核对本文件登记过的全部名字、文件、CSS 类、`data-test-id`、包 subpath 与面板标识。
+
+---
+
+## Plan 15
+
+**性质：接口与命名收口（gap 修复批次 Plan 15–23 的命名门禁）。** 只改类型形状、路径语法与登记表，不实现任何行为；为让 typecheck 保持绿色，同时做与删除 `readonly` 死字段相关的最小机械删改。
+
+本计划登记的改动与新增名字如下（**均待用户确认**）：
+
+### 1. 路径语法扩展（Plan 17 实现，Plan 15 只登记语法）
+
+| 名字 | 种类 | 用途 / 形状 |
+|------|------|-------------|
+| 值槽路径段 | 语法 | `EventBlockPath` 增加「值槽段」：`$<转义后的值槽 id>`，如 `0$value.0`、`0$value.0$inner.1`。`$slotId` 表示进入该节点的具名值槽（必须是 `EventSlotKind.Blocks`），其后必须紧跟一个数字段表示槽内子块下标。 |
+| 值槽路径转义 | 语法 | 值槽 id 写入路径前，把 `%` → `%25`、`$` → `%24`、`.` → `%2E`；因此路径可以按 `.` 与 `$` 无歧义拆分。 |
+| `IEventIndexStep` | 内部 interface | 路径步骤：`{ kind: 'index'; index: number }`，表示在合并 body 序列或值槽数组里取一个子块。 |
+| `IEventSlotStep` | 内部 interface | 路径步骤：`{ kind: 'slot'; slotId: string }`，表示进入一个具名值槽。 |
+| `IEventPathStep` | 内部 type 别名 | `IEventIndexStep \| IEventSlotStep`，路径解析后的步骤联合。 |
+| `IEventContainerRef` | 内部 type 别名 | 容器引用：`{ kind: 'root' }` / `{ kind: 'body'; bodyId: string }` / `{ kind: 'slot'; slotId: string }`，供更新 / 删除 / 插入沿路径重建节点。 |
+| `parseEventBlockPath` | 内部函数（签名改变） | 返回 `readonly IEventPathStep[] \| null`；非法路径（首段是值槽、值槽段后没有数字段、非法转义）返回 `null`。 |
+| `encodeEventSlotPathSegment` | 内部函数 | 把值槽 id 转义成 `$` 段的载荷。 |
+| `decodeEventSlotPathSegment` | 内部函数 | 把路径里的值槽段还原成值槽 id。 |
+| `formatEventBlockPath` | 内部函数 | 拼绝对路径：根 `a`、body 子块 `a.b`、值槽子块 `a$slot.b`。 |
+
+### 2. 移动与计数（Plan 16 实现）
+
+| 名字 | 种类 | 用途 |
+|------|------|------|
+| `countEventNodes` | 内部函数 | 用显式栈统计整棵中立树的节点数（含值槽子块），用于移动后「节点守恒」兜底。 |
+| `findEventNodePath` | 内部函数 | 按**对象身份**在树里找回某个节点当前的绝对路径；找不到返回 `null`。Plan 16 先只按 body 规则拼路径；Plan 17 起改用 `formatEventBlockPath`，遍历 body 与值槽子块并拼出含 `$<转义 slotId>` 段的绝对路径。 |
+| `resolveMoveTarget` | 内部函数（返回形状改变） | 不再返回「移除前的目标路径」，改为返回 `{ parent: IEventBlockNode \| null; parentPath: EventBlockPath \| null; bodyId: string \| null; index: number }`；`parent` 为 `null` 表示根层。`parentPath` 保留压平行的绝对路径，用于「按身份找回失败时」的兜底定位（祖先路径不因删除其内部节点而改变）。 |
+
+### 3. 搜索锚点（Plan 20 实现）
+
+| 名字 | 种类 | 用途 |
+|------|------|------|
+| `IEventSearchAnchor.bodyId` | 可选字段 | `BodyEnd` 锚点显式携带用户点击的 body id；缺省时才回退到「第一个空 body」的旧启发式。 |
+| `IEventSearchAnchor.slotId` | 可选字段 | `ValueSlot` 锚点显式携带用户点击的值槽 id；缺省时才回退到「第一个空槽」。 |
+| `resolveEventInsertAnchor` | 导出函数（签名扩展） | 参数追加两个可选参数 `bodyId?: string`、`slotId?: string`；原有四个参数与调用点保持兼容。 |
+| `findSlotIdOfChild` | 内部函数 | 在父节点的值槽表里按对象身份找子块所在的值槽 id；`AfterRow` 锚点落在值槽子块上时用它把插入定位回同一个槽。 |
+
+### 4. 保存按钮与列表键盘（Plan 21 实现）
+
+| 名字 | 种类 | 用途 |
+|------|------|------|
+| `IEventToolbarProps.textError` | 可选字段 | 中立结构文本当前的解析错误；非空即表示存在「未应用且非法」的结构文本，参与保存禁用判断。 |
+| `resolveSaveDisabledReason` | 内部函数（签名改变） | 改为 `(saving: boolean, dirty: boolean, hasInvalidTextDraft: boolean)`；不再有 `readonly` 参数。 |
+| `collectEventIds` | 内部函数 | 按「自定义在前、内部在后」的顺序收集当前列表里的事件 id，供键盘导航。 |
+| `resolveAdjacentEventId` | 内部函数 | 在有序事件 id 里取当前项的上一个 / 下一个 id；越界返回 `null`。 |
+| `stripEventLoadErrorPrefix` | 内部函数 | 去掉通知行文案开头的「事件读取失败：」，避免错误状态块标题与原因重复。 |
+| `event-block-add-child-{path}-{bodyId}` | `data-test-id` | 空 body 的「添加子块」按钮 test id；行尾 `+` 继续使用 `event-block-add-child-{path}`，两者不再撞号。 |
+
+### 5. 注册表与参数控件（Plan 22 实现）
+
+| 名字 | 种类 | 用途 |
+|------|------|------|
+| `pack.invalid-shape` | 诊断码 | `registerPack` / `registerBlock` / `replacePack` 收到 `null` 或非对象时返回的稳定诊断码；`ok` 为 `false`，不抛异常（D-07）。 |
+| `IJsonParamParseResult` | 内部 type 别名 | JSON 参数确认时的解析结果：`IJsonParamParseSuccess \| IJsonParamParseFailure`。 |
+| `IJsonParamParseSuccess` | 内部 interface | `{ ok: true; value: unknown }`：解析成功后的值。 |
+| `IJsonParamParseFailure` | 内部 interface | `{ ok: false; error: string }`：解析失败的可读原因。 |
+| `parseJsonParamText` | 内部函数 | 把弹层文本解析成 JSON 值；失败返回可读原因，不抛异常。 |
+| `toJsonDisplayText` | 内部函数 | JSON 参数的展示 / 弹层初值：字符串原样，其余用 `JSON.stringify(value, null, 2)`，`undefined` / `null` 为空串。 |
+| `event-json-param-error` | `data-test-id` | JSON 参数解析失败时芯片旁的 12px Destructive 错误文案；文案固定为「JSON 解析失败：{原因}。未写入参数。」，弹层保持打开。 |
+
+### 6. 面板一致性（Plan 23 实现）
+
+| 名字 | 种类 | 用途 |
+|------|------|------|
+| `EventPanel.refreshRealTextIfVisible` | 私有方法 | 仅当 `viewMode === EventViewMode.Real` 时重算 `realText`；撤销 / 重做与触发器写回后调用，保证「看到的就是会写入的」（D-02）。 |
+
+### 7. 删除 / 移除（待确认）
+
+| 名字 | 种类 | 处理 |
+|------|------|------|
+| `IEventPanelViewState.readonly` | 已导出字段 | **删除**。全仓库没有把整事件置为只读的场景；给 `@internal` 事件置 `true` 会连带禁用保存，违反 D-12「正文可编辑」。 |
+| `IEventToolbarProps.readonly` | 已导出字段 | **删除**，与上一条同源；工具栏的「只读无法保存」分支一并删除。 |
+| `SlotRowList` | 内部组件 | **删除**。值槽子块改由压平行统一渲染（Plan 18），不再在 `BlockRow` 内递归渲染。 |
+| `event-block-value-{path}-{slotId}`（非空结构化槽） | `data-test-id` | 语义收窄：只用于空槽与手写 JS 槽；非空结构化槽的子块改用自己的行 test id。 |
+
+### 8. 新增用户可见文案（待确认）
+
+| 用途 | 文案 |
+|------|------|
+| 保存禁用原因（非法文本草稿） | 结构文本存在未应用且非法的修改。 |
+| 内部事件文本应用提示 | 内部事件的触发器不可修改，已按原触发器应用。 |
+| 内部事件保存拒绝 | 内部事件的触发器不可修改，已拒绝保存。 |
+| JSON 参数解析失败 | JSON 解析失败：{原因}。未写入参数。 |
+| 选点结果非法 | 选点返回的坐标无效，已忽略。 |
+| 素材结果非法 | 素材选择返回的数据无效，已忽略。 |
+| 不可序列化快照降级 | 事件内容无法序列化，已保留上一份结构文本。 |
 
 ---
 
