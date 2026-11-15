@@ -40,6 +40,27 @@ function ifBlock(then: readonly IEventBlockNode[]): IEventBlockNode {
   return { type: 'control.if', params: {}, bodies: { then, else: [] }, values: {} };
 }
 
+/**
+ * 统计整棵树的节点总数（含各级 body 子块），用显式栈遍历
+ * @param blocks 根块数组
+ * @returns 节点总数
+ */
+function countNodes(blocks: readonly IEventBlockNode[]): number {
+  let count = 0;
+  const stack: IEventBlockNode[] = [...blocks];
+
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    count += 1;
+
+    for (const bodyId of Object.keys(node.bodies)) {
+      for (const child of node.bodies[bodyId]) stack.push(child);
+    }
+  }
+
+  return count;
+}
+
 describe('flattenEventTree', () => {
   it('压平两层树时深度、路径、父路径与下标都正确', () => {
     const blocks = [ifBlock([textBlock('a'), textBlock('b')]), textBlock('c')];
@@ -151,6 +172,48 @@ describe('moveEventBlock', () => {
 
     expect(moveEventBlock(blocks, '0', 2, 1)).toBe(blocks);
   });
+
+  // 向下缩进到后一个块的 body 开头：被拖子树整棵进入，节点总数不变（CR-01 回归）
+  it('向下缩进到后一个块时不丢子树', () => {
+    const blocks = [textBlock('a'), loopBlock([textBlock('x')])];
+    const next = moveEventBlock(blocks, '0', 2, 1);
+
+    expect(next).toHaveLength(1);
+    expect(next[0].type).toBe('control.loop');
+    expect(next[0].bodies.body.map((item) => item.params.text)).toEqual(['a', 'x']);
+    expect(countNodes(next)).toBe(countNodes(blocks));
+  });
+
+  // 向下缩进到后一个块的 body 末尾：被拖子树追加在原有子块之后
+  it('向下缩进到后一个块末尾时追加在原有子块之后', () => {
+    const blocks = [textBlock('a'), loopBlock([textBlock('x')])];
+    const next = moveEventBlock(blocks, '0', 3, 1);
+
+    expect(next).toHaveLength(1);
+    expect(next[0].bodies.body.map((item) => item.params.text)).toEqual(['x', 'a']);
+    expect(countNodes(next)).toBe(countNodes(blocks));
+  });
+
+  // 向下缩进到后两个块的 body：根只剩后两个块中的 loop，节点总数不变
+  it('向下缩进到后两个块时同样不丢子树', () => {
+    const blocks = [textBlock('a'), textBlock('b'), loopBlock([])];
+    const next = moveEventBlock(blocks, '0', 3, 1);
+
+    expect(next).toHaveLength(2);
+    expect(next[1].type).toBe('control.loop');
+    expect(next[1].bodies.body.map((item) => item.params.text)).toEqual(['a']);
+    expect(countNodes(next)).toBe(countNodes(blocks));
+  });
+
+  // 向下重排子块时目标父正好是祖先：移除源会克隆祖先，必须兜底定位而不是静默不动
+  it('向下重排子块时目标父是祖先也不丢节点', () => {
+    const blocks = [loopBlock([textBlock('a'), textBlock('b')])];
+    const next = moveEventBlock(blocks, '0.0', 3, 1);
+
+    expect(next).toHaveLength(1);
+    expect(next[0].bodies.body.map((item) => item.params.text)).toEqual(['b', 'a']);
+    expect(countNodes(next)).toBe(countNodes(blocks));
+  });
 });
 
 describe('canDropEventBlock', () => {
@@ -171,6 +234,13 @@ describe('canDropEventBlock', () => {
 
     expect(canDropEventBlock(blocks, '0', -1, 0)).toBe(false);
     expect(canDropEventBlock(blocks, '0', 99, 0)).toBe(false);
+  });
+
+  // 源在前、目标父在后：落点合法，且与 moveEventBlock 的成功结论一致
+  it('源在前、目标父在后时落点合法', () => {
+    const blocks = [textBlock('a'), loopBlock([textBlock('x')])];
+
+    expect(canDropEventBlock(blocks, '0', 2, 1)).toBe(true);
   });
 });
 
