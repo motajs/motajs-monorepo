@@ -5,16 +5,16 @@ current_phase: 06
 current_phase_name: 事件编辑器
 current_plan: 14
 status: verifying
-stopped_at: Completed 06-18-PLAN.md
-last_updated: "2026-11-15T16:13:35.818Z"
+stopped_at: Completed 06-19-PLAN.md
+last_updated: "2026-11-15T16:30:16.336Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: 0a65221aa2f6abbe701aea580e5d9b0901d684f0
+state_head: a8abee94737b51c0d6ae4c7179bc67d506f3dab6
 progress:
   total_phases: 14
   completed_phases: 3
   total_plans: 276
-  completed_plans: 269
+  completed_plans: 270
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -264,6 +264,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P16 | 10min | 3 tasks | 4 files |
 | Phase 06 P17 | 12min | 3 tasks | 2 files |
 | Phase 06 P18 | 13 | 3 tasks | 7 files |
+| Phase 06 P19 | 10 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -714,6 +715,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 06-17: 拖拽落点落在非空值槽区间时判为非法且移动为空操作；从值槽把子块移到根或 body 仍合法
 - [Phase 06]: Value-slot rows are rendered only by the main BlockTree; BlockRow returns null for non-empty Blocks slots
 - [Phase 06]: Panel selection is remapped by node identity after insert and move (IN-05, WR-07)
+- [Phase 06]: 内部事件只按 EVENT_INTERNAL_ID_PREFIX 判定，不新增字段。
+- [Phase 06]: applyTextDraftCore 返回私有 ITextApplyResult，使应用路径能保留触发器守卫提示。
 
 ### Pending Todos
 
@@ -759,7 +762,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-15T16:13:16.960Z
-Stopped at: Completed 06-18-PLAN.md
+Last session: 2026-11-15T16:30:14.479Z
+Stopped at: Completed 06-19-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
