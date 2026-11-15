@@ -1,3 +1,4 @@
+import '../event.css';
 import { useStore } from '@tanstack/react-store';
 import { ReactElement } from 'react';
 import { PanelCloseDialog } from '../../shared/panelDialogs';

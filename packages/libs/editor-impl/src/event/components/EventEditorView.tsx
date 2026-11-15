@@ -165,15 +165,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
       <div
         className="eevent-viewbar"
         data-test-id="event-viewbar"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          height: 32,
-          flex: '0 0 32px',
-          padding: '0 8px',
-          overflow: 'hidden',
-        }}
+        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px' }}
       >
         <span className="eevent-view-toggle" data-test-id="event-view-toggle" style={{ display: 'inline-flex' }}>
           <Segmented

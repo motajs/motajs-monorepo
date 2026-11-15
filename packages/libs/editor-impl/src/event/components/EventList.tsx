@@ -104,7 +104,6 @@ export function EventList(props: IEventListProps): ReactElement {
         display: 'flex',
         flexDirection: 'column',
         flex: '0 0 220px',
-        minWidth: 0,
         overflow: 'hidden',
         borderRight: '1px solid var(--editor-border, #d0d7de)',
       }}
