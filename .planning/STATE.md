@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 06
 current_phase_name: 事件编辑器
-current_plan: 6
+current_plan: 7
 status: executing
-stopped_at: Completed 06-05-PLAN.md
-last_updated: "2026-11-14T16:11:58.391Z"
+stopped_at: Completed 06-06-PLAN.md
+last_updated: "2026-11-15T06:09:39.512Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: 236fad383e9302200c8d65d3483431c2ae37523a
+state_head: 448406c36fd864ba0f9120159b8aa7c49e99a27f
 progress:
   total_phases: 14
-  completed_phases: 4
+  completed_phases: 3
   total_plans: 267
-  completed_plans: 256
+  completed_plans: 257
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06 (事件编辑器) — EXECUTING
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 14
 Status: Ready to execute
 Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
@@ -251,6 +251,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06-event-editor P03 | 18min | 3 tasks | 10 files |
 | Phase 06 P04 | 15min | 2 tasks | 5 files |
 | Phase 06 P05 | 6min | 2 tasks | 4 files |
+| Phase 06 P6 | 15min | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -674,6 +675,8 @@ Recent decisions affecting current work:
 - [Phase 06]: Block packs are capped by EVENT_MAX_BLOCKS as the denial-of-service mitigation
 - [Phase 06]: createBuiltinEventPack returns fresh objects and arrays on every call; pack id is builtin:event-generic
 - [Phase 06]: createEventCatalog is a read-only bare factory: maps { id, trigger } to IEventMeta and derives isInternal from EVENT_INTERNAL_ID_PREFIX; port rejections propagate untouched and data stays opaque.
+- [Phase 06]: EventPanel 只经 IEventSetPort / IEventTranslator / IBlockRegistry 工作；undo/redo 暂为空实现，Plan 12 原位替换
+- [Phase 06]: openEvent 先 normalizeNeutralEvent 再进模型；保存成功才替换基线，失败保留草稿与脏状态
 
 ### Pending Todos
 
@@ -719,7 +722,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-14T16:11:56.870Z
-Stopped at: Completed 06-05-PLAN.md
+Last session: 2026-11-15T06:09:38.171Z
+Stopped at: Completed 06-06-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
