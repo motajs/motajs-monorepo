@@ -619,3 +619,26 @@ describe('事件列表读取失败重试', () => {
     expect(screen.queryByTestId('event-list-item-custom-2')).not.toBeNull();
   });
 });
+
+describe('移动后选中', () => {
+  // 移动块后选中跟随被移动节点，而不是留在原地
+  it('移动后选中跟随被移动节点', async () => {
+    const loop: IEventBlockNode = {
+      type: 'control.loop',
+      params: {},
+      bodies: { body: [textBlock('A'), textBlock('B'), textBlock('C')] },
+      values: {},
+    };
+    const harness = createHarness({ records: [createRecord('custom-1', 'on-enter', [loop])] });
+
+    await start(harness);
+    harness.panel.selectRow('0.0');
+    harness.panel.moveBlock('0.0', 4, 1);
+
+    expect(harness.panel['store'].state.selectedPath).toBe('0.2');
+
+    const moved = harness.panel['store'].state.rows.find((row) => row.path === '0.2');
+
+    expect(moved?.node.params.text).toBe('A');
+  });
+});

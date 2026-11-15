@@ -11,6 +11,7 @@ import { EventPanelView } from './components';
 import { EVENT_INTERNAL_ID_PREFIX, EVENT_NEUTRAL_VERSION, EVENT_PANEL_NAME } from './constants';
 import { createEventCatalog } from './eventSet';
 import {
+  findEventBlock,
   flattenEventTree,
   groupEventSearchItems,
   insertEventBlock,
@@ -1091,14 +1092,30 @@ export class EventPanel implements IEditorPanel {
 
     if (neutral === undefined) return;
 
+    const movedNode = findEventBlock(neutral.blocks, fromPath);
     const blocks = moveEventBlock(neutral.blocks, fromPath, toIndex, toDepth);
 
     if (blocks === neutral.blocks) return;
 
     const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const nextRows = flattenEventTree(next.blocks);
 
     this.neutral = next;
-    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+    this.publish({ rows: nextRows, trigger: next.trigger, dirty: this.isDirty() });
+
+    const selected = this.store.state.selectedPath;
+
+    if (
+      selected !== null &&
+      movedNode !== null &&
+      (selected === fromPath || selected.startsWith(`${fromPath}.`) || selected.startsWith(`${fromPath}#`))
+    ) {
+      const movedPath = nextRows.find((row) => row.node === movedNode)?.path ?? null;
+
+      if (movedPath === null) this.selectRow(null);
+      else this.selectRow(`${movedPath}${selected.slice(fromPath.length)}`);
+    }
+
     this.recordEdit(EventUndoType.Move, neutral, next);
   }
 
@@ -1202,7 +1219,6 @@ export class EventPanel implements IEditorPanel {
     if (location === null) return;
 
     let blocks: readonly IEventBlockNode[];
-    let newPath: EventBlockPath | null = null;
 
     if (location.slotId !== null && location.parentPath !== null) {
       const row = rows.find((candidate) => candidate.path === location.parentPath);
@@ -1213,7 +1229,6 @@ export class EventPanel implements IEditorPanel {
         kind: EventSlotKind.Blocks,
         blocks: [...existing, node],
       });
-      newPath = location.parentPath;
     } else {
       blocks = insertEventBlock(neutral.blocks, node, location.parentPath, location.bodyId, location.index);
     }
@@ -1233,9 +1248,7 @@ export class EventPanel implements IEditorPanel {
     });
     this.recordEdit(EventUndoType.Insert, neutral, next);
 
-    if (newPath === null) newPath = inserted?.path ?? null;
-
-    if (newPath !== null) this.selectRow(newPath);
+    if (inserted !== undefined) this.selectRow(inserted.path);
   }
 
   /**
@@ -1257,7 +1270,9 @@ export class EventPanel implements IEditorPanel {
     this.neutral = next;
     this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
 
-    if (selected !== null && (selected === path || selected.startsWith(`${path}.`))) this.selectRow(null);
+    if (selected !== null && (selected === path || selected.startsWith(`${path}.`) || selected.startsWith(`${path}#`))) {
+      this.selectRow(null);
+    }
 
     this.recordEdit(EventUndoType.Delete, neutral, next);
   }
