@@ -170,6 +170,27 @@ async function openNeutralView(harness: ITextHarness): Promise<void> {
 }
 
 /**
+ * 切到真实格式只读视图并等待视图刷新
+ * @param harness 面板与端口
+ */
+async function openRealView(harness: ITextHarness): Promise<void> {
+  await act(async (): Promise<void> => {
+    harness.panel.setViewMode(EventViewMode.Real);
+  });
+}
+
+/**
+ * 点击复制并等待异步反馈落定
+ */
+async function clickCopy(): Promise<void> {
+  await act(async (): Promise<void> => {
+    fireEvent.click(screen.getByTestId('event-copy'));
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+/**
  * 把文本域内容改成给定文本
  * @param text 新文本
  */
@@ -310,5 +331,102 @@ describe('保存前先应用文本草稿', () => {
     expect(harness.panel['store'].state.rows[0]?.node.params.text).toBe('hello');
     expect(harness.panel['store'].state.textDraft).toBe('{ not json');
     expect(harness.panel['store'].state.textError).toContain('结构文本无法解析');
+  });
+});
+
+describe('真实格式只读视图', () => {
+  // 真实格式只渲染 pre，不出现可编辑文本域
+  it('真实格式渲染只读 pre', async () => {
+    const harness = await start();
+
+    await openRealView(harness);
+
+    const pre = screen.getByTestId('event-real-text');
+
+    expect(pre.tagName).toBe('PRE');
+    expect(pre.className).toContain('eevent-text-readonly');
+    expect(screen.queryByTestId('event-text-editor')).toBeNull();
+    expect(harness.panel['store'].state.realText).toContain('hello');
+  });
+
+  // 复制成功：按钮短暂显示「已复制」，能力收到真实文本，通知行同步
+  it('复制成功显示已复制并调用注入能力', async () => {
+    const harness = await start({ copy: 'ok' });
+
+    await openRealView(harness);
+
+    const realText = screen.getByTestId('event-real-text').textContent ?? '';
+
+    await clickCopy();
+
+    expect(harness.copied).toEqual([realText]);
+    expect(screen.getByTestId('event-copy').textContent).toBe('已复制');
+    expect(harness.panel['store'].state.notice).toBe('已复制');
+  });
+
+  // 复制失败：按钮显示「复制失败」，通知行给出原因
+  it('复制失败显示复制失败并进通知行', async () => {
+    const harness = await start({ copy: 'fail' });
+
+    await openRealView(harness);
+    await clickCopy();
+
+    expect(screen.getByTestId('event-copy').textContent).toBe('复制失败');
+    expect(harness.panel['store'].state.notice).toContain('复制失败');
+  });
+
+  // 无复制能力：按钮禁用且 title 说明宿主未提供
+  it('无复制能力时按钮禁用', async () => {
+    const harness = await start();
+
+    await openRealView(harness);
+
+    const button = screen.getByTestId('event-copy');
+
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(button.getAttribute('title')).toBe('宿主未提供复制能力。');
+  });
+
+  // 转译失败：显示状态块与原因，复制禁用；重试成功后恢复真实文本
+  it('转译失败显示状态块且重试可恢复', async () => {
+    const harness = await start({ copy: 'ok' });
+
+    harness.translator.setFailing(true);
+    await openRealView(harness);
+
+    const error = screen.getByTestId('event-translate-error');
+
+    expect(error.textContent).toContain('无法生成真实格式文本');
+    expect(error.textContent).toContain('假转译器被切换为失败');
+    expect(screen.getByTestId('event-copy').hasAttribute('disabled')).toBe(true);
+
+    harness.translator.setFailing(false);
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-translate-retry'));
+    });
+
+    expect(screen.queryByTestId('event-translate-error')).toBeNull();
+    expect(screen.getByTestId('event-real-text').textContent).toContain('hello');
+  });
+
+  // 每次切到真实格式都重新转译，看到的是当前树写入的内容
+  it('切回真实格式会重新生成文本', async () => {
+    const harness = await start();
+
+    await openRealView(harness);
+
+    const before = screen.getByTestId('event-real-text').textContent ?? '';
+
+    await act(async (): Promise<void> => {
+      harness.panel.setViewMode(EventViewMode.Blocks);
+      harness.panel.setParam('0', 'text', 'changed');
+      harness.panel.setViewMode(EventViewMode.Real);
+    });
+
+    const after = screen.getByTestId('event-real-text').textContent ?? '';
+
+    expect(after).not.toBe(before);
+    expect(after).toContain('changed');
   });
 });

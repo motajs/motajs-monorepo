@@ -6,6 +6,7 @@ import { BlockSearchPopover } from './BlockSearchPopover';
 import { BlockTree } from './BlockTree';
 import { EventDeleteDialog } from './EventDeleteDialog';
 import { EventList } from './EventList';
+import { EventRealTextView } from './EventRealTextView';
 import { EventSwitchDialog } from './EventSwitchDialog';
 import { EventTextView } from './EventTextView';
 import { EventToolbar } from './EventToolbar';
@@ -70,6 +71,18 @@ function renderEventMain(state: IEventPanelViewState, props: IEventPanelViewProp
         onChange={(text): void => props.onTextChange?.(text)}
         onApply={(): void => props.onApplyText?.()}
         onRevert={(): void => props.onRevertText?.()}
+      />
+    );
+  }
+
+  if (state.viewMode === EventViewMode.Real) {
+    return (
+      <EventRealTextView
+        text={state.realText}
+        error={state.realTextError}
+        copyAvailable={props.onCopyRealText !== undefined}
+        onCopy={(): Promise<boolean> => props.onCopyRealText?.() ?? Promise.resolve(false)}
+        onRetry={(): void => props.onRetryTranslate?.()}
       />
     );
   }

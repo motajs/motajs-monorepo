@@ -8,6 +8,8 @@ export * from './EventDeleteDialog';
 export * from './EventList';
 export * from './EventListItem';
 export * from './EventPanelView';
+export * from './EventRealTextView';
+export * from './EventStatusBlock';
 export * from './EventSwitchDialog';
 export * from './EventTextView';
 export * from './EventToolbar';

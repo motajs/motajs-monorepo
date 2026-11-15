@@ -60,6 +60,19 @@ function describeTranslateDiagnostics(diagnostics: readonly IEventTranslateDiagn
 }
 
 /**
+ * 把转译器返回的真实格式值折叠成只读文本
+ * @param value 转译器返回的真实格式值
+ * @returns 可直接放进 `<pre>` 的文本
+ */
+function toRealText(value: unknown): string {
+  if (typeof value === 'string') return value;
+
+  const text = JSON.stringify(value, null, 2);
+
+  return text ?? String(value);
+}
+
+/**
  * 按 schema 造一个新积木节点：只带声明过的默认参数、body 键与空值槽表
  * @param schema 要插入的积木说明书
  * @returns 可直接插入的中立节点
@@ -241,6 +254,15 @@ export class EventPanel implements IEditorPanel {
         },
         onSetViewMode: (mode: EventViewMode): void => {
           this.setViewMode(mode);
+        },
+        onCopyRealText:
+          this.capabilities.copy === undefined
+            ? undefined
+            : (): Promise<boolean> => {
+                return this.copyRealText();
+              },
+        onRetryTranslate: (): void => {
+          this.retryTranslate();
         },
       });
   }
@@ -768,6 +790,53 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
+   * 按当前中立树重新生成真实格式只读文本；失败只写错误，不碰树
+   */
+  private translateRealText(): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const result = this.capabilities.translator.toReal(neutral);
+
+    if (!result.ok || result.value === undefined) {
+      this.publish({ realText: '', realTextError: `${describeTranslateDiagnostics(result.diagnostics)}。` });
+
+      return;
+    }
+
+    this.publish({ realText: toRealText(result.value), realTextError: null });
+  }
+
+  /**
+   * 重新执行真实格式转译：成功清错误并写文本，失败重写错误
+   */
+  retryTranslate(): void {
+    this.translateRealText();
+  }
+
+  /**
+   * 复制真实格式文本：只经注入的复制能力；成功与失败都进通知行
+   * @returns 复制成功时为 true；宿主未提供复制能力时为 false
+   */
+  async copyRealText(): Promise<boolean> {
+    const copy = this.capabilities.copy;
+
+    if (copy === undefined) return false;
+
+    try {
+      await copy.copyText(this.store.state.realText);
+      this.publish({ notice: '已复制' });
+
+      return true;
+    } catch (error) {
+      this.publish({ notice: `复制失败：${toErrorMessage(error)}` });
+
+      return false;
+    }
+  }
+
+  /**
    * 切换视图：进入中立视图时按当前树序列化；离开中立视图前先应用未应用草稿
    * @param mode 目标视图
    */
@@ -794,6 +863,8 @@ export class EventPanel implements IEditorPanel {
     }
 
     this.publish({ viewMode: mode });
+
+    if (mode === EventViewMode.Real) this.translateRealText();
   }
 
   /**

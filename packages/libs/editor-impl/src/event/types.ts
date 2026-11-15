@@ -676,8 +676,8 @@ export interface IEventPanelViewProps {
   /** 还原中立结构文本草稿 */
   onRevertText?(): void;
 
-  /** 复制真实格式文本 */
-  onCopyRealText?(): void;
+  /** 复制真实格式文本；返回是否复制成功 */
+  onCopyRealText?(): Promise<boolean>;
 
   /** 重新执行真实格式转译 */
   onRetryTranslate?(): void;
@@ -803,8 +803,8 @@ export interface IEventEditorViewProps {
   /** 还原中立结构文本草稿 */
   onRevertText?(): void;
 
-  /** 复制真实格式文本 */
-  onCopyRealText?(): void;
+  /** 复制真实格式文本；返回是否复制成功 */
+  onCopyRealText?(): Promise<boolean>;
 
   /** 重新执行真实格式转译 */
   onRetryTranslate?(): void;
@@ -1203,8 +1203,8 @@ export interface IEventRealTextViewProps {
   /** 复制能力是否可用 */
   readonly copyAvailable: boolean;
 
-  /** 复制真实格式文本 */
-  onCopy(): void;
+  /** 复制真实格式文本；返回是否复制成功 */
+  onCopy(): Promise<boolean>;
 
   /** 转译失败后重试 */
   onRetry(): void;
