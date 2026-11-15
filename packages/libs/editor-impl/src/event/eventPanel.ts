@@ -4,7 +4,13 @@ import { createElement, FC } from 'react';
 import { EventPanelView } from './components';
 import { EVENT_PANEL_NAME } from './constants';
 import { createEventCatalog } from './eventSet';
-import { flattenEventTree, normalizeNeutralEvent, serializeNeutralEvent, setEventParam } from './model';
+import {
+  flattenEventTree,
+  normalizeNeutralEvent,
+  serializeNeutralEvent,
+  setEventParam,
+  setEventValue,
+} from './model';
 import {
   EventBlockPath,
   EventPanelStatus,
@@ -14,6 +20,8 @@ import {
   IEventMeta,
   IEventPanelTarget,
   IEventPanelViewState,
+  IEventSearchAnchor,
+  IEventSlot,
   IEventTranslateDiagnostic,
   INeutralEvent,
 } from './types';
@@ -126,6 +134,18 @@ export class EventPanel implements IEditorPanel {
         },
         onSelectRow: (path: EventBlockPath | null): void => {
           this.selectRow(path);
+        },
+        onValueChange: (path: EventBlockPath, slotId: string, slot: IEventSlot): void => {
+          this.setValue(path, slotId, slot);
+        },
+        onPickPoint: (path: EventBlockPath, paramId: string): void => {
+          this.pickPoint(path, paramId);
+        },
+        onPickAsset: (path: EventBlockPath, paramId: string): void => {
+          this.pickAsset(path, paramId);
+        },
+        onOpenSearch: (anchor: IEventSearchAnchor): void => {
+          this.openSearch(anchor);
         },
       });
   }
@@ -336,6 +356,75 @@ export class EventPanel implements IEditorPanel {
 
     this.neutral = next;
     this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+  }
+
+  /**
+   * 提交一个值槽（结构化子块或手写 JS）：产出新树并重算行与脏状态，不碰基线
+   * @param path 行路径
+   * @param slotId 值槽 id
+   * @param slot 新值槽内容
+   */
+  setValue(path: EventBlockPath, slotId: string, slot: IEventSlot): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const blocks = setEventValue(neutral.blocks, path, slotId, slot);
+
+    if (blocks === neutral.blocks) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+
+    this.neutral = next;
+    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+  }
+
+  /**
+   * 为坐标参数打开注入的选点能力；成功时把 `{ x, y }` 写回该参数，未注入时不做任何事
+   * @param path 行路径
+   * @param paramId 参数 id
+   */
+  pickPoint(path: EventBlockPath, paramId: string): void {
+    const opener = this.capabilities.pointSelect;
+
+    if (opener === undefined) return;
+
+    void opener.open({ title: '选择坐标' }).then(
+      (result): void => {
+        if (result === null) return;
+
+        this.setParam(path, paramId, { x: result.x, y: result.y });
+      },
+      (): void => {},
+    );
+  }
+
+  /**
+   * 为素材参数打开注入的素材选择能力；成功时把多个素材名用逗号连接写回，未注入时不做任何事
+   * @param path 行路径
+   * @param paramId 参数 id
+   */
+  pickAsset(path: EventBlockPath, paramId: string): void {
+    const opener = this.capabilities.assetPicker;
+
+    if (opener === undefined) return;
+
+    void opener.open({ title: '选择素材', multiple: true }).then(
+      (result): void => {
+        if (result === null) return;
+
+        this.setParam(path, paramId, result.ids.join(', '));
+      },
+      (): void => {},
+    );
+  }
+
+  /**
+   * 打开积木搜索并设置插入锚点；本计划只发布打开态，结果与插入由后续计划补齐
+   * @param anchor 插入锚点
+   */
+  openSearch(anchor: IEventSearchAnchor): void {
+    this.publish({ search: { open: true, query: '', groups: [], anchor } });
   }
 
   /**

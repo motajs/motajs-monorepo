@@ -1,0 +1,157 @@
+import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BlockTree } from '../components/BlockTree';
+import { flattenEventTree } from '../model';
+import { BlockParamKind, IEventBlockNode, IEventBlockSchema } from '../types';
+import { EVENT_TEST_SCHEMAS } from './fixtures';
+
+configure({ testIdAttribute: 'data-test-id' });
+
+// 积木树组件测试：行 / 缩进、折叠、参数芯片、未知块兜底、空树与两类提交守卫。
+// 只挂 BlockTree，不碰面板 store；每个用例后卸载，避免 DOM 在用例之间累积。
+
+/**
+ * 造一个叶子文本块
+ * @param text 文本参数
+ * @returns 文本块节点
+ */
+function textBlock(text: string): IEventBlockNode {
+  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+}
+
+afterEach((): void => {
+  cleanup();
+});
+
+describe('积木树渲染', () => {
+  // 根行缩进 8px、子行缩进 24px，四类行都按 data-test-id 出现
+  it('按深度渲染行与缩进', () => {
+    const blocks: readonly IEventBlockNode[] = [
+      {
+        type: 'control.if',
+        params: {},
+        bodies: { then: [textBlock('你好')], else: [] },
+        values: {},
+      },
+      textBlock('根'),
+      { type: 'comment.note', params: { text: '// 注释' }, bodies: {}, values: {} },
+      { type: 'demo.unknown', params: {}, bodies: {}, values: {} },
+    ];
+    const rows = flattenEventTree(blocks);
+
+    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    expect(screen.getByTestId('event-block-row-0').style.paddingLeft).toBe('8px');
+    expect(screen.getByTestId('event-block-row-0.0').style.paddingLeft).toBe('24px');
+    expect(screen.getByTestId('event-block-row-1')).not.toBeNull();
+    expect(screen.getByTestId('event-block-row-2')).not.toBeNull();
+  });
+
+  // 折叠有子块的容器后子行离开 DOM，并显示已折叠数量；再次点击恢复
+  it('折叠与展开切换子行并显示折叠数量', () => {
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'control.loop', params: {}, bodies: { body: [textBlock('循环体')] }, values: {} },
+    ];
+    const rows = flattenEventTree(blocks);
+
+    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    expect(screen.getByTestId('event-block-row-0.0')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+
+    expect(screen.queryByTestId('event-block-row-0.0')).toBeNull();
+    expect(screen.getByText('已折叠 1 个子块')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+
+    expect(screen.getByTestId('event-block-row-0.0')).not.toBeNull();
+  });
+
+  // 短文本参数渲染为带完整 title 的芯片
+  it('渲染短文本参数芯片', () => {
+    const rows = flattenEventTree([textBlock('你好')]);
+
+    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    const chip = screen.getByText('你好');
+
+    expect(chip.getAttribute('title')).toBe('你好');
+    expect(screen.getByTestId('event-block-param-0-text')).not.toBeNull();
+  });
+
+  // 未注册块显示未知积木文案、JSON 摘要与 title，且不提供参数控件
+  it('未知块按原文只读兜底', () => {
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'demo.missing', params: { a: 1 }, bodies: {}, values: {} },
+    ];
+    const rows = flattenEventTree(blocks);
+    const { container } = render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    expect(screen.getByText('未知积木：demo.missing')).not.toBeNull();
+    expect(screen.getByText('未注册，内容按原文保留。')).not.toBeNull();
+    expect(screen.getByTestId('event-block-row-0').className).toContain('eevent-block-unknown');
+    expect(screen.getByTestId('event-block-unknown-0')).not.toBeNull();
+    expect(screen.getByTitle('{"a":1}')).not.toBeNull();
+    expect(container.querySelector('[data-test-id^="event-block-param-"]')).toBeNull();
+  });
+
+  // 空树显示标题、引导语与禁用的「添加积木」按钮
+  it('空树显示引导与禁用按钮', () => {
+    render(<BlockTree rows={[]} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    expect(screen.getByTestId('event-block-tree-empty')).not.toBeNull();
+    expect(screen.getByText('这个事件还没有积木')).not.toBeNull();
+    expect(screen.getByText('点击「添加积木」插入第一块。')).not.toBeNull();
+    expect(screen.getByTestId('event-block-add').hasAttribute('disabled')).toBe(true);
+  });
+});
+
+describe('参数提交守卫', () => {
+  // 布尔参数勾选一次只提交一次，值为 true
+  it('布尔参数提交一次', () => {
+    const schemas: readonly IEventBlockSchema[] = [
+      {
+        type: 'demo.bool',
+        label: '开关',
+        params: [{ id: 'enabled', kind: BlockParamKind.Bool, label: '启用' }],
+      },
+    ];
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'demo.bool', params: { enabled: false }, bodies: {}, values: {} },
+    ];
+    const onParamChange = vi.fn();
+
+    render(<BlockTree rows={flattenEventTree(blocks)} schemas={schemas} onParamChange={onParamChange} />);
+
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    expect(onParamChange).toHaveBeenCalledTimes(1);
+    expect(onParamChange).toHaveBeenCalledWith('0', 'enabled', true);
+  });
+
+  // 非有限数字失焦后保持标红，不调用提交回调
+  it('非有限数字不写入模型', () => {
+    const schemas: readonly IEventBlockSchema[] = [
+      {
+        type: 'demo.number',
+        label: '数字',
+        params: [{ id: 'count', kind: BlockParamKind.Number, label: '数量' }],
+      },
+    ];
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'demo.number', params: { count: Infinity }, bodies: {}, values: {} },
+    ];
+    const onParamChange = vi.fn();
+    const { container } = render(
+      <BlockTree rows={flattenEventTree(blocks)} schemas={schemas} onParamChange={onParamChange} />,
+    );
+    const input = container.querySelector('input');
+
+    expect(input).not.toBeNull();
+
+    if (input !== null) fireEvent.blur(input);
+
+    expect(onParamChange).not.toHaveBeenCalled();
+  });
+});
