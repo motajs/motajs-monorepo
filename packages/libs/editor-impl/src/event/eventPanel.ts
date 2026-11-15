@@ -10,6 +10,7 @@ import {
   insertEventBlock,
   moveEventBlock,
   normalizeNeutralEvent,
+  parseNeutralEvent,
   resolveEventInsertAnchor,
   serializeNeutralEvent,
   setEventParam,
@@ -110,6 +111,9 @@ export class EventPanel implements IEditorPanel {
 
   /** 最近一次读取或保存成功的中立树基线 */
   private baseline?: INeutralEvent;
+
+  /** 中立文本草稿最近一次同步到树时的序列化文本；用于判断草稿是否有未应用修改 */
+  private textBaseline: string = '';
 
   /** 是否正在保存 */
   private saving: boolean = false;
@@ -225,6 +229,18 @@ export class EventPanel implements IEditorPanel {
         },
         onResolveClose: (choice: PanelCloseChoice): void => {
           void this.resolveClose(choice);
+        },
+        onTextChange: (text: string): void => {
+          this.updateTextDraft(text);
+        },
+        onApplyText: (): void => {
+          this.applyTextDraft();
+        },
+        onRevertText: (): void => {
+          this.revertTextDraft();
+        },
+        onSetViewMode: (mode: EventViewMode): void => {
+          this.setViewMode(mode);
         },
       });
   }
@@ -474,6 +490,7 @@ export class EventPanel implements IEditorPanel {
     const next = this.store.state.events[index];
 
     if (next === undefined) {
+      this.discardTextDraft();
       this.publish({ currentEventId: null, rows: [], trigger: '', dirty: false });
       this.setStatus(EventPanelStatus.Ready);
       this.selectRow(null);
@@ -527,6 +544,7 @@ export class EventPanel implements IEditorPanel {
 
       if (choice === PanelCloseChoice.Discard) {
         this.baseline = this.neutral;
+        this.discardTextDraft();
         this.publish({ dirty: false });
       }
     }
@@ -547,12 +565,18 @@ export class EventPanel implements IEditorPanel {
       this.currentEventId = id;
       this.neutral = neutral;
       this.baseline = neutral;
+      this.textBaseline = '';
       this.publish({
         currentEventId: id,
         rows: flattenEventTree(neutral.blocks),
         trigger: neutral.trigger,
         dirty: false,
         notice: null,
+        textDraft: '',
+        textError: null,
+        realText: '',
+        realTextError: null,
+        viewMode: EventViewMode.Blocks,
       });
       this.selectRow(null);
       this.setStatus(EventPanelStatus.Ready);
@@ -569,10 +593,17 @@ export class EventPanel implements IEditorPanel {
   async save(): Promise<boolean> {
     if (this.saving) return false;
 
-    const neutral = this.neutral;
     const id = this.currentEventId;
 
-    if (neutral === undefined || id === undefined) return false;
+    if (this.neutral === undefined || id === undefined) return false;
+
+    if (this.store.state.viewMode === EventViewMode.Neutral && this.store.state.textDraft !== this.textBaseline) {
+      if (!this.applyTextDraftCore()) return false;
+    }
+
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return false;
     if (!this.isDirty()) return true;
 
     const result = this.capabilities.translator.toReal(neutral);
@@ -635,17 +666,134 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
+   * 判断当前树相对基线（并计入未应用的中立文本草稿）是否有未保存改动
+   * @param textDraft 当前中立文本草稿
+   * @returns 有未保存改动时为 true
+   */
+  private computeDirty(textDraft: string): boolean {
+    const neutral = this.neutral;
+    const baseline = this.baseline;
+
+    if (neutral !== undefined && baseline !== undefined && neutral !== baseline) {
+      if (serializeNeutralEvent(neutral) !== serializeNeutralEvent(baseline)) return true;
+    }
+
+    return this.store.state.viewMode === EventViewMode.Neutral && textDraft !== this.textBaseline;
+  }
+
+  /**
    * 判断当前树相对基线是否有未保存改动：按规范化序列化结果比较，而非只比引用
    * @returns 有未保存改动时为 true
    */
   isDirty(): boolean {
+    return this.computeDirty(this.store.state.textDraft);
+  }
+
+  /**
+   * `textDraft` 的唯一写入点：写入草稿、清掉解析错误并重算脏状态
+   * @param text 文本域变化后的整份文本
+   */
+  private updateTextDraft(text: string): void {
+    this.publish({ textDraft: text, textError: null, dirty: this.computeDirty(text) });
+  }
+
+  /**
+   * 丢弃未应用的中立文本草稿：按当前树重新序列化并清掉解析错误
+   */
+  private discardTextDraft(): void {
     const neutral = this.neutral;
-    const baseline = this.baseline;
+    const serialized = neutral === undefined ? '' : serializeNeutralEvent(neutral);
 
-    if (neutral === undefined || baseline === undefined) return false;
-    if (neutral === baseline) return false;
+    this.textBaseline = serialized;
+    this.publish({ textDraft: serialized, textError: null });
+  }
 
-    return serializeNeutralEvent(neutral) !== serializeNeutralEvent(baseline);
+  /**
+   * 把当前文本草稿解析并替换进积木树；失败只写错误、保留文本与树
+   * @returns 解析并替换成功时为 true
+   */
+  private applyTextDraftCore(): boolean {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return false;
+
+    const result = parseNeutralEvent(this.store.state.textDraft);
+
+    if (!result.ok || result.value === undefined) {
+      this.publish({ textError: `结构文本无法解析：${result.error ?? '未知原因'}。修正后才能应用到积木。` });
+
+      return false;
+    }
+
+    const next = result.value;
+    const serialized = serializeNeutralEvent(next);
+
+    this.neutral = next;
+    this.textBaseline = serialized;
+    this.publish({
+      textDraft: serialized,
+      textError: null,
+      rows: flattenEventTree(next.blocks),
+      trigger: next.trigger,
+      dirty: this.computeDirty(serialized),
+    });
+
+    return true;
+  }
+
+  /**
+   * 「应用到积木」：解析成功替换树并切回积木视图；失败保留文本、停在文本视图
+   * @returns 应用成功时为 true
+   */
+  applyTextDraft(): boolean {
+    const applied = this.applyTextDraftCore();
+
+    if (applied) this.publish({ viewMode: EventViewMode.Blocks, notice: '已应用到积木' });
+
+    return applied;
+  }
+
+  /**
+   * 「还原文本」：丢弃草稿，按当前树重新序列化并清掉解析错误
+   */
+  revertTextDraft(): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const serialized = serializeNeutralEvent(neutral);
+
+    this.textBaseline = serialized;
+    this.publish({ textDraft: serialized, textError: null, dirty: this.computeDirty(serialized) });
+  }
+
+  /**
+   * 切换视图：进入中立视图时按当前树序列化；离开中立视图前先应用未应用草稿
+   * @param mode 目标视图
+   */
+  setViewMode(mode: EventViewMode): void {
+    const current = this.store.state.viewMode;
+
+    if (mode === current) return;
+
+    if (current === EventViewMode.Neutral) {
+      if (this.store.state.textDraft !== this.textBaseline && !this.applyTextDraftCore()) return;
+    }
+
+    if (mode === EventViewMode.Neutral) {
+      const neutral = this.neutral;
+
+      if (neutral === undefined) return;
+
+      const serialized = serializeNeutralEvent(neutral);
+
+      this.textBaseline = serialized;
+      this.publish({ viewMode: mode, textDraft: serialized, textError: null, dirty: this.computeDirty(serialized) });
+
+      return;
+    }
+
+    this.publish({ viewMode: mode });
   }
 
   /**
@@ -898,6 +1046,7 @@ export class EventPanel implements IEditorPanel {
   onDiscard(): void {
     this.closeDialogResolve = undefined;
     this.baseline = this.neutral;
+    this.discardTextDraft();
     this.publish({ closeDialog: { open: false, saving: false }, dirty: false });
   }
 
@@ -916,6 +1065,7 @@ export class EventPanel implements IEditorPanel {
 
       if (choice === PanelCloseChoice.Discard) {
         this.baseline = this.neutral;
+        this.discardTextDraft();
         this.publish({ closeDialog: { open: false, saving: false }, dirty: false });
 
         resolve(choice);
@@ -953,6 +1103,7 @@ export class EventPanel implements IEditorPanel {
 
       if (choice === PanelCloseChoice.Discard) {
         this.baseline = this.neutral;
+        this.discardTextDraft();
         this.publish({ switchDialog: { open: false, saving: false }, dirty: false });
 
         resolve(choice);

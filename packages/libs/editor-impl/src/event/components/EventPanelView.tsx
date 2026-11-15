@@ -7,8 +7,15 @@ import { BlockTree } from './BlockTree';
 import { EventDeleteDialog } from './EventDeleteDialog';
 import { EventList } from './EventList';
 import { EventSwitchDialog } from './EventSwitchDialog';
+import { EventTextView } from './EventTextView';
 import { EventToolbar } from './EventToolbar';
-import { EventPanelStatus, EventSearchAnchorKind, IEventPanelViewProps, IEventPanelViewState } from '../types';
+import {
+  EventPanelStatus,
+  EventSearchAnchorKind,
+  EventViewMode,
+  IEventPanelViewProps,
+  IEventPanelViewState,
+} from '../types';
 
 // 事件面板根视图：工具栏 + 左侧事件列表 + 右侧正文（状态块或积木树）。
 // 视图只按面板发布的 store 快照渲染，并把用户动作交回面板；根与工具栏 overflow:hidden，正文是唯一滚动容器。
@@ -52,6 +59,18 @@ function renderEventMain(state: IEventPanelViewState, props: IEventPanelViewProp
         <div className="eevent-state-title">尚未选择事件</div>
         <div className="eevent-state-label">从左侧选择一个事件开始编辑。</div>
       </div>
+    );
+  }
+
+  if (state.viewMode === EventViewMode.Neutral) {
+    return (
+      <EventTextView
+        text={state.textDraft}
+        error={state.textError}
+        onChange={(text): void => props.onTextChange?.(text)}
+        onApply={(): void => props.onApplyText?.()}
+        onRevert={(): void => props.onRevertText?.()}
+      />
     );
   }
 

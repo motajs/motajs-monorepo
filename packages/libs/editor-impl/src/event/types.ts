@@ -664,6 +664,12 @@ export interface IEventPanelViewProps {
    */
   onResolveClose?(choice: PanelCloseChoice): void;
 
+  /**
+   * 写入中立结构文本草稿
+   * @param text 文本域变化后的整份文本
+   */
+  onTextChange?(text: string): void;
+
   /** 应用中立结构文本草稿 */
   onApplyText?(): void;
 
@@ -784,6 +790,12 @@ export interface IEventEditorViewProps {
    * @param choice 保存并关闭 / 不保存关闭 / 取消
    */
   onResolveClose?(choice: PanelCloseChoice): void;
+
+  /**
+   * 写入中立结构文本草稿
+   * @param text 文本域变化后的整份文本
+   */
+  onTextChange?(text: string): void;
 
   /** 应用中立结构文本草稿 */
   onApplyText?(): void;

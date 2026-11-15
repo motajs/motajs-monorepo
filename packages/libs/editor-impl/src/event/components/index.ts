@@ -9,4 +9,5 @@ export * from './EventList';
 export * from './EventListItem';
 export * from './EventPanelView';
 export * from './EventSwitchDialog';
+export * from './EventTextView';
 export * from './EventToolbar';
