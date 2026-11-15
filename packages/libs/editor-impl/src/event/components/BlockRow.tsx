@@ -314,7 +314,9 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
     return slot !== undefined && slot.kind === EventSlotKind.Blocks && slot.blocks.length > 0;
   });
   const hasChildren = bodies.some((body) => (row.node.bodies[body.id]?.length ?? 0) > 0) || hasValueChildren;
-  const showTailAdd = bodies.length > 0 && bodies.every((body) => (row.node.bodies[body.id]?.length ?? 0) > 0);
+  const filledBodies = bodies.filter((body) => (row.node.bodies[body.id]?.length ?? 0) > 0);
+  const tailBodyId = filledBodies.length > 0 ? filledBodies[filledBodies.length - 1].id : null;
+  const showTailAdd = bodies.length > 0 && filledBodies.length === bodies.length;
   const expanded = props.expanded ?? true;
   const collapsedCount = props.collapsedCount ?? 0;
 
@@ -376,7 +378,7 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
             已折叠 {collapsedCount} 个子块
           </span>
         ) : null}
-        {showTailAdd ? (
+        {showTailAdd && tailBodyId !== null ? (
           <button
             type="button"
             className="eevent-block-add-child-button"
@@ -386,7 +388,11 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
             disabled={props.onOpenSearch === undefined}
             onClick={(event): void => {
               event.stopPropagation();
-              props.onOpenSearch?.({ kind: EventSearchAnchorKind.BodyEnd, targetPath: row.path });
+              props.onOpenSearch?.({
+                kind: EventSearchAnchorKind.BodyEnd,
+                targetPath: row.path,
+                bodyId: tailBodyId,
+              });
             }}
           >
             +

@@ -1252,6 +1252,8 @@ export class EventPanel implements IEditorPanel {
       this.store.state.selectedPath,
       anchor.kind,
       anchor.targetPath ?? undefined,
+      anchor.bodyId,
+      anchor.slotId,
     );
 
     if (location === null) return;
@@ -1308,7 +1310,10 @@ export class EventPanel implements IEditorPanel {
     this.neutral = next;
     this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
 
-    if (selected !== null && (selected === path || selected.startsWith(`${path}.`) || selected.startsWith(`${path}#`))) {
+    if (
+      selected !== null &&
+      (selected === path || selected.startsWith(`${path}.`) || selected.startsWith(`${path}#`))
+    ) {
       this.selectRow(null);
     }
 

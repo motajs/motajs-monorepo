@@ -75,6 +75,23 @@ function findBodyIdOfChild(parent: IEventBlockNode, child: IEventBlockNode): str
 }
 
 /**
+ * 在父节点的结构化值槽里按对象身份找到子块所在的值槽 id
+ * @param parent 父节点
+ * @param child 子节点
+ * @returns 值槽 id；不在任何结构化值槽里时为 null
+ */
+function findSlotIdOfChild(parent: IEventBlockNode, child: IEventBlockNode): string | null {
+  for (const slotId of Object.keys(parent.values)) {
+    const slot = parent.values[slotId];
+
+    if (slot.kind !== EventSlotKind.Blocks) continue;
+    if (slot.blocks.includes(child)) return slotId;
+  }
+
+  return null;
+}
+
+/**
  * 判断一个值槽是否已经填了内容
  * @param slot 值槽；未声明时为 undefined
  * @returns 手写 JS 或非空子块数组时为 true
@@ -186,6 +203,8 @@ export function highlightEventSearchLabel(label: string, query: string): readonl
  * @param selectedPath 当前选中行路径；无选中时为 null
  * @param kind 锚点类型
  * @param targetPath 锚点关联的行路径
+ * @param bodyId 锚点指定的 body id；缺省或该 body 不存在时回退到「第一个空 body / 最后一个 body」
+ * @param slotId 锚点指定的值槽 id；缺省或该槽不存在时回退到「第一个空槽 / 第一个槽」
  * @returns 插入位置；无法换算时为 null
  */
 export function resolveEventInsertAnchor(
@@ -193,6 +212,8 @@ export function resolveEventInsertAnchor(
   selectedPath: EventBlockPath | null,
   kind: EventSearchAnchorKind,
   targetPath?: EventBlockPath,
+  bodyId?: string,
+  slotId?: string,
 ): IEventInsertLocation | null {
   if (kind === EventSearchAnchorKind.AfterRow) {
     const row = selectedPath === null ? undefined : findRow(rows, selectedPath);
@@ -211,11 +232,20 @@ export function resolveEventInsertAnchor(
 
     if (parent === undefined) return null;
 
-    const bodyId = findBodyIdOfChild(parent.node, row.node);
+    const rowBodyId = findBodyIdOfChild(parent.node, row.node);
 
-    if (bodyId === null) return null;
+    if (rowBodyId !== null) {
+      return { parentPath: row.parentPath, bodyId: rowBodyId, index: row.indexInParent + 1, slotId: null };
+    }
 
-    return { parentPath: row.parentPath, bodyId, index: row.indexInParent + 1, slotId: null };
+    const rowSlotId = findSlotIdOfChild(parent.node, row.node);
+
+    if (rowSlotId === null) return null;
+
+    const rowSlot = parent.node.values[rowSlotId];
+    const slotLength = rowSlot !== undefined && rowSlot.kind === EventSlotKind.Blocks ? rowSlot.blocks.length : 0;
+
+    return { parentPath: row.parentPath, bodyId: null, index: slotLength, slotId: rowSlotId };
   }
 
   if (targetPath === undefined) return null;
@@ -229,18 +259,24 @@ export function resolveEventInsertAnchor(
 
     if (bodyIds.length === 0) return null;
 
-    const emptyBodyId = bodyIds.find((bodyId) => target.node.bodies[bodyId].length === 0);
-    const bodyId = emptyBodyId ?? bodyIds[bodyIds.length - 1];
+    const emptyBodyId = bodyIds.find((candidate) => target.node.bodies[candidate].length === 0);
+    const targetBodyId =
+      bodyId !== undefined && bodyIds.includes(bodyId) ? bodyId : (emptyBodyId ?? bodyIds[bodyIds.length - 1]);
 
-    return { parentPath: target.path, bodyId, index: target.node.bodies[bodyId].length, slotId: null };
+    return {
+      parentPath: target.path,
+      bodyId: targetBodyId,
+      index: target.node.bodies[targetBodyId].length,
+      slotId: null,
+    };
   }
 
   const slotIds = Object.keys(target.node.values);
 
   if (slotIds.length === 0) return null;
 
-  const emptySlotId = slotIds.find((slotId) => !isSlotFilled(target.node.values[slotId]));
-  const slotId = emptySlotId ?? slotIds[0];
+  const emptySlotId = slotIds.find((candidate) => !isSlotFilled(target.node.values[candidate]));
+  const targetSlotId = slotId !== undefined && slotIds.includes(slotId) ? slotId : (emptySlotId ?? slotIds[0]);
 
-  return { parentPath: target.path, bodyId: null, index: 0, slotId };
+  return { parentPath: target.path, bodyId: null, index: 0, slotId: targetSlotId };
 }
