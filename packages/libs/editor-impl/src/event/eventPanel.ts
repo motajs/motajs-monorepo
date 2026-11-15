@@ -1,0 +1,437 @@
+import { IEditorPanel, IEditorPanelContext, IEditorPanelFactoryParam, PanelCloseChoice } from '@motajs/editor-core';
+import { Store } from '@tanstack/store';
+import { createElement, FC } from 'react';
+import { EventPanelView } from './components';
+import { EVENT_PANEL_NAME } from './constants';
+import { createEventCatalog } from './eventSet';
+import { flattenEventTree, normalizeNeutralEvent, serializeNeutralEvent, setEventParam } from './model';
+import {
+  EventBlockPath,
+  EventPanelStatus,
+  EventViewMode,
+  IEventCatalog,
+  IEventEditorCapabilities,
+  IEventMeta,
+  IEventPanelTarget,
+  IEventPanelViewState,
+  IEventTranslateDiagnostic,
+  INeutralEvent,
+} from './types';
+
+// 事件面板的数据层：全部事件集读写只经 IEventSetPort / IEventTranslator / IBlockRegistry 三个注入面。
+// 可变状态只放实例字段；模块级只有 import 与纯函数，不 import 其它能力目录，也不读取文件或宿主类型。
+
+/**
+ * 把未知错误折叠成可显示的纯文本
+ * @param error 抛出的错误
+ * @returns 错误文案
+ */
+function toErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 把转译诊断折叠成一句可读原因
+ * @param diagnostics 转译器返回的诊断
+ * @returns 人读原因；没有诊断时给出兜底文案
+ */
+function describeTranslateDiagnostics(diagnostics: readonly IEventTranslateDiagnostic[]): string {
+  if (diagnostics.length === 0) return '未知转译错误';
+
+  return diagnostics.map((item) => item.message).join('；');
+}
+
+export class EventPanel implements IEditorPanel {
+  /** 面板实例标识符，取自 core 生成的实例 id */
+  readonly id: string;
+
+  /** 面板侧上下文；本计划的事件集不是路径资源，暂不消费它的资源方法 */
+  private readonly context: IEditorPanelContext;
+
+  /** 宿主注入的事件编辑能力包 */
+  private readonly capabilities: IEventEditorCapabilities;
+
+  /** 面板视图状态的订阅源 */
+  private readonly store: Store<IEventPanelViewState>;
+
+  /** 缓存的渲染根组件，构造期创建一次 */
+  private readonly component: FC;
+
+  /** 只用端口组装的只读事件查询面 */
+  private readonly catalog: IEventCatalog;
+
+  /** 是否已完成初始化；保证 initialize 幂等 */
+  private initialized: boolean = false;
+
+  /** 当前打开的事件 id；未选择时为 undefined */
+  private currentEventId?: string;
+
+  /** 打开参数里指定的目标事件 id，initialize 时优先打开它 */
+  private targetEventId?: string;
+
+  /** 当前中立树；未打开事件时为 undefined */
+  private neutral?: INeutralEvent;
+
+  /** 最近一次读取或保存成功的中立树基线 */
+  private baseline?: INeutralEvent;
+
+  /** 是否正在保存 */
+  private saving: boolean = false;
+
+  /** 关闭三态弹窗的结算函数；弹窗未打开时 undefined */
+  private closeDialogResolve?: (choice: PanelCloseChoice) => void;
+
+  constructor(param: IEditorPanelFactoryParam, capabilities: IEventEditorCapabilities) {
+    this.id = param.instanceId;
+    this.context = param.context;
+    this.capabilities = capabilities;
+    this.catalog = createEventCatalog(capabilities.eventSet);
+    this.store = new Store<IEventPanelViewState>({
+      status: EventPanelStatus.Loading,
+      listStatus: EventPanelStatus.Loading,
+      events: [],
+      currentEventId: null,
+      schemas: [],
+      rows: [],
+      trigger: '',
+      triggerOptions: [],
+      triggerCatalogAvailable: false,
+      dirty: false,
+      saving: false,
+      readonly: false,
+      selectedPath: null,
+      viewMode: EventViewMode.Blocks,
+      search: { open: false, query: '', groups: [], anchor: null },
+      closeDialog: { open: false, saving: false },
+      switchDialog: { open: false, saving: false },
+      deleteDialog: { open: false, eventId: null },
+      create: { open: false, input: '', error: null },
+      notice: null,
+      textDraft: '',
+      textError: null,
+      realText: '',
+      realTextError: null,
+    });
+    this.component = () =>
+      createElement(EventPanelView, {
+        store: this.store,
+        onSave: (): void => {
+          void this.save();
+        },
+        onOpenEvent: (id: string): void => {
+          void this.openEvent(id);
+        },
+        onParamChange: (path: EventBlockPath, paramId: string, value: unknown): void => {
+          this.setParam(path, paramId, value);
+        },
+        onSelectRow: (path: EventBlockPath | null): void => {
+          this.selectRow(path);
+        },
+      });
+  }
+
+  /**
+   * 把一组视图状态改动合并进当前状态并通知订阅者
+   * @param changes 要覆盖的字段
+   */
+  private publish(changes: Partial<IEventPanelViewState>): void {
+    this.store.setState({ ...this.store.state, ...changes });
+  }
+
+  /**
+   * 记录打开参数里的目标事件 id，initialize 时优先打开它
+   * @param target 打开参数里的目标
+   */
+  setTarget(target: IEventPanelTarget): void {
+    this.targetEventId = target.eventId;
+  }
+
+  /**
+   * `status` 的唯一写入点：只写正文读取态，不碰列表读取态
+   * @param status 新的正文读取态
+   */
+  setStatus(status: EventPanelStatus): void {
+    this.publish({ status });
+  }
+
+  /**
+   * `listStatus` 的唯一写入点：只写左侧列表读取态，不碰正文读取态
+   * @param status 新的列表读取态
+   */
+  setListStatus(status: EventPanelStatus): void {
+    this.publish({ listStatus: status });
+  }
+
+  /**
+   * `schemas` 的唯一写入点：发布注册表当前 schema 快照
+   */
+  publishSchemas(): void {
+    this.publish({ schemas: [...this.capabilities.registry.listSchemas()] });
+  }
+
+  /**
+   * `selectedPath` 的唯一写入点：只改选中路径，不重算行、不清脏、不进撤销
+   * @param path 要选中的行路径；取消选中时为 null
+   */
+  selectRow(path: EventBlockPath | null): void {
+    this.publish({ selectedPath: path });
+  }
+
+  /**
+   * 幂等初始化：发布 schema、读事件列表，并按目标事件或第一条事件打开正文
+   * @returns 初始化完成的 Promise
+   */
+  async initialize(): Promise<void> {
+    if (this.initialized) return;
+
+    this.initialized = true;
+    this.setStatus(EventPanelStatus.Loading);
+    this.setListStatus(EventPanelStatus.Loading);
+    this.publishSchemas();
+
+    let events: readonly IEventMeta[];
+
+    try {
+      events = await this.catalog.list();
+    } catch (error) {
+      this.publish({ notice: `事件列表读取失败：${toErrorMessage(error)}` });
+      this.setStatus(EventPanelStatus.Error);
+      this.setListStatus(EventPanelStatus.Error);
+      return;
+    }
+
+    this.publish({ events });
+    this.setListStatus(EventPanelStatus.Ready);
+
+    const targetId =
+      this.targetEventId !== undefined ? this.targetEventId : events.length > 0 ? events[0].id : undefined;
+
+    if (targetId === undefined) {
+      this.setStatus(EventPanelStatus.Ready);
+      return;
+    }
+
+    await this.openEvent(targetId);
+  }
+
+  /**
+   * 重新读取事件列表，只改列表读取态；用于切入、刷新与列表重试
+   * @returns 列表刷新完成的 Promise
+   */
+  async refreshEventList(): Promise<void> {
+    this.setListStatus(EventPanelStatus.Loading);
+
+    try {
+      const events = await this.catalog.list();
+
+      this.publish({ events });
+      this.setListStatus(EventPanelStatus.Ready);
+    } catch (error) {
+      this.publish({ notice: `事件列表读取失败：${toErrorMessage(error)}` });
+      this.setListStatus(EventPanelStatus.Error);
+    }
+  }
+
+  /**
+   * 打开一个事件：读端口、转译、规范化，成功后发布树与基线；任一失败只进通知行，不写模型
+   * @param id 要打开的事件 id
+   * @returns 打开完成的 Promise
+   */
+  async openEvent(id: string): Promise<void> {
+    this.setStatus(EventPanelStatus.Loading);
+
+    try {
+      const record = await this.capabilities.eventSet.read(id);
+
+      if (record === null) throw new Error('事件不存在');
+
+      const result = this.capabilities.translator.toNeutral(record);
+
+      if (!result.ok || result.value === undefined) throw new Error(describeTranslateDiagnostics(result.diagnostics));
+
+      const neutral = normalizeNeutralEvent(result.value);
+
+      this.currentEventId = id;
+      this.neutral = neutral;
+      this.baseline = neutral;
+      this.publish({
+        currentEventId: id,
+        rows: flattenEventTree(neutral.blocks),
+        trigger: neutral.trigger,
+        dirty: false,
+        notice: null,
+      });
+      this.selectRow(null);
+      this.setStatus(EventPanelStatus.Ready);
+    } catch (error) {
+      this.publish({ notice: `事件读取失败：${toErrorMessage(error)}` });
+      this.setStatus(EventPanelStatus.Error);
+    }
+  }
+
+  /**
+   * 显式保存：无脏短路；转译失败拒绝保存；成功把当前树设为基线
+   * @returns 保存完成的 Promise
+   */
+  async save(): Promise<void> {
+    if (this.saving) return;
+
+    const neutral = this.neutral;
+    const id = this.currentEventId;
+
+    if (neutral === undefined || id === undefined) return;
+    if (!this.isDirty()) return;
+
+    const result = this.capabilities.translator.toReal(neutral);
+
+    if (!result.ok || result.value === undefined) {
+      this.publish({ notice: `无法生成真实格式：${describeTranslateDiagnostics(result.diagnostics)}` });
+      return;
+    }
+
+    this.saving = true;
+    this.publish({ saving: true, notice: null });
+
+    try {
+      await this.capabilities.eventSet.write({ id, trigger: neutral.trigger, data: result.value });
+      this.baseline = neutral;
+      this.publish({ saving: false, dirty: this.isDirty(), notice: '已保存' });
+    } catch (error) {
+      this.publish({ saving: false, notice: `保存失败：${toErrorMessage(error)}` });
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  /**
+   * 判断当前树相对基线是否有未保存改动：按规范化序列化结果比较，而非只比引用
+   * @returns 有未保存改动时为 true
+   */
+  isDirty(): boolean {
+    const neutral = this.neutral;
+    const baseline = this.baseline;
+
+    if (neutral === undefined || baseline === undefined) return false;
+    if (neutral === baseline) return false;
+
+    return serializeNeutralEvent(neutral) !== serializeNeutralEvent(baseline);
+  }
+
+  /**
+   * 提交一个标量参数：产出新树并重算行与脏状态，不碰基线
+   * @param path 行路径
+   * @param paramId 参数 id
+   * @param value 新参数值
+   */
+  setParam(path: EventBlockPath, paramId: string, value: unknown): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const blocks = setEventParam(neutral.blocks, path, paramId, value);
+
+    if (blocks === neutral.blocks) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+
+    this.neutral = next;
+    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+  }
+
+  /**
+   * 获取标签标题：已选中事件时为 `事件 {id}`，否则为面板显示名
+   * @returns 标签标题
+   */
+  getTitle(): string {
+    return this.currentEventId === undefined ? EVENT_PANEL_NAME : `事件 ${this.currentEventId}`;
+  }
+
+  /**
+   * 返回构造期缓存的视图组件
+   * @returns 面板根组件
+   */
+  render(): FC {
+    return this.component;
+  }
+
+  /**
+   * 切入本面板时刷新事件列表
+   * @returns 刷新完成的 Promise
+   */
+  async onSwitchIn(): Promise<void> {
+    await this.refreshEventList();
+  }
+
+  /**
+   * 切走标签时的唯一自动保存点：只保存，不弹框、不改视图
+   * @returns 保存完成的 Promise
+   */
+  async onSwitchOut(): Promise<void> {
+    await this.save();
+  }
+
+  /**
+   * 用户点标签上的关闭：干净时直接放行，脏时打开关闭三态弹窗并等待选择
+   * @returns 保存并关闭 / 不保存关闭 / 取消关闭
+   */
+  async onRequestClose(): Promise<PanelCloseChoice> {
+    if (!this.isDirty()) return PanelCloseChoice.Save;
+
+    this.publish({ closeDialog: { open: true, saving: false } });
+
+    return new Promise<PanelCloseChoice>((resolve): void => {
+      this.closeDialogResolve = resolve;
+    });
+  }
+
+  /**
+   * 用户选择「不保存关闭」时由外壳投递：清掉弹窗并把基线抬到当前树，使后续兜底保存成为空操作
+   */
+  onDiscard(): void {
+    this.closeDialogResolve = undefined;
+    this.baseline = this.neutral;
+    this.publish({ closeDialog: { open: false, saving: false }, dirty: false });
+  }
+
+  /**
+   * 释放面板：结算未决关闭弹窗，避免等待方永远悬着
+   * @returns 释放完成的 Promise
+   */
+  async dispose(): Promise<void> {
+    const resolve = this.closeDialogResolve;
+
+    this.closeDialogResolve = undefined;
+
+    if (resolve !== undefined) resolve(PanelCloseChoice.Cancel);
+  }
+
+  /**
+   * 焦点进入本面板；事件状态不随焦点变化
+   * @returns 空 Promise
+   */
+  async onFocus(): Promise<void> {}
+
+  /**
+   * 焦点离开本面板；事件状态不随焦点变化
+   * @returns 空 Promise
+   */
+  async onBlur(): Promise<void> {}
+
+  /**
+   * 资源更新钩子；事件集不是路径资源，刷新由切入时的事件列表读取负责
+   * @returns 空 Promise
+   */
+  async onUpdateResource(): Promise<void> {}
+
+  /**
+   * 撤销；真正的分派留给后续计划在原位补齐
+   * @returns 空 Promise
+   */
+  async undo(): Promise<void> {}
+
+  /**
+   * 重做；真正的分派留给后续计划在原位补齐
+   * @returns 空 Promise
+   */
+  async redo(): Promise<void> {}
+}
