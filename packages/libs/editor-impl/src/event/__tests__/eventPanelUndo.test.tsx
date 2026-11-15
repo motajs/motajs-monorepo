@@ -306,6 +306,39 @@ describe('编辑撤销与重做', () => {
     expect(await panel.save()).toBe(true);
     expect(addUndo).not.toHaveBeenCalled();
   });
+
+  // 删除值槽子块后撤销恢复槽内容
+  it('删除值槽子块后撤销恢复槽内容', async () => {
+    const returnBlock: IEventBlockNode = {
+      type: 'control.return',
+      params: {},
+      bodies: {},
+      values: { value: { kind: EventSlotKind.Blocks, blocks: [textBlock('a')] } },
+    };
+    const { panel, system } = await createHarness([createRecord('event-a', [returnBlock])]);
+
+    panel.deleteBlock('0#value.0');
+
+    expect(currentRows(panel)).toHaveLength(1);
+
+    const emptied = currentRows(panel)[0].node.values.value;
+
+    expect(emptied.kind).toBe(EventSlotKind.Blocks);
+
+    if (emptied.kind === EventSlotKind.Blocks) expect(emptied.blocks).toHaveLength(0);
+
+    expect(await system.undo()).toBe(true);
+    expect(currentRows(panel)).toHaveLength(2);
+
+    const restored = currentRows(panel)[0].node.values.value;
+
+    expect(restored.kind).toBe(EventSlotKind.Blocks);
+
+    if (restored.kind === EventSlotKind.Blocks) {
+      expect(restored.blocks).toHaveLength(1);
+      expect(restored.blocks[0].params.text).toBe('a');
+    }
+  });
 });
 
 describe('屏障与跨事件守卫', () => {

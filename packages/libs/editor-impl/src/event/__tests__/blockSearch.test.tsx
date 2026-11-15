@@ -1,5 +1,5 @@
 import { IEditorPanelContext } from '@motajs/editor-core';
-import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockSearchPopover } from '../components/BlockSearchPopover';
@@ -632,5 +632,108 @@ describe('真实面板插入', () => {
       expect(slot.blocks).toHaveLength(1);
       expect(slot.blocks[0].type).toBe('data.text');
     }
+  });
+});
+
+describe('值槽子块编辑', () => {
+  // 改值槽子块的文本参数只写子块，根块参数保持为空
+  it('改值槽子块参数只改子块', async () => {
+    const { panel, port } = await renderRealPanel([
+      {
+        type: 'control.return',
+        params: {},
+        bodies: {},
+        values: { value: { kind: EventSlotKind.Blocks, blocks: [textBlock('A')] } },
+      },
+    ]);
+    const row = screen.getByTestId('event-block-row-0#value.0');
+    const param = within(row).getByTestId('event-block-param-0#value.0-text');
+
+    fireEvent.click(param.querySelector('button')!);
+
+    const input = within(row).getByTestId('event-block-param-0#value.0-text').querySelector('input');
+
+    if (input !== null) {
+      fireEvent.change(input, { target: { value: 'B' } });
+      fireEvent.blur(input);
+    }
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+    const slot = parsed.blocks[0].values.value;
+
+    expect(slot.kind).toBe(EventSlotKind.Blocks);
+
+    if (slot.kind === EventSlotKind.Blocks) expect(slot.blocks[0].params.text).toBe('B');
+    expect(parsed.blocks[0].params).toEqual({});
+  });
+
+  // 嵌套值槽里手写代码只写内层槽，外层结构化槽保持原样
+  it('嵌套值槽手写代码只写内层槽', async () => {
+    const { panel, port } = await renderRealPanel([
+      {
+        type: 'control.return',
+        params: {},
+        bodies: {},
+        values: {
+          value: {
+            kind: EventSlotKind.Blocks,
+            blocks: [
+              {
+                type: 'data.variable',
+                params: { name: '' },
+                bodies: {},
+                values: { initial: { kind: EventSlotKind.Blocks, blocks: [] } },
+              },
+            ],
+          },
+        },
+      },
+    ]);
+    const inner = screen.getByTestId('event-block-value-0#value.0-initial');
+
+    fireEvent.click(within(inner).getByText('手写代码'));
+    fireEvent.change(screen.getByTestId('event-code-input'), { target: { value: 'result' } });
+    fireEvent.click(screen.getByTestId('event-code-confirm'));
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-1');
+    const parsed = JSON.parse(String(record?.data)) as INeutralEvent;
+    const outer = parsed.blocks[0].values.value;
+
+    expect(outer.kind).toBe(EventSlotKind.Blocks);
+
+    if (outer.kind === EventSlotKind.Blocks) {
+      expect(outer.blocks[0].values.initial.kind).toBe(EventSlotKind.Code);
+    }
+  });
+
+  // 从值槽插入后选中的是新子块，而不是父行
+  it('插入到值槽后选中新块', async () => {
+    const { panel } = await renderRealPanel([
+      {
+        type: 'control.return',
+        params: {},
+        bodies: {},
+        values: { value: { kind: EventSlotKind.Blocks, blocks: [] } },
+      },
+    ]);
+
+    fireEvent.click(screen.getByText('选择积木'));
+    searchAndPickFirst('文本');
+
+    expect(screen.getByTestId('event-block-row-0#value.0').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('event-block-row-0').getAttribute('aria-selected')).toBe('false');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
   });
 });

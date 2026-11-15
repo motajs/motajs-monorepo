@@ -1,8 +1,9 @@
 import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockTree } from '../components/BlockTree';
-import { flattenEventTree } from '../model';
-import { BlockParamKind, IEventBlockNode, IEventBlockSchema } from '../types';
+import { flattenEventTree, removeEventBlock } from '../model';
+import { BlockParamKind, EventSlotKind, IEventBlockNode, IEventBlockSchema } from '../types';
 import { EVENT_TEST_SCHEMAS } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -17,6 +18,38 @@ configure({ testIdAttribute: 'data-test-id' });
  */
 function textBlock(text: string): IEventBlockNode {
   return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+}
+
+/**
+ * 造一个带结构化值槽子块的返回值块
+ * @param text 槽内子块的文本参数
+ * @returns 返回值块节点
+ */
+function returnBlock(text: string): IEventBlockNode {
+  return {
+    type: 'control.return',
+    params: {},
+    bodies: {},
+    values: { value: { kind: EventSlotKind.Blocks, blocks: [textBlock(text)] } },
+  };
+}
+
+/**
+ * 受控积木树：删除子块后由测试自身重算压平行
+ * @param props 初始根块
+ * @returns 可删除值槽子块的积木树
+ */
+function DeletableTree(props: { readonly initial: readonly IEventBlockNode[] }): ReactElement {
+  const [blocks, setBlocks] = useState(props.initial);
+
+  return (
+    <BlockTree
+      rows={flattenEventTree(blocks)}
+      schemas={EVENT_TEST_SCHEMAS}
+      onParamChange={vi.fn()}
+      onDeleteBlock={(path): void => setBlocks(removeEventBlock(blocks, path))}
+    />
+  );
 }
 
 afterEach((): void => {
@@ -102,6 +135,48 @@ describe('积木树渲染', () => {
     expect(screen.getByText('这个事件还没有积木')).not.toBeNull();
     expect(screen.getByText('点击「添加积木」插入第一块。')).not.toBeNull();
     expect(screen.getByTestId('event-block-add').hasAttribute('disabled')).toBe(true);
+  });
+});
+
+describe('值槽子块渲染', () => {
+  // 值槽子块由主树按绝对路径渲染，根行 test id 只出现一次
+  it('值槽子块按绝对路径渲染且 test id 唯一', () => {
+    render(
+      <BlockTree rows={flattenEventTree([returnBlock('a')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />,
+    );
+
+    expect(screen.getByTestId('event-block-row-0#value.0')).not.toBeNull();
+    expect(screen.getAllByTestId('event-block-row-0')).toHaveLength(1);
+    expect(screen.getByTestId('event-block-row-0#value.0').getAttribute('aria-level')).toBe('2');
+  });
+
+  // 值槽子块有行尾删除按钮，删除后该行离开 DOM
+  it('删除值槽子块', () => {
+    render(<DeletableTree initial={[returnBlock('a')]} />);
+
+    expect(screen.getByTestId('event-block-delete-0#value.0')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('event-block-delete-0#value.0'));
+
+    expect(screen.queryByTestId('event-block-row-0#value.0')).toBeNull();
+  });
+
+  // 折叠父行时值槽子行一起隐藏，折叠数量把槽内子块算进去
+  it('折叠含值槽子块的父行时槽内子行一起隐藏并计入数量', () => {
+    render(
+      <BlockTree rows={flattenEventTree([returnBlock('a')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />,
+    );
+
+    expect(screen.getByTestId('event-block-row-0#value.0')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+
+    expect(screen.queryByTestId('event-block-row-0#value.0')).toBeNull();
+    expect(screen.getByText('已折叠 1 个子块')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+
+    expect(screen.getByTestId('event-block-row-0#value.0')).not.toBeNull();
   });
 });
 
