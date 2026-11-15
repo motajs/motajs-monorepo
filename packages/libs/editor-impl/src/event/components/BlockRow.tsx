@@ -362,6 +362,29 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
         >
           {summary}
         </span>
+        {props.onDeleteBlock === undefined ? null : (
+          <button
+            type="button"
+            className="eevent-block-delete"
+            data-test-id={`event-block-delete-${row.path}`}
+            aria-label="删除积木"
+            title="删除积木"
+            style={{
+              marginLeft: 'auto',
+              background: 'none',
+              border: 'none',
+              padding: '0 4px',
+              cursor: 'pointer',
+              opacity: 0.6,
+            }}
+            onClick={(event): void => {
+              event.stopPropagation();
+              props.onDeleteBlock?.(row.path);
+            }}
+          >
+            删除
+          </button>
+        )}
         {dragDescription}
       </div>
     );
@@ -450,6 +473,29 @@ export function BlockRow(props: IBlockRowProps): ReactElement {
             +
           </button>
         ) : null}
+        {props.onDeleteBlock === undefined ? null : (
+          <button
+            type="button"
+            className="eevent-block-delete"
+            data-test-id={`event-block-delete-${row.path}`}
+            aria-label="删除积木"
+            title="删除积木"
+            style={{
+              marginLeft: 'auto',
+              background: 'none',
+              border: 'none',
+              padding: '0 4px',
+              cursor: 'pointer',
+              opacity: 0.6,
+            }}
+            onClick={(event): void => {
+              event.stopPropagation();
+              props.onDeleteBlock?.(row.path);
+            }}
+          >
+            删除
+          </button>
+        )}
         {dragDescription}
       </div>
       {bodies

@@ -11,6 +11,7 @@ import {
   moveEventBlock,
   normalizeNeutralEvent,
   parseNeutralEvent,
+  removeEventBlock,
   resolveEventInsertAnchor,
   serializeNeutralEvent,
   setEventParam,
@@ -21,6 +22,7 @@ import {
   EventBlockPath,
   EventPanelStatus,
   EventSlotKind,
+  EventUndoType,
   EventViewMode,
   IEventBlockNode,
   IEventBlockSchema,
@@ -33,6 +35,8 @@ import {
   IEventSearchGroup,
   IEventSlot,
   IEventTranslateDiagnostic,
+  IEventTriggerUndoData,
+  IEventUndoData,
   INeutralEvent,
 } from './types';
 
@@ -207,6 +211,9 @@ export class EventPanel implements IEditorPanel {
         onMoveBlock: (fromPath: EventBlockPath, index: number, depth: number): void => {
           this.moveBlock(fromPath, index, depth);
         },
+        onDeleteBlock: (path: EventBlockPath): void => {
+          this.deleteBlock(path);
+        },
         onSetTrigger: (trigger: string): void => {
           this.setTrigger(trigger);
         },
@@ -273,6 +280,22 @@ export class EventPanel implements IEditorPanel {
    */
   private publish(changes: Partial<IEventPanelViewState>): void {
     this.store.setState({ ...this.store.state, ...changes });
+  }
+
+  /**
+   * 登记一条积木类编辑的撤销记录：整棵中立树的 before / after 快照
+   * @param type 撤销记录类型
+   * @param before 编辑前的整棵中立树
+   * @param after 编辑后的整棵中立树
+   */
+  private recordEdit(type: EventUndoType, before: INeutralEvent, after: INeutralEvent): void {
+    const eventId = this.currentEventId;
+
+    if (eventId === undefined) return;
+
+    const data: IEventUndoData = { eventId, before, after };
+
+    this.context.addUndoContext(this, { type, data });
   }
 
   /**
@@ -659,15 +682,21 @@ export class EventPanel implements IEditorPanel {
    */
   setTrigger(trigger: string): void {
     const neutral = this.neutral;
+    const eventId = this.currentEventId;
 
     if (neutral === undefined) return;
-    if (this.currentEventId?.startsWith(EVENT_INTERNAL_ID_PREFIX) === true) return;
+    if (eventId === undefined) return;
+    if (eventId.startsWith(EVENT_INTERNAL_ID_PREFIX)) return;
     if (neutral.trigger === trigger) return;
 
     const next: INeutralEvent = { version: neutral.version, trigger, blocks: neutral.blocks };
 
     this.neutral = next;
     this.publish({ trigger, dirty: this.isDirty() });
+
+    const data: IEventTriggerUndoData = { eventId, before: neutral.trigger, after: trigger };
+
+    this.context.addUndoContext(this, { type: EventUndoType.Trigger, data });
   }
 
   /**
@@ -768,11 +797,18 @@ export class EventPanel implements IEditorPanel {
    * @returns 应用成功时为 true
    */
   applyTextDraft(): boolean {
+    const before = this.neutral;
     const applied = this.applyTextDraftCore();
 
-    if (applied) this.publish({ viewMode: EventViewMode.Blocks, notice: '已应用到积木' });
+    if (!applied) return false;
 
-    return applied;
+    const after = this.neutral;
+
+    if (before !== undefined && after !== undefined) this.recordEdit(EventUndoType.ReplaceTree, before, after);
+
+    this.publish({ viewMode: EventViewMode.Blocks, notice: '已应用到积木' });
+
+    return true;
   }
 
   /**
@@ -886,6 +922,7 @@ export class EventPanel implements IEditorPanel {
 
     this.neutral = next;
     this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+    this.recordEdit(EventUndoType.Param, neutral, next);
   }
 
   /**
@@ -907,6 +944,7 @@ export class EventPanel implements IEditorPanel {
 
     this.neutral = next;
     this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+    this.recordEdit(EventUndoType.Code, neutral, next);
   }
 
   /**
@@ -928,6 +966,7 @@ export class EventPanel implements IEditorPanel {
 
     this.neutral = next;
     this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+    this.recordEdit(EventUndoType.Move, neutral, next);
   }
 
   /**
@@ -1059,10 +1098,35 @@ export class EventPanel implements IEditorPanel {
       dirty: this.isDirty(),
       search: { open: false, query: '', groups: [], anchor: null },
     });
+    this.recordEdit(EventUndoType.Insert, neutral, next);
 
     if (newPath === null) newPath = inserted?.path ?? null;
 
     if (newPath !== null) this.selectRow(newPath);
+  }
+
+  /**
+   * 删除一个积木（含子树）：产出新树、重算行与脏状态，并登记一条删除撤销
+   * @param path 要删除的行路径
+   */
+  deleteBlock(path: EventBlockPath): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const blocks = removeEventBlock(neutral.blocks, path);
+
+    if (blocks === neutral.blocks) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const selected = this.store.state.selectedPath;
+
+    this.neutral = next;
+    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+
+    if (selected !== null && (selected === path || selected.startsWith(`${path}.`))) this.selectRow(null);
+
+    this.recordEdit(EventUndoType.Delete, neutral, next);
   }
 
   /**
