@@ -3,9 +3,10 @@ import { Button, Spin } from 'antd';
 import { ReactElement } from 'react';
 import { BlockSearchPopover } from './BlockSearchPopover';
 import { BlockTree } from './BlockTree';
+import { EventToolbar } from './EventToolbar';
 import { EventPanelStatus, EventSearchAnchorKind, IEventPanelViewProps, IEventPanelViewState } from '../types';
 
-// 事件面板最小根视图：工具栏 + 左侧事件列表 + 右侧正文（状态块或积木树）。
+// 事件面板根视图：工具栏 + 左侧事件列表 + 右侧正文（状态块或积木树）。
 // 视图只按面板发布的 store 快照渲染，并把用户动作交回面板；根与工具栏 overflow:hidden，正文是唯一滚动容器。
 
 /**
@@ -66,9 +67,9 @@ function renderEventList(state: IEventPanelViewState, props: IEventPanelViewProp
 }
 
 /**
- * 渲染右侧正文：按正文 `status` 显示读取中 / 读取失败 / 积木树
+ * 渲染右侧正文：按正文 `status` 显示读取中 / 读取失败 / 未选择事件 / 积木树
  * @param state 面板视图快照
- * @param props 面板提供的参数提交与行选中回调
+ * @param props 面板提供的参数提交、行选中与重试回调
  * @returns 正文元素
  */
 function renderEventMain(state: IEventPanelViewState, props: IEventPanelViewProps): ReactElement {
@@ -86,6 +87,23 @@ function renderEventMain(state: IEventPanelViewState, props: IEventPanelViewProp
       <div className="eevent-state" data-test-id="event-error">
         <div className="eevent-state-title">事件读取失败</div>
         <div className="eevent-state-label">{state.notice ?? '请稍后重试，或选择其他事件。'}</div>
+        <Button
+          size="small"
+          autoInsertSpace={false}
+          data-test-id="event-retry"
+          onClick={(): void => props.onRetryLoad?.()}
+        >
+          重试
+        </Button>
+      </div>
+    );
+  }
+
+  if (state.currentEventId === null) {
+    return (
+      <div className="eevent-state" data-test-id="event-empty">
+        <div className="eevent-state-title">尚未选择事件</div>
+        <div className="eevent-state-label">从左侧选择一个事件开始编辑。</div>
       </div>
     );
   }
@@ -125,8 +143,7 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
       style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden' }}
     >
       <div
-        className="eevent-toolbar"
-        data-test-id="event-toolbar"
+        className="eevent-toolbar-row"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -138,19 +155,17 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           borderBottom: '1px solid var(--editor-border, #d0d7de)',
         }}
       >
-        <span
-          className="eevent-id"
-          title={state.currentEventId ?? ''}
-          style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-        >
-          {state.currentEventId ?? ''}
-        </span>
-        <span style={{ flex: '1 1 auto' }} />
-        {state.dirty ? (
-          <span className="eevent-unsaved" data-test-id="event-unsaved">
-            未保存
-          </span>
-        ) : null}
+        <EventToolbar
+          id={state.currentEventId}
+          trigger={state.trigger}
+          triggerOptions={state.triggerOptions}
+          triggerCatalogAvailable={state.triggerCatalogAvailable}
+          readonly={state.readonly}
+          dirty={state.dirty}
+          saving={state.saving}
+          onSetTrigger={(trigger): void => props.onSetTrigger?.(trigger)}
+          onSave={props.onSave}
+        />
         <Button
           size="small"
           autoInsertSpace={false}
@@ -177,16 +192,6 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
             onClose={(): void => props.onCloseSearch?.()}
           />
         ) : null}
-        <Button
-          size="small"
-          autoInsertSpace={false}
-          type="primary"
-          data-test-id="event-save"
-          disabled={!state.dirty || state.saving}
-          onClick={props.onSave}
-        >
-          保存
-        </Button>
       </div>
       <div className="eevent-notice" data-test-id="event-notice" style={{ minHeight: 24, overflow: 'hidden' }}>
         {state.notice ?? ''}

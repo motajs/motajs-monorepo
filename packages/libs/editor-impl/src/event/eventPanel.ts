@@ -2,7 +2,7 @@ import { IEditorPanel, IEditorPanelContext, IEditorPanelFactoryParam, PanelClose
 import { Store } from '@tanstack/store';
 import { createElement, FC } from 'react';
 import { EventPanelView } from './components';
-import { EVENT_PANEL_NAME } from './constants';
+import { EVENT_INTERNAL_ID_PREFIX, EVENT_PANEL_NAME } from './constants';
 import { createEventCatalog } from './eventSet';
 import {
   flattenEventTree,
@@ -186,6 +186,12 @@ export class EventPanel implements IEditorPanel {
         onMoveBlock: (fromPath: EventBlockPath, index: number, depth: number): void => {
           this.moveBlock(fromPath, index, depth);
         },
+        onSetTrigger: (trigger: string): void => {
+          this.setTrigger(trigger);
+        },
+        onRetryLoad: (): void => {
+          void this.retryLoad();
+        },
       });
   }
 
@@ -229,6 +235,17 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
+   * `triggerOptions` / `triggerCatalogAvailable` 的唯一写入点：从注入能力发布触发器清单
+   *
+   * 宿主未注入 `triggers` 时发布空清单并标为不可用，工具栏因此降级为只读。
+   */
+  publishTriggerCatalog(): void {
+    const triggers = this.capabilities.triggers ?? [];
+
+    this.publish({ triggerOptions: [...triggers], triggerCatalogAvailable: triggers.length > 0 });
+  }
+
+  /**
    * `selectedPath` 的唯一写入点：只改选中路径，不重算行、不清脏、不进撤销
    * @param path 要选中的行路径；取消选中时为 null
    */
@@ -247,6 +264,7 @@ export class EventPanel implements IEditorPanel {
     this.setStatus(EventPanelStatus.Loading);
     this.setListStatus(EventPanelStatus.Loading);
     this.publishSchemas();
+    this.publishTriggerCatalog();
 
     let events: readonly IEventMeta[];
 
@@ -330,22 +348,22 @@ export class EventPanel implements IEditorPanel {
 
   /**
    * 显式保存：无脏短路；转译失败拒绝保存；成功把当前树设为基线
-   * @returns 保存完成的 Promise
+   * @returns 保存成功（或本来就没有改动）时为 true
    */
-  async save(): Promise<void> {
-    if (this.saving) return;
+  async save(): Promise<boolean> {
+    if (this.saving) return false;
 
     const neutral = this.neutral;
     const id = this.currentEventId;
 
-    if (neutral === undefined || id === undefined) return;
-    if (!this.isDirty()) return;
+    if (neutral === undefined || id === undefined) return false;
+    if (!this.isDirty()) return true;
 
     const result = this.capabilities.translator.toReal(neutral);
 
     if (!result.ok || result.value === undefined) {
       this.publish({ notice: `无法生成真实格式：${describeTranslateDiagnostics(result.diagnostics)}` });
-      return;
+      return false;
     }
 
     this.saving = true;
@@ -355,11 +373,49 @@ export class EventPanel implements IEditorPanel {
       await this.capabilities.eventSet.write({ id, trigger: neutral.trigger, data: result.value });
       this.baseline = neutral;
       this.publish({ saving: false, dirty: this.isDirty(), notice: '已保存' });
+
+      return true;
     } catch (error) {
-      this.publish({ saving: false, notice: `保存失败：${toErrorMessage(error)}` });
+      this.publish({ saving: false, notice: `保存失败：${toErrorMessage(error)}。修改仍保留在面板中。` });
+
+      return false;
     } finally {
       this.saving = false;
     }
+  }
+
+  /**
+   * 写回当前事件的触发器：内部事件拒绝；相同值不改模型
+   * @param trigger 触发器字符串 id
+   */
+  setTrigger(trigger: string): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+    if (this.currentEventId?.startsWith(EVENT_INTERNAL_ID_PREFIX) === true) return;
+    if (neutral.trigger === trigger) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger, blocks: neutral.blocks };
+
+    this.neutral = next;
+    this.publish({ trigger, dirty: this.isDirty() });
+  }
+
+  /**
+   * 正文读取失败后重试：先重开当前事件，没有当前事件时重开列表第一条，仍无事件则保持空态
+   * @returns 重试完成的 Promise
+   */
+  async retryLoad(): Promise<void> {
+    const id = this.currentEventId ?? this.store.state.events[0]?.id;
+
+    if (id === undefined) {
+      this.publish({ notice: null });
+      this.setStatus(EventPanelStatus.Ready);
+
+      return;
+    }
+
+    await this.openEvent(id);
   }
 
   /**
