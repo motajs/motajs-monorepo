@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: 06
 current_phase_name: 事件编辑器
-current_plan: 9
+current_plan: 10
 status: executing
-stopped_at: Completed 06-08-PLAN.md
-last_updated: "2026-11-15T07:35:52.446Z"
+stopped_at: Completed 06-09-PLAN.md
+last_updated: "2026-11-15T08:01:21.310Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: 72c39c7e5524f84ae18d65afd2525cb509a63aa7
+state_head: ca796a6e9444affae98f528e52b81d61f5beb101
 progress:
   total_phases: 14
   completed_phases: 3
   total_plans: 267
-  completed_plans: 259
+  completed_plans: 260
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06 (事件编辑器) — EXECUTING
-Current Plan: 9
+Current Plan: 10
 Total Plans in Phase: 14
 Status: Ready to execute
 Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
@@ -254,6 +254,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P6 | 15min | 3 tasks | 11 files |
 | Phase 06 P07 | 20min | 3 tasks | 9 files |
 | Phase 06 P08 | 18 | 3 tasks | 9 files |
+| Phase 06 P09 | 14min | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -683,6 +684,9 @@ Recent decisions affecting current work:
 - [Phase 06]: Added optional schemas/events to block row/tree props for nested slots and EventRef.
 - [Phase 06]: Event drag legality stays in canDropEventBlock; drag.ts reconstructs root blocks from depth-0 rows
 - [Phase 06]: Drag no-op detection uses moveEventBlock array identity so onMoveBlock fires only for real moves
+- [Phase 06]: Missing category groups under 其他 (PLAN/UI-SPEC over types.ts comment)
+- [Phase 06]: BodyEnd picks first empty body else last body; row-tail + only when all bodies have children
+- [Phase 06]: ValueSlot insertion replaces the slot with a Blocks array and selects the owning row
 
 ### Pending Todos
 
@@ -728,7 +732,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-15T07:35:50.622Z
-Stopped at: Completed 06-08-PLAN.md
+Last session: 2026-11-15T08:01:19.458Z
+Stopped at: Completed 06-09-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
