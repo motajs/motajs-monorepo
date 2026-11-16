@@ -144,7 +144,7 @@ return insertEventBlock(without, node, relocated.parentPath, relocated.bodyId, r
 根因是**路径模型没有表达值槽子块的能力**：`flattenEventTree` / `findEventBlock` / `updateNodeAtPath` 只沿 `bodies` 走，`values[*].blocks` 永远不在路径空间里，因此任何以路径为唯一寻址手段的写入都不可能命中槽内节点。
 
 **Fix:**
-把值槽纳入路径语法（例如 `0$value.0`：`$slot` 段切换到该值槽的 blocks 容器），并让 `flattenEventTree` / `findEventBlock` / `updateNodeAtPath` / `removeNodeAtPath` / `resolveCombinedChild` 都能解析 `$slot` 段；`ValueSlot` 用「父路径 + `$slotId`」作为子块路径前缀传给 `BlockRow`，而不是重新从 `0` 开始。若不想扩展路径，则必须**阻止**槽内子块的一切写入（只读渲染），并把「嵌套值槽写入」改成按 `(parentPath, slotId)` 显式寻址的回调——但那样 UI-SPEC §4.5 的可编辑语义就保不住，建议走扩展路径。
+把值槽纳入路径语法（例如 `0#value.0`：`#slot` 段切换到该值槽的 blocks 容器），并让 `flattenEventTree` / `findEventBlock` / `updateNodeAtPath` / `removeNodeAtPath` / `resolveCombinedChild` 都能解析 `#slot` 段；`ValueSlot` 用「父路径 + `#slotId`」作为子块路径前缀传给 `BlockRow`，而不是重新从 `0` 开始。若不想扩展路径，则必须**阻止**槽内子块的一切写入（只读渲染），并把「嵌套值槽写入」改成按 `(parentPath, slotId)` 显式寻址的回调——但那样 UI-SPEC §4.5 的可编辑语义就保不住，建议走扩展路径。
 
 顺带把 `SlotRowList` 的 `key={row.path}` 换成基于节点身份的稳定 key（与 `BlockTree` 一致），否则同一槽里两次编辑会复用错误的行实例。
 

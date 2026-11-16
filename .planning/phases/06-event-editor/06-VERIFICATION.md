@@ -130,7 +130,7 @@ gaps:
       - path: "packages/libs/editor-impl/src/event/eventPanel.ts"
         issue: "setParam（1046-1060）/ setValue（1068-1082）把传入 path 当根路径交给 setEventParam / setEventValue，于是槽内子块发来的相对路径命中的是根节点。insertBlock（1208-1217）把插入后选中设为 location.parentPath，也证实槽内新块没有可寻址路径。"
     missing:
-      - "把值槽纳入路径语法（如 0$value.0），让 flatten / find / update / remove / resolveCombinedChild / insert 都能解析槽段"
+      - "把值槽纳入路径语法（如 0#value.0），让 flatten / find / update / remove / resolveCombinedChild / insert 都能解析槽段"
       - "ValueSlot 用「父路径 + slotId」作为子块路径前缀传给 BlockRow，而不是重新从 0 开始"
       - "SlotRowList 的 key 改为基于节点身份的稳定 key（当前用 row.path，见 BlockRow.tsx:101）"
       - "补回归用例：control.return 的 value 槽内放 data.text，改子块 text 只改子块；子块再带值槽时不覆盖外层槽"
