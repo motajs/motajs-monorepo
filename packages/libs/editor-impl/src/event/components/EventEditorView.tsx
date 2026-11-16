@@ -23,6 +23,23 @@ import {
  */
 function noop(): void {}
 
+/** 正文读取失败通知的标题前缀；状态块已有同名标题，原因里要去掉它避免重复 */
+const EVENT_LOAD_ERROR_PREFIX = '事件读取失败：';
+
+/** 正文读取失败原因的兜底文案 */
+const EVENT_LOAD_ERROR_FALLBACK = '请稍后重试，或选择其他事件。';
+
+/**
+ * 去掉正文读取失败通知开头的标题前缀，保留后面的原因与重试后缀
+ * @param text 通知行里的完整错误文案
+ * @returns 去掉标题前缀后的原因
+ */
+function stripEventLoadErrorPrefix(text: string): string {
+  if (!text.startsWith(EVENT_LOAD_ERROR_PREFIX)) return text;
+
+  return text.slice(EVENT_LOAD_ERROR_PREFIX.length);
+}
+
 /**
  * 把 Segmented 的数值 / 字符串值收窄回三态视图枚举
  * @param value Segmented 回调值
@@ -56,7 +73,7 @@ function renderContent(state: IEventPanelViewState, props: IEventEditorViewProps
       <EventStatusBlock
         testId="event-error"
         heading="事件读取失败"
-        reason={state.notice ?? '请稍后重试，或选择其他事件。'}
+        reason={stripEventLoadErrorPrefix(state.notice ?? '') || EVENT_LOAD_ERROR_FALLBACK}
         onRetry={props.onRetryLoad}
       />
     );
@@ -66,7 +83,7 @@ function renderContent(state: IEventPanelViewState, props: IEventEditorViewProps
     return (
       <div className="eevent-state" data-test-id="event-empty">
         <div className="eevent-state-title">尚未选择事件</div>
-        <div className="eevent-state-label">从左侧选择一个事件开始编辑。</div>
+        <div className="eevent-state-label">在左侧选择一个事件，或点击上方的 + 创建。</div>
       </div>
     );
   }

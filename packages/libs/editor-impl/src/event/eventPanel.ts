@@ -773,7 +773,7 @@ export class EventPanel implements IEditorPanel {
       this.selectRow(null);
       this.setStatus(EventPanelStatus.Ready);
     } catch (error) {
-      this.publish({ notice: `事件读取失败：${toErrorMessage(error)}` });
+      this.publish({ notice: `事件读取失败：${toErrorMessage(error)}。请稍后重试，或选择其他事件。` });
       this.setStatus(EventPanelStatus.Error);
     }
   }

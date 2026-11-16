@@ -214,9 +214,7 @@ export function EventList(props: IEventListProps): ReactElement {
           data-test-id="event-list"
           tabIndex={0}
           aria-label="事件列表"
-          aria-activedescendant={
-            props.currentEventId === null ? undefined : `event-list-item-${props.currentEventId}`
-          }
+          aria-activedescendant={props.currentEventId === null ? undefined : `event-list-item-${props.currentEventId}`}
           onKeyDown={handleListKeyDown}
           style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto' }}
         >

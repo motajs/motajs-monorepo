@@ -118,10 +118,11 @@ function createHarness(options: IHarnessOptions): IEventPanelHarness {
     triggers: options.triggers,
   };
   const type = createEventPanelType(capabilities);
+  const targetEventId = options.targetEventId ?? options.records[0]?.id;
   const created = type.create({
     context: createFakeContext(),
     instanceId: 'panel-1',
-    openParam: { target: { eventId: options.targetEventId ?? options.records[0]?.id ?? '' } },
+    openParam: targetEventId === undefined ? {} : { target: { eventId: targetEventId } },
   });
 
   if (!(created instanceof EventPanel)) throw new Error('事件面板工厂未返回 EventPanel');
@@ -572,7 +573,33 @@ describe('事件列表键盘', () => {
   });
 });
 
-describe('新建事件', () => {  // 点「+」打开内联输入并预填第一个未占用的事件 id
+describe('正文空态与错误文案', () => {
+  // 无事件且未选事件时，空态正文与 Copywriting Contract 逐字一致
+  it('未选择事件时显示契约空态正文', async () => {
+    const harness = createHarness({ records: [] });
+
+    await start(harness);
+
+    expect(screen.getByTestId('event-empty').textContent).toContain('在左侧选择一个事件，或点击上方的 + 创建。');
+  });
+
+  // 读取失败时错误原因去掉重复的标题前缀，保留原因与重试后缀
+  it('读取失败时错误原因去掉标题前缀并保留重试后缀', async () => {
+    const harness = createHarness({ records: [createRecord('custom-1', 'on-enter')] });
+
+    harness.port.read = (): Promise<IEventSetRecord | null> => Promise.reject(new Error('磁盘读取失败'));
+
+    await start(harness);
+
+    const reason = screen.getByTestId('event-error').querySelector('.eevent-state-label')?.textContent ?? '';
+
+    expect(reason.startsWith('事件读取失败：')).toBe(false);
+    expect(reason).toBe('磁盘读取失败。请稍后重试，或选择其他事件。');
+  });
+});
+
+describe('新建事件', () => {
+  // 点「+」打开内联输入并预填第一个未占用的事件 id
   it('点新建打开内联输入并预填建议 id', async () => {
     const harness = createHarness({
       records: [createRecord('custom-1', 'on-enter'), createRecord('event-1', 'on-enter')],
