@@ -56,10 +56,12 @@ function createTriggerOptions(current: string, options: readonly IEventTriggerOp
  * 给出保存按钮的禁用原因
  * @param saving 是否正在保存
  * @param dirty 是否有未保存改动
+ * @param hasInvalidTextDraft 中立结构文本草稿是否存在未应用且非法的修改
  * @returns 禁用原因；可保存时为 undefined
  */
-function resolveSaveDisabledReason(saving: boolean, dirty: boolean): string | undefined {
+function resolveSaveDisabledReason(saving: boolean, dirty: boolean, hasInvalidTextDraft: boolean): string | undefined {
   if (saving) return '正在保存，请稍候。';
+  if (hasInvalidTextDraft) return '结构文本存在未应用且非法的修改。';
   if (!dirty) return '没有未保存的改动。';
 
   return undefined;
@@ -120,7 +122,7 @@ function renderTrigger(props: IEventToolbarProps, internal: boolean): ReactEleme
  */
 export function EventToolbar(props: IEventToolbarProps): ReactElement {
   const internal = props.id !== null && props.id.startsWith(EVENT_INTERNAL_ID_PREFIX);
-  const disabledReason = resolveSaveDisabledReason(props.saving, props.dirty);
+  const disabledReason = resolveSaveDisabledReason(props.saving, props.dirty, Boolean(props.textError));
 
   return (
     <div

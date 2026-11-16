@@ -157,14 +157,16 @@ async function pickTriggerOption(label: string): Promise<void> {
  * 用默认回调渲染一个独立工具栏
  * @param dirty 是否有未保存改动
  * @param saving 是否正在保存
+ * @param textError 中立结构文本草稿的非法错误；省略表示无错误
  */
-function renderToolbar(dirty: boolean, saving: boolean): void {
+function renderToolbar(dirty: boolean, saving: boolean, textError?: string | null): void {
   render(
     createElement(EventToolbar, {
       id: 'custom-1',
       trigger: 'on-enter',
       triggerOptions: [{ id: 'on-enter', label: '进入地图' }],
       triggerCatalogAvailable: true,
+      textError,
       dirty,
       saving,
       onSetTrigger: (): void => {},
@@ -196,6 +198,26 @@ describe('工具栏保存按钮禁用', () => {
   // 有脏改动且可写时保存可用，且没有禁用原因
   it('有脏改动时可保存', () => {
     renderToolbar(true, false);
+
+    const save = screen.getByTestId('event-save');
+
+    expect(save.hasAttribute('disabled')).toBe(false);
+    expect(save.getAttribute('title')).toBeNull();
+  });
+
+  // 中立结构文本存在未应用且非法的修改时禁用，title 说明该原因
+  it('非法文本草稿时禁用保存并给出原因', () => {
+    renderToolbar(true, false, '结构文本无法解析：意外的符号。修正后才能应用到积木。');
+
+    const save = screen.getByTestId('event-save');
+
+    expect(save.hasAttribute('disabled')).toBe(true);
+    expect(save.getAttribute('title')).toBe('结构文本存在未应用且非法的修改。');
+  });
+
+  // 文本错误为空串 / null 时不额外禁用，脏改动仍可保存
+  it('无文本错误时脏改动可保存', () => {
+    renderToolbar(true, false, null);
 
     const save = screen.getByTestId('event-save');
 
