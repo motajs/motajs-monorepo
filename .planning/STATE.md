@@ -1,20 +1,20 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: 06
-current_phase_name: 事件编辑器
-current_plan: 23
-status: verifying
-stopped_at: Completed 06-22-PLAN.md
-last_updated: "2026-11-16T06:58:33.728Z"
+current_phase: "06.1"
+current_phase_name: 事件编辑器视觉重做
+current_plan: 0
+status: planning
+stopped_at: Phase 06.1 visual context gathered
+last_updated: "2026-11-16T10:26:26.772Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: f183137a0eec27040a85f9daff64cccba05ecd18
+state_head: c069feade5b5d162e09559fdc397aa864125eafc
 progress:
-  total_phases: 14
+  total_phases: 15
   completed_phases: 3
   total_plans: 276
-  completed_plans: 273
+  completed_plans: 274
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,15 +27,15 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 06 — 事件编辑器
+**Current focus:** Phase 06.1 — 事件编辑器视觉重做
 
 ## Current Position
 
-Phase: 06 (事件编辑器) — EXECUTING
-Current Plan: 23
-Total Plans in Phase: 14
-Status: Phase complete — ready for verification
-Next step: /gsd-plan-phase 6（事件编辑器）或由用户指定
+Phase: 06.1 (事件编辑器视觉重做) — PLANNING
+Current Plan: 0
+Total Plans in Phase: 0
+Status: planning
+Next step: /gsd-plan-phase 06.1（事件编辑器视觉重做）
 Last activity: 2026-11-14 — Phase 06 execution started
 
 Progress: [██████████] 96%
@@ -758,6 +758,7 @@ Recent decisions affecting current work:
 - Phase 04.4 inserted after Phase 04.3: 地图编辑器细节收尾 (URGENT)
 - Phase 04.4.1 inserted after Phase 04.4: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (URGENT)
 - Phase 05.1 inserted after Phase 5: 代码编辑 UAT 修复：片段跳转并选中、主题跟随外壳、开发宿主外部修改入口 (URGENT)
+- Phase 06.1 inserted after Phase 6: 事件编辑器视觉重做 (URGENT)
 
 ## Deferred Items
 
@@ -769,7 +770,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-16T06:38:21.259Z
-Stopped at: Completed 06-22-PLAN.md
-Resume file: None
+Last session: 2026-11-16T10:26:24.908Z
+Stopped at: Phase 06.1 visual context gathered
+Resume file: .planning/phases/06.1-event-visual/06.1-CONTEXT.md
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划

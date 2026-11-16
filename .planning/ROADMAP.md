@@ -934,6 +934,23 @@ Plans:
 
 **UI hint**: yes
 
+### Phase 06.1: 事件编辑器视觉重做 (INSERTED)
+
+**Goal**: 按用户确认的视觉契约重做事件编辑器界面，修复 Phase 6 UAT 的 gap `G-06-1`：块底色覆盖整块矩形、类型格自动变宽（min 96）、参数区有底色、每个块之间都有分隔线、子块提示与子块一起缩进并在子块左侧加竖线、事件结尾与每个 body 结尾都有可拖入空行、左侧为积木分类侧栏、代码/坐标双击编辑、body 使用父块底色、参数宽度默认固定但可由 schema 配置。
+**Requirements**: EVENT-01
+**Depends on**: Phase 6
+**Success Criteria** (what must be TRUE):
+
+  1. 事件编辑器界面与用户确认的视觉契约一致（块底色 / 分隔线 / 子块包裹 / 左侧栏 / 拖入空行 / 双击编辑 / 参数宽度配置）。
+  2. Phase 6 的 UAT gap `G-06-1` 关闭；原 5 项 UAT 在新界面下重新验收通过。
+  3. 三包测试、typecheck、四条结构门禁、lint、format 保持全绿。
+
+**Plans:** 0 plans
+
+Plans:
+
+- [ ] TBD (run /gsd-plan-phase 06.1 to break down)
+
 ### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
 
 **Goal**: 把地图编辑器遗留的细节问题收口并完成阶段收尾。**具体范围在 discuss-phase 中确定**；已知线索见 `04.1-UAT.md` 末尾的未验收项、`04.1-31-SUMMARY.md` 的「未验收」表与 `04.1-map-render-layout/deferred-items.md`。
@@ -980,7 +997,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 → 4.2 → 4.3 → 5 → 6
+Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 → 4.2 → 4.3 → 5 → 6 → 6.1
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -998,6 +1015,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 5. 代码编辑 | 13/13 | Complete    | 2026-11-12 |
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
 | 6. 事件编辑器 | 23/23 | In Progress|  |
+| 6.1. 事件编辑器视觉重做 (INSERTED) | 0/TBD | Not started | - |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 
