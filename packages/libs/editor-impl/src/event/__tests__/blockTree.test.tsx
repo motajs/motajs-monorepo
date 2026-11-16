@@ -225,6 +225,38 @@ describe('JSON 参数', () => {
 });
 
 describe('参数提交守卫', () => {
+  // Escape 取消后再次编辑按 Enter 能提交新值，且只提交一次
+  it('文本参数 Escape 取消后下一次 Enter 仍提交', () => {
+    const onParamChange = vi.fn();
+    const { container } = render(
+      <BlockTree
+        rows={flattenEventTree([textBlock('旧值')])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={onParamChange}
+      />,
+    );
+
+    fireEvent.click(within(screen.getByTestId('event-block-param-0-text')).getByRole('button'));
+
+    const firstInput = container.querySelector('input');
+
+    if (firstInput !== null) fireEvent.change(firstInput, { target: { value: '第一次' } });
+    if (firstInput !== null) fireEvent.keyDown(firstInput, { key: 'Escape' });
+
+    expect(onParamChange).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByTestId('event-block-param-0-text')).getByRole('button'));
+
+    const secondInput = container.querySelector('input');
+
+    if (secondInput !== null) fireEvent.change(secondInput, { target: { value: '新值' } });
+    if (secondInput !== null) fireEvent.keyDown(secondInput, { key: 'Enter' });
+
+    expect(onParamChange).toHaveBeenCalledTimes(1);
+    expect(onParamChange).toHaveBeenCalledWith('0', 'text', '新值');
+    expect(container.querySelector('input')).toBeNull();
+  });
+
   // 布尔参数勾选一次只提交一次，值为 true
   it('布尔参数提交一次', () => {
     const schemas: readonly IEventBlockSchema[] = [

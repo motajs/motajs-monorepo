@@ -239,6 +239,7 @@ function TextParam(props: IBlockParamProps): ReactElement {
         title={text}
         style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         onClick={(): void => {
+          cancelled.current = false;
           setDraft(text);
           setEditing(true);
         }}
