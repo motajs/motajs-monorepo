@@ -22,15 +22,33 @@ interface IEventSelectOption {
   readonly label: string;
 }
 
-/** 把新文本交回参数的回调 */
-type TextSubmitHandler = (text: string) => void;
+/** JSON 参数确认成功的解析结果 */
+interface IJsonParamParseSuccess {
+  /** 解析成功标记 */
+  readonly ok: true;
+  /** 解析后的参数值 */
+  readonly value: unknown;
+}
+
+/** JSON 参数确认失败的解析结果 */
+interface IJsonParamParseFailure {
+  /** 解析失败标记 */
+  readonly ok: false;
+  /** 可读的失败原因 */
+  readonly error: string;
+}
+
+/** JSON 参数确认时的解析结果 */
+type IJsonParamParseResult = IJsonParamParseSuccess | IJsonParamParseFailure;
 
 /** 代码芯片的入参 */
 interface ICodeChipProps {
   /** 当前文本 */
   readonly text: string;
-  /** 确认新文本 */
-  readonly onChange: TextSubmitHandler;
+  /** 确认前的文本解析；缺省时把文本原样交回 */
+  readonly parse?: (text: string) => IJsonParamParseResult;
+  /** 确认后交回参数值 */
+  readonly onChange: IBlockParamProps['onChange'];
 }
 
 /**
@@ -52,6 +70,33 @@ function toDisplayText(value: unknown): string {
   if (typeof value === 'string') return value;
 
   return String(value);
+}
+
+/**
+ * 把 JSON 参数值转成展示 / 弹层初值文本；对象按两空格缩进格式化
+ * @param value 参数值
+ * @returns 展示文本；undefined / null 为空串
+ */
+function toJsonDisplayText(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value === 'string') return value;
+
+  return JSON.stringify(value, null, 2) ?? String(value);
+}
+
+/**
+ * 解析 JSON 参数弹层文本；解析失败不抛异常
+ * @param text 弹层文本
+ * @returns 解析结果；空白文本按空串成功处理
+ */
+function parseJsonParamText(text: string): IJsonParamParseResult {
+  if (text.trim() === '') return { ok: true, value: '' };
+
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 /**
@@ -230,7 +275,28 @@ function TextParam(props: IBlockParamProps): ReactElement {
  */
 function CodeChip(props: ICodeChipProps): ReactElement {
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState('');
   const head = firstLine(props.text);
+
+  // 确认弹层文本：带解析器时先解析，失败只记错误并保持弹层打开
+  const confirm = (text: string): void => {
+    if (props.parse === undefined) {
+      setError('');
+      setOpen(false);
+      props.onChange(text);
+      return;
+    }
+
+    const result = props.parse(text);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    setError('');
+    setOpen(false);
+    props.onChange(result.value);
+  };
 
   return (
     <>
@@ -245,17 +311,25 @@ function CodeChip(props: ICodeChipProps): ReactElement {
           whiteSpace: 'nowrap',
           fontFamily: 'monospace',
         }}
-        onClick={(): void => setOpen(true)}
+        onClick={(): void => {
+          setError('');
+          setOpen(true);
+        }}
       >
         {head === '' ? '空代码' : head}
       </button>
+      {error !== '' && (
+        <span
+          data-test-id="event-json-param-error"
+          style={{ fontSize: 12, color: 'var(--editor-destructive, #cf1322)' }}
+        >
+          {`JSON 解析失败：${error}。未写入参数。`}
+        </span>
+      )}
       <BlockCodePopover
         open={open}
         initialText={props.text}
-        onConfirm={(text): void => {
-          setOpen(false);
-          props.onChange(text);
-        }}
+        onConfirm={confirm}
         onCancel={(): void => setOpen(false)}
       />
     </>
@@ -272,14 +346,12 @@ function CodeParam(props: IBlockParamProps): ReactElement {
 }
 
 /**
- * JSON 参数：与代码参数同款芯片，值按原始文本保存
+ * JSON 参数：与代码参数同款芯片，对象值按格式化 JSON 往返
  * @param props 参数 props
  * @returns JSON 芯片
  */
 function JsonParam(props: IBlockParamProps): ReactElement {
-  const text = typeof props.value === 'string' ? props.value : toDisplayText(props.value);
-
-  return <CodeChip text={text} onChange={props.onChange} />;
+  return <CodeChip text={toJsonDisplayText(props.value)} parse={parseJsonParamText} onChange={props.onChange} />;
 }
 
 /**

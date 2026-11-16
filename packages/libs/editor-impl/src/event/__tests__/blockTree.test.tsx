@@ -1,4 +1,4 @@
-import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockTree } from '../components/BlockTree';
@@ -177,6 +177,50 @@ describe('值槽子块渲染', () => {
     fireEvent.click(screen.getByTestId('event-block-toggle-0'));
 
     expect(screen.getByTestId('event-block-row-0#value.0')).not.toBeNull();
+  });
+});
+
+describe('JSON 参数', () => {
+  // JSON 对象参数的弹层初值是格式化 JSON，确认后仍写回对象
+  it('JSON 对象参数按格式化文本往返', () => {
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'demo.jsonPayload', params: { payload: { a: 1 } }, bodies: {}, values: {} },
+    ];
+    const onParamChange = vi.fn();
+
+    render(<BlockTree rows={flattenEventTree(blocks)} schemas={EVENT_TEST_SCHEMAS} onParamChange={onParamChange} />);
+
+    fireEvent.click(within(screen.getByTestId('event-block-param-0-payload')).getByRole('button'));
+
+    const input = screen.getByTestId('event-code-input') as HTMLTextAreaElement;
+
+    expect(input.value).toBe(JSON.stringify({ a: 1 }, null, 2));
+
+    fireEvent.click(screen.getByTestId('event-code-confirm'));
+
+    expect(onParamChange).toHaveBeenCalledTimes(1);
+    expect(onParamChange).toHaveBeenCalledWith('0', 'payload', { a: 1 });
+  });
+
+  // JSON 文本解析失败时不写模型，显示可读错误并保持弹层打开
+  it('JSON 参数解析失败不写模型且弹层保持打开', () => {
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'demo.jsonPayload', params: { payload: { a: 1 } }, bodies: {}, values: {} },
+    ];
+    const onParamChange = vi.fn();
+
+    render(<BlockTree rows={flattenEventTree(blocks)} schemas={EVENT_TEST_SCHEMAS} onParamChange={onParamChange} />);
+
+    fireEvent.click(within(screen.getByTestId('event-block-param-0-payload')).getByRole('button'));
+    fireEvent.change(screen.getByTestId('event-code-input'), { target: { value: '{oops' } });
+    fireEvent.click(screen.getByTestId('event-code-confirm'));
+
+    const error = screen.getByTestId('event-json-param-error');
+
+    expect(onParamChange).not.toHaveBeenCalled();
+    expect(error.textContent?.startsWith('JSON 解析失败：')).toBe(true);
+    expect(error.textContent?.endsWith('。未写入参数。')).toBe(true);
+    expect(screen.getByTestId('event-code-input')).not.toBeNull();
   });
 });
 
