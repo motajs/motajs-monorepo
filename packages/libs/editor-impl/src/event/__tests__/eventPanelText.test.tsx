@@ -9,6 +9,7 @@ import { createEventPanelType } from '../eventPanelType';
 import { serializeNeutralEvent } from '../model';
 import { BlockRegistry } from '../registry';
 import {
+  EventUndoType,
   EventViewMode,
   IEventBlockNode,
   IEventEditorCapabilities,
@@ -448,6 +449,88 @@ describe('真实格式只读视图', () => {
 
     expect(after).not.toBe(before);
     expect(after).toContain('changed');
+  });
+});
+
+describe('真实格式刷新与结构文本同步', () => {
+  // 真实格式视图停留时应用一次整树撤销，右侧 pre 立即重算为新树
+  it('真实格式视图在撤销后重算', async () => {
+    const harness = await start();
+
+    await openRealView(harness);
+    expect(screen.getByTestId('event-real-text').textContent).toContain('hello');
+
+    await act(async (): Promise<void> => {
+      await harness.panel.undo({
+        type: EventUndoType.ReplaceTree,
+        data: {
+          eventId: 'custom-1',
+          before: { version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks: [textBlock('撤销后')] },
+          after: { version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks: [textBlock('hello')] },
+        },
+      });
+    });
+
+    expect(screen.getByTestId('event-real-text').textContent).toContain('撤销后');
+  });
+
+  // 真实格式视图停留时改触发器，右侧 pre 立即重算并带上新触发器
+  it('真实格式视图在改触发器后重算', async () => {
+    const harness = await start();
+
+    await openRealView(harness);
+    expect(screen.getByTestId('event-real-text').textContent).toContain('on-enter');
+
+    await act(async (): Promise<void> => {
+      harness.panel.setTrigger('on-leave');
+    });
+
+    expect(screen.getByTestId('event-real-text').textContent).toContain('on-leave');
+  });
+
+  // 撤销载荷带有不可序列化值：不抛异常、写通知行、保留上一份结构文本
+  it('不可序列化快照不抛异常', async () => {
+    const harness = await start();
+    const beforeText = harness.panel['store'].state.textDraft;
+    const bad: INeutralEvent = {
+      version: EVENT_NEUTRAL_VERSION,
+      trigger: 'on-enter',
+      blocks: [{ type: 'data.text', params: { text: 'bad', score: Number.NaN }, bodies: {}, values: {} }],
+    };
+    const good: INeutralEvent = {
+      version: EVENT_NEUTRAL_VERSION,
+      trigger: 'on-enter',
+      blocks: [textBlock('hello')],
+    };
+
+    await act(async (): Promise<void> => {
+      await harness.panel.undo({
+        type: EventUndoType.ReplaceTree,
+        data: { eventId: 'custom-1', before: bad, after: good },
+      });
+    });
+
+    expect(harness.panel['store'].state.notice).toContain('无法序列化');
+    expect(harness.panel['store'].state.textDraft).toBe(beforeText);
+  });
+
+  // 改触发器后中立文本同步为新触发器，应用文本不会再改回旧值
+  it('改触发器后中立文本同步', async () => {
+    const harness = await start();
+
+    await openNeutralView(harness);
+
+    await act(async (): Promise<void> => {
+      harness.panel.setTrigger('on-leave');
+    });
+
+    expect(harness.panel['store'].state.textDraft).toContain('on-leave');
+
+    await act(async (): Promise<void> => {
+      harness.panel.applyTextDraft();
+    });
+
+    expect(harness.panel['store'].state.trigger).toBe('on-leave');
   });
 });
 

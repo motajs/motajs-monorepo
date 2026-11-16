@@ -57,6 +57,15 @@ const INTERNAL_TRIGGER_APPLY_NOTICE = '内部事件触发器不可修改，已�
 /** 内部事件触发器被保存拦下时的提示文案 */
 const INTERNAL_TRIGGER_SAVE_NOTICE = '内部事件触发器不可修改，已拒绝保存。';
 
+/** 整树无法序列化（含 NaN / Infinity 等）时的提示文案 */
+const SERIALIZE_FAILURE_NOTICE = '事件内容无法序列化，已保留上一份结构文本。';
+
+/** 选点能力返回无效坐标时的提示文案 */
+const POINT_INVALID_NOTICE = '选点返回的坐标无效，已忽略。';
+
+/** 素材能力返回无效数据时的提示文案 */
+const ASSET_INVALID_NOTICE = '素材选择返回的数据无效，已忽略。';
+
 interface ITextApplyResult {
   /** 是否成功把文本替换进积木树 */
   readonly ok: boolean;
@@ -95,6 +104,80 @@ function toRealText(value: unknown): string {
   const text = JSON.stringify(value, null, 2);
 
   return text ?? String(value);
+}
+
+/**
+ * 尝试把中立事件序列化为稳定文本；树里含不可序列化值时不抛异常
+ * @param event 要序列化的中立事件
+ * @returns 序列化文本；无法序列化时为 null
+ */
+function trySerializeNeutralEvent(event: INeutralEvent): string | null {
+  try {
+    return serializeNeutralEvent(event);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 把未知值收窄成有限数字
+ * @param value 待判断的值
+ * @returns 有限数字；否则为 undefined
+ */
+function toFiniteCoordinate(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * 从当前树里读某个坐标参数的当前值，供选点能力回填初始坐标
+ * @param neutral 当前中立树
+ * @param path 行路径
+ * @param paramId 参数 id
+ * @returns `{ x, y }`；节点不存在或两个分量都不是有限数时为 undefined
+ */
+function readCurrentPoint(
+  neutral: INeutralEvent,
+  path: EventBlockPath,
+  paramId: string,
+): { x: number; y: number } | undefined {
+  const node = findEventBlock(neutral.blocks, path);
+
+  if (node === null) return undefined;
+
+  const raw = node.params[paramId];
+
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  if (!('x' in raw) || !('y' in raw)) return undefined;
+
+  const x = toFiniteCoordinate(raw.x);
+  const y = toFiniteCoordinate(raw.y);
+
+  if (x === undefined || y === undefined) return undefined;
+
+  return { x, y };
+}
+
+/**
+ * 从当前树里读某个素材参数的当前值，供素材能力回填已选项
+ * @param neutral 当前中立树
+ * @param path 行路径
+ * @param paramId 参数 id
+ * @returns 素材名清单；节点不存在或值不是数组 / 字符串时为空数组
+ */
+function readCurrentAssetIds(neutral: INeutralEvent, path: EventBlockPath, paramId: string): readonly string[] {
+  const node = findEventBlock(neutral.blocks, path);
+
+  if (node === null) return [];
+
+  const raw = node.params[paramId];
+
+  if (Array.isArray(raw)) return raw.filter((item): item is string => typeof item === 'string');
+  if (typeof raw !== 'string') return [];
+
+  return raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
 }
 
 /**
@@ -372,21 +455,28 @@ export class EventPanel implements IEditorPanel {
    * @param next 要恢复的中立树快照
    */
   private applySnapshot(next: INeutralEvent): void {
-    const serialized = serializeNeutralEvent(next);
+    const serialized = trySerializeNeutralEvent(next);
     const rows = flattenEventTree(next.blocks);
     const selected = this.store.state.selectedPath;
 
     this.neutral = next;
-    this.textBaseline = serialized;
-    this.publish({
-      rows,
-      trigger: next.trigger,
-      dirty: this.computeDirty(serialized),
-      textDraft: serialized,
-      textError: null,
-    });
+
+    if (serialized === null) {
+      this.publish({ rows, trigger: next.trigger, dirty: true, notice: SERIALIZE_FAILURE_NOTICE });
+    } else {
+      this.textBaseline = serialized;
+      this.publish({
+        rows,
+        trigger: next.trigger,
+        dirty: this.computeDirty(serialized),
+        textDraft: serialized,
+        textError: null,
+      });
+    }
 
     if (selected !== null && !rows.some((row) => row.path === selected)) this.selectRow(null);
+
+    this.refreshRealTextIfVisible();
   }
 
   /**
@@ -399,11 +489,18 @@ export class EventPanel implements IEditorPanel {
     if (neutral === undefined) return;
 
     const next: INeutralEvent = { version: neutral.version, trigger, blocks: neutral.blocks };
-    const serialized = serializeNeutralEvent(next);
+    const serialized = trySerializeNeutralEvent(next);
 
     this.neutral = next;
-    this.textBaseline = serialized;
-    this.publish({ trigger, dirty: this.computeDirty(serialized), textDraft: serialized, textError: null });
+
+    if (serialized === null) {
+      this.publish({ trigger, dirty: true, notice: SERIALIZE_FAILURE_NOTICE });
+    } else {
+      this.textBaseline = serialized;
+      this.publish({ trigger, dirty: this.computeDirty(serialized), textDraft: serialized, textError: null });
+    }
+
+    this.refreshRealTextIfVisible();
   }
 
   /**
@@ -856,13 +953,22 @@ export class EventPanel implements IEditorPanel {
     if (neutral.trigger === trigger) return;
 
     const next: INeutralEvent = { version: neutral.version, trigger, blocks: neutral.blocks };
+    const serialized = trySerializeNeutralEvent(next);
 
     this.neutral = next;
-    this.publish({ trigger, dirty: this.isDirty() });
+
+    if (serialized === null) {
+      this.publish({ trigger, dirty: true, notice: SERIALIZE_FAILURE_NOTICE });
+    } else {
+      this.textBaseline = serialized;
+      this.publish({ trigger, dirty: this.computeDirty(serialized), textDraft: serialized, textError: null });
+    }
 
     const data: IEventTriggerUndoData = { eventId, before: neutral.trigger, after: trigger };
 
     this.context.addUndoContext(this, { type: EventUndoType.Trigger, data });
+
+    this.refreshRealTextIfVisible();
   }
 
   /**
@@ -892,7 +998,11 @@ export class EventPanel implements IEditorPanel {
     const baseline = this.baseline;
 
     if (neutral !== undefined && baseline !== undefined && neutral !== baseline) {
-      if (serializeNeutralEvent(neutral) !== serializeNeutralEvent(baseline)) return true;
+      const current = trySerializeNeutralEvent(neutral);
+      const saved = trySerializeNeutralEvent(baseline);
+
+      if (current === null || saved === null) return true;
+      if (current !== saved) return true;
     }
 
     return this.store.state.viewMode === EventViewMode.Neutral && textDraft !== this.textBaseline;
@@ -995,6 +1105,15 @@ export class EventPanel implements IEditorPanel {
 
     this.textBaseline = serialized;
     this.publish({ textDraft: serialized, textError: null, dirty: this.computeDirty(serialized) });
+  }
+
+  /**
+   * 只有停在真实格式视图时才按当前树重译只读文本；其它视图不产生副作用
+   */
+  private refreshRealTextIfVisible(): void {
+    if (this.store.state.viewMode !== EventViewMode.Real) return;
+
+    this.translateRealText();
   }
 
   /**
@@ -1167,9 +1286,19 @@ export class EventPanel implements IEditorPanel {
 
     if (opener === undefined) return;
 
-    void opener.open({ title: '选择坐标' }).then(
+    const neutral = this.neutral;
+    const current = neutral === undefined ? undefined : readCurrentPoint(neutral, path, paramId);
+    const request = current === undefined ? { title: '选择坐标' } : { title: '选择坐标', x: current.x, y: current.y };
+
+    void opener.open(request).then(
       (result): void => {
         if (result === null) return;
+
+        if (!Number.isFinite(result.x) || !Number.isFinite(result.y)) {
+          this.publish({ notice: POINT_INVALID_NOTICE });
+
+          return;
+        }
 
         this.setParam(path, paramId, { x: result.x, y: result.y });
       },
@@ -1187,9 +1316,18 @@ export class EventPanel implements IEditorPanel {
 
     if (opener === undefined) return;
 
-    void opener.open({ title: '选择素材', multiple: true }).then(
+    const neutral = this.neutral;
+    const selectedIds = neutral === undefined ? [] : readCurrentAssetIds(neutral, path, paramId);
+
+    void opener.open({ title: '选择素材', multiple: true, selectedIds }).then(
       (result): void => {
         if (result === null) return;
+
+        if (!Array.isArray(result.ids) || !result.ids.every((id) => typeof id === 'string')) {
+          this.publish({ notice: ASSET_INVALID_NOTICE });
+
+          return;
+        }
 
         this.setParam(path, paramId, result.ids.join(', '));
       },
