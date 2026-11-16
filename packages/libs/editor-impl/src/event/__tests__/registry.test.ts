@@ -294,6 +294,44 @@ describe('BlockRegistry.replacePack', () => {
   });
 });
 
+describe('BlockRegistry 非法入口', () => {
+  // null 传给 registerPack 时返回 pack.invalid-shape 诊断，不抛异常
+  it('registerPack 收到 null 返回诊断', () => {
+    const registry = new BlockRegistry();
+    // @ts-expect-error 测试非法输入：注册表必须把 null 当数据而不是类型错误
+    const result = registry.registerPack(null);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics[0]?.code).toBe('pack.invalid-shape');
+    expect(result.registeredBlockTypes).toEqual([]);
+    expect(registry.listSchemas()).toHaveLength(0);
+  });
+
+  // null 传给 registerBlock 时先判空，不读 schema.type
+  it('registerBlock 收到 null 返回诊断', () => {
+    const registry = new BlockRegistry();
+    // @ts-expect-error 测试非法输入：注册表必须把 null 当数据而不是类型错误
+    const result = registry.registerBlock(null);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics[0]?.code).toBe('pack.invalid-shape');
+    expect(result.registeredBlockTypes).toEqual([]);
+    expect(registry.listSchemas()).toHaveLength(0);
+  });
+
+  // null 传给 replacePack 时先判空，不读 pack.id
+  it('replacePack 收到 null 返回诊断', () => {
+    const registry = new BlockRegistry();
+    // @ts-expect-error 测试非法输入：注册表必须把 null 当数据而不是类型错误
+    const result = registry.replacePack(null);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics[0]?.code).toBe('pack.invalid-shape');
+    expect(result.registeredBlockTypes).toEqual([]);
+    expect(registry.listSchemas()).toHaveLength(0);
+  });
+});
+
 describe('createBuiltinEventPack', () => {
   // 内置 pack 注册后 7 个 type 都能查到
   it('内置 pack 的 7 个 type 都能注册并查到', () => {

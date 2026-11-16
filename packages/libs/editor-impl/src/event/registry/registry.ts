@@ -395,10 +395,28 @@ export class BlockRegistry implements IBlockRegistry {
   }
 
   registerBlock(schema: IEventBlockSchema): IRegisterPackResult {
+    if (schema === null || typeof schema !== 'object') {
+      return {
+        ok: false,
+        diagnostics: [
+          createErrorDiagnostic({ code: 'pack.invalid-shape', message: '积木说明书必须是对象', packId: '' }),
+        ],
+        registeredBlockTypes: [],
+      };
+    }
+
     return this.registerPack({ id: `block:${schema.type}`, version: 1, blocks: [schema] });
   }
 
   registerPack(pack: IEventBlockPack): IRegisterPackResult {
+    if (pack === null || typeof pack !== 'object') {
+      return {
+        ok: false,
+        diagnostics: [createErrorDiagnostic({ code: 'pack.invalid-shape', message: '积木包必须是对象', packId: '' })],
+        registeredBlockTypes: [],
+      };
+    }
+
     const diagnostics = this.validatePack(pack, null);
     if (diagnostics.some((item) => item.level === RegistryDiagnosticLevel.Error)) {
       return { ok: false, diagnostics, registeredBlockTypes: [] };
@@ -408,6 +426,14 @@ export class BlockRegistry implements IBlockRegistry {
   }
 
   replacePack(pack: IEventBlockPack): IRegisterPackResult {
+    if (pack === null || typeof pack !== 'object') {
+      return {
+        ok: false,
+        diagnostics: [createErrorDiagnostic({ code: 'pack.invalid-shape', message: '积木包必须是对象', packId: '' })],
+        registeredBlockTypes: [],
+      };
+    }
+
     const previous = this.packs.get(pack.id) ?? null;
     const diagnostics = this.validatePack(pack, previous);
     if (diagnostics.some((item) => item.level === RegistryDiagnosticLevel.Error)) {
