@@ -133,3 +133,10 @@ None - no external service configuration required.
 ---
 *Phase: 06-event-editor*
 *Completed: 2026-11-16*
+
+## Self-Check: PASSED
+
+- 4 个改动文件均存在（`registry.ts`、`BlockParam.tsx`、`registry.test.ts`、`blockTree.test.tsx`），无未提交任务改动。
+- 3 个任务提交存在：`5209f6bf`、`e7708be6`、`e61216c2`。
+- `registry.test.ts` 21 条、`blockTree.test.tsx` 13 条全部通过；typecheck 与 coreModuleState 通过。
+
