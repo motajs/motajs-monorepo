@@ -5,16 +5,16 @@ current_phase: 06
 current_phase_name: 事件编辑器
 current_plan: 14
 status: verifying
-stopped_at: Completed 06-21-PLAN.md
-last_updated: "2026-11-16T06:21:19.173Z"
+stopped_at: Completed 06-22-PLAN.md
+last_updated: "2026-11-16T06:38:22.683Z"
 last_activity: 2026-11-14
 last_activity_desc: Phase 06 execution started
-state_head: fb84a63e540da6e5b0a85359fe006f83bef6ee99
+state_head: e61216c2fcfe8839ad9dd6a7f0d64bceda3f19c0
 progress:
   total_phases: 14
   completed_phases: 3
   total_plans: 276
-  completed_plans: 272
+  completed_plans: 273
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -267,6 +267,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P19 | 10 | 2 tasks | 2 files |
 | Phase 06 P20 | 14 | 2 tasks | 4 files |
 | Phase 06 P21 | 5h29m | 3 tasks | 6 files |
+| Phase 06 P22 | 14min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -721,6 +722,8 @@ Recent decisions affecting current work:
 - [Phase 06]: applyTextDraftCore 返回私有 ITextApplyResult，使应用路径能保留触发器守卫提示。
 - [Phase 06]: 06-20: resolveEventInsertAnchor 优先使用锚点携带的 bodyId / slotId（先校验存在于目标节点），缺失才回退首个空 body / 空槽；值槽子块的 AfterRow 锚点返回同一槽，搜索插入不再静默无操作（WR-03）。
 - [Phase 06]: save disable reports the illegal neutral text draft before the no-dirty reason; textError alone drives it
+- [Phase 06]: 入口判空内联在三个注册表公开方法里，不新增未登记的内部函数名
+- [Phase 06]: JSON 参数确认走可选 parse：成功才写模型并关闭弹层，失败只落在本地错误状态
 
 ### Pending Todos
 
@@ -766,7 +769,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-16T06:21:17.776Z
-Stopped at: Completed 06-21-PLAN.md
+Last session: 2026-11-16T06:38:21.259Z
+Stopped at: Completed 06-22-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
