@@ -945,11 +945,19 @@ Plans:
   2. Phase 6 的 UAT gap `G-06-1` 关闭；原 5 项 UAT 在新界面下重新验收通过。
   3. 三包测试、typecheck、四条结构门禁、lint、format 保持全绿。
 
-**Plans:** 0 plans
+**Plans:** 9 plans
 
 Plans:
 
-- [ ] TBD (run /gsd-plan-phase 06.1 to break down)
+- [ ] 06.1-01-PLAN.md — 视觉契约与命名（UI-SPEC + INTERFACE-NAME + Q-1…Q-6 决策卡点）
+- [ ] 06.1-02-PLAN.md — 类型与常量契约增量（schema 字段 / tone / 视觉模型类型 / 槽位 / 尺寸常量）
+- [ ] 06.1-03-PLAN.md — 视觉行模型纯函数（块 / body / 槽 / 值槽 + 参数换行）
+- [ ] 06.1-04-PLAN.md — 嵌套块渲染（BlockNode / BlockBody / BlockInsertRow，删除 BlockRow）
+- [ ] 06.1-05-PLAN.md — CSS 契约重写 + 缩进步长 24（块矩形 / 类型格 / 分隔线 / 缩进竖线）
+- [ ] 06.1-06-PLAN.md — 槽位落点与按容器移动（每个 body 都能拖入，含第二个空 body）
+- [ ] 06.1-07-PLAN.md — 参数控件与底色（常显标签 / 固定宽度 / 双击 / 颜色 / 异步多选 / 六个 tone）
+- [ ] 06.1-08-PLAN.md — 左侧积木调色板（搜索 / 分组折叠 / 点击待插入 / 拖拽插入）
+- [ ] 06.1-09-PLAN.md — 演示宿主补能力 + 阶段门禁收口
 
 ### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
 
