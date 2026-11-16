@@ -8,9 +8,13 @@ import { EVENT_NEUTRAL_VERSION } from '../constants';
 import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
 import { BlockRegistry } from '../registry';
+import { IAssetPickerOpener, IPointSelectOpener } from '../../react/capabilities';
+import { IAssetPickerOpenRequest, IPointSelectOpenRequest } from '../../react/types';
 import {
+  BlockParamKind,
   EventPanelStatus,
   IEventBlockNode,
+  IEventBlockSchema,
   IEventEditorCapabilities,
   IEventMeta,
   IEventSetRecord,
@@ -73,6 +77,33 @@ function createRecord(
   return { id, trigger, data: { version: EVENT_NEUTRAL_VERSION, trigger, blocks } };
 }
 
+/**
+ * 造一个只带单个参数的叶子块
+ * @param type 积木类型 id
+ * @param paramId 参数 id
+ * @param value 参数值
+ * @returns 积木节点
+ */
+function paramBlock(type: string, paramId: string, value: unknown): IEventBlockNode {
+  return { type, params: { [paramId]: value }, bodies: {}, values: {} };
+}
+
+/** 能力用例额外注册的 schema：坐标参数块与素材参数块 */
+const CAPABILITY_SCHEMAS: readonly IEventBlockSchema[] = [
+  {
+    type: 'demo.point',
+    label: '坐标',
+    category: '数据',
+    params: [{ id: 'at', kind: BlockParamKind.Point, label: '坐标' }],
+  },
+  {
+    type: 'demo.asset',
+    label: '素材',
+    category: '数据',
+    params: [{ id: 'assets', kind: BlockParamKind.Asset, label: '素材' }],
+  },
+];
+
 /** 测试用的面板与端口 */
 interface IEventPanelHarness {
   /** 已构造但未必初始化的面板 */
@@ -88,6 +119,12 @@ interface IHarnessOptions {
   readonly triggers?: readonly IEventTriggerOption[];
   /** 打开参数里指定的目标事件 id；省略时打开第一条 */
   readonly targetEventId?: string;
+  /** 额外注册的 schema；省略时只注册测试基础块 */
+  readonly extraSchemas?: readonly IEventBlockSchema[];
+  /** 注入的选点能力；省略表示宿主未提供 */
+  readonly pointSelect?: IPointSelectOpener;
+  /** 注入的素材选择能力；省略表示宿主未提供 */
+  readonly assetPicker?: IAssetPickerOpener;
 }
 
 /**
@@ -99,6 +136,10 @@ function createHarness(options: IHarnessOptions): IEventPanelHarness {
   const registry = new BlockRegistry();
 
   registry.registerPack({ id: 'test', version: 1, blocks: EVENT_TEST_SCHEMAS });
+
+  if (options.extraSchemas !== undefined) {
+    registry.registerPack({ id: 'extra', version: 1, blocks: options.extraSchemas });
+  }
 
   const port = createFakeEventSetPort(options.records);
   const fake = createFakeTranslator();
@@ -116,6 +157,8 @@ function createHarness(options: IHarnessOptions): IEventPanelHarness {
       },
     },
     triggers: options.triggers,
+    pointSelect: options.pointSelect,
+    assetPicker: options.assetPicker,
   };
   const type = createEventPanelType(capabilities);
   const targetEventId = options.targetEventId ?? options.records[0]?.id;
@@ -804,5 +847,108 @@ describe('移动后选中', () => {
     const moved = harness.panel['store'].state.rows.find((row) => row.path === '0.2');
 
     expect(moved?.node.params.text).toBe('A');
+  });
+});
+
+describe('选点与素材能力', () => {
+  // 选点返回 NaN 坐标：只写通知行，模型保持原值
+  it('选点能力返回非法坐标时不写模型', async () => {
+    const opener: IPointSelectOpener = {
+      open: () => Promise.resolve({ x: Number.NaN, y: 1 }),
+    };
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('demo.point', 'at', { x: 1, y: 2 })])],
+      extraSchemas: CAPABILITY_SCHEMAS,
+      pointSelect: opener,
+    });
+
+    await start(harness);
+
+    await act(async (): Promise<void> => {
+      harness.panel.pickPoint('0', 'at');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(harness.panel['store'].state.rows[0]?.node.params.at).toEqual({ x: 1, y: 2 });
+    expect(harness.panel['store'].state.notice).toContain('选点返回的坐标无效');
+  });
+
+  // 选点回填当前坐标，确认后把合法坐标写进模型
+  it('选点能力回填当前坐标并写入合法坐标', async () => {
+    const requests: IPointSelectOpenRequest[] = [];
+    const opener: IPointSelectOpener = {
+      open: (request) => {
+        requests.push(request);
+        return Promise.resolve({ x: 3, y: 4 });
+      },
+    };
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('demo.point', 'at', { x: 1, y: 2 })])],
+      extraSchemas: CAPABILITY_SCHEMAS,
+      pointSelect: opener,
+    });
+
+    await start(harness);
+
+    await act(async (): Promise<void> => {
+      harness.panel.pickPoint('0', 'at');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(requests[0]?.x).toBe(1);
+    expect(requests[0]?.y).toBe(2);
+    expect(harness.panel['store'].state.rows[0]?.node.params.at).toEqual({ x: 3, y: 4 });
+  });
+
+  // 素材能力回填已选素材，确认后把结果写成逗号分隔字符串
+  it('素材能力回填已选素材并写入', async () => {
+    const requests: IAssetPickerOpenRequest[] = [];
+    const opener: IAssetPickerOpener = {
+      open: (request) => {
+        requests.push(request);
+        return Promise.resolve({ ids: ['a', 'b'] });
+      },
+    };
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('demo.asset', 'assets', ['a'])])],
+      extraSchemas: CAPABILITY_SCHEMAS,
+      assetPicker: opener,
+    });
+
+    await start(harness);
+
+    await act(async (): Promise<void> => {
+      harness.panel.pickAsset('0', 'assets');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(requests[0]?.selectedIds).toEqual(['a']);
+    expect(harness.panel['store'].state.rows[0]?.node.params.assets).toBe('a, b');
+  });
+
+  // 素材能力返回非数组：只写通知行，模型保持原值
+  it('素材能力返回非法数据时不写模型', async () => {
+    const opener: IAssetPickerOpener = {
+      open: () => Promise.resolve(JSON.parse('{"ids":"x"}')),
+    };
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('demo.asset', 'assets', ['a'])])],
+      extraSchemas: CAPABILITY_SCHEMAS,
+      assetPicker: opener,
+    });
+
+    await start(harness);
+
+    await act(async (): Promise<void> => {
+      harness.panel.pickAsset('0', 'assets');
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(harness.panel['store'].state.rows[0]?.node.params.assets).toEqual(['a']);
+    expect(harness.panel['store'].state.notice).toContain('素材选择返回的数据无效');
   });
 });
