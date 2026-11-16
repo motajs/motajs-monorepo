@@ -59,6 +59,7 @@ export function EventListItem(props: IEventListItemProps): ReactElement {
   return (
     <div
       className="eevent-list-row"
+      id={`event-list-item-${props.meta.id}`}
       data-test-id={`event-list-item-${props.meta.id}`}
       role="button"
       tabIndex={0}

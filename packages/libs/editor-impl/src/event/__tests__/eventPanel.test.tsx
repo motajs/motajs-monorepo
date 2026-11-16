@@ -1,6 +1,6 @@
 ﻿import { IEditorPanelContext } from '@motajs/editor-core';
 import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EventToolbar } from '../components/EventToolbar';
 import { EventList } from '../components/EventList';
@@ -456,8 +456,123 @@ describe('事件列表四态', () => {
   });
 });
 
-describe('新建事件', () => {
-  // 点「+」打开内联输入并预填第一个未占用的事件 id
+/** 键盘用例的事件快照：两条作者事件 + 一条内部事件 */
+const KEYBOARD_EVENTS: readonly IEventMeta[] = [
+  { id: 'custom-1', trigger: 'on-enter', isInternal: false },
+  { id: 'custom-2', trigger: 'on-enter', isInternal: false },
+  { id: '@internal/x', trigger: 'on-enter', isInternal: true },
+];
+
+/** 键盘用例的选中态宿主：自持有当前事件 id，并把打开 / 删除回调记录到数组 */
+interface IListKeyboardHarnessProps {
+  /** 初始当前事件 id */
+  readonly initialEventId: string | null;
+  /** onOpenEvent 收到的 id 记录 */
+  readonly opened: string[];
+  /** onRequestDelete 收到的 id 记录 */
+  readonly deleted: string[];
+}
+
+/**
+ * 渲染带选中态的事件列表，模拟面板「打开即选中」
+ * @param props 初始选中与回调记录
+ * @returns 事件列表元素
+ */
+function ListKeyboardHarness(props: IListKeyboardHarnessProps): ReactElement {
+  const [current, setCurrent] = useState<string | null>(props.initialEventId);
+
+  return createElement(EventList, {
+    status: EventPanelStatus.Ready,
+    events: KEYBOARD_EVENTS,
+    currentEventId: current,
+    create: { open: false, input: '', error: null },
+    onOpenEvent: (id: string): void => {
+      props.opened.push(id);
+      setCurrent(id);
+    },
+    onBeginCreate: (): void => {},
+    onChangeCreateInput: (): void => {},
+    onConfirmCreate: (): void => {},
+    onCancelCreate: (): void => {},
+    onRequestDelete: (id: string): void => {
+      props.deleted.push(id);
+    },
+  });
+}
+
+/**
+ * 渲染键盘用例列表并从列表容器触发一次键盘事件
+ * @param initialEventId 初始当前事件 id
+ * @param opened onOpenEvent 记录
+ * @param deleted onRequestDelete 记录
+ * @param key 键盘键名
+ */
+function pressListKey(initialEventId: string | null, opened: string[], deleted: string[], key: string): void {
+  render(createElement(ListKeyboardHarness, { initialEventId, opened, deleted }));
+  fireEvent.keyDown(screen.getByTestId('event-list'), { key });
+}
+
+describe('事件列表键盘', () => {
+  // ↓ 打开下一个事件，aria-activedescendant 跟到新行
+  it('列表键盘 ↓ 打开下一个事件', () => {
+    const opened: string[] = [];
+    const deleted: string[] = [];
+
+    pressListKey('custom-1', opened, deleted, 'ArrowDown');
+
+    expect(opened).toEqual(['custom-2']);
+    expect(deleted).toEqual([]);
+    expect(screen.getByTestId('event-list').getAttribute('aria-activedescendant')).toBe('event-list-item-custom-2');
+  });
+
+  // ↑ 打开上一个事件
+  it('列表键盘 ↑ 打开上一个事件', () => {
+    const opened: string[] = [];
+    const deleted: string[] = [];
+
+    pressListKey('custom-2', opened, deleted, 'ArrowUp');
+
+    expect(opened).toEqual(['custom-1']);
+    expect(deleted).toEqual([]);
+  });
+
+  // Delete 对作者事件上报删除请求；内部事件不动作
+  it('列表键盘 Delete 删除作者事件', () => {
+    const opened: string[] = [];
+    const deleted: string[] = [];
+
+    pressListKey('custom-1', opened, deleted, 'Delete');
+
+    expect(deleted).toEqual(['custom-1']);
+    expect(opened).toEqual([]);
+  });
+
+  // 内部事件的 Delete 被列表直接拦下，不上报删除
+  it('列表键盘 Delete 对内部事件无动作', () => {
+    const opened: string[] = [];
+    const deleted: string[] = [];
+
+    pressListKey('@internal/x', opened, deleted, 'Delete');
+
+    expect(deleted).toEqual([]);
+    expect(opened).toEqual([]);
+  });
+
+  // 先用 ↓ 移动选中，再按 Enter 打开当前事件
+  it('列表键盘 Enter 打开当前事件', () => {
+    const opened: string[] = [];
+    const deleted: string[] = [];
+
+    render(createElement(ListKeyboardHarness, { initialEventId: 'custom-1', opened, deleted }));
+    fireEvent.keyDown(screen.getByTestId('event-list'), { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByTestId('event-list'), { key: 'Enter' });
+
+    expect(opened).toEqual(['custom-2', 'custom-2']);
+    expect(deleted).toEqual([]);
+  });
+});
+
+describe('新建事件', () => {  // 点「+」打开内联输入并预填第一个未占用的事件 id
   it('点新建打开内联输入并预填建议 id', async () => {
     const harness = createHarness({
       records: [createRecord('custom-1', 'on-enter'), createRecord('event-1', 'on-enter')],

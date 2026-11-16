@@ -1,11 +1,45 @@
 import { Button, Spin } from 'antd';
-import { ReactElement } from 'react';
+import { KeyboardEvent, ReactElement } from 'react';
+import { EVENT_INTERNAL_ID_PREFIX } from '../constants';
 import { EventPanelStatus, IEventListProps, IEventMeta } from '../types';
 import { EventCreateRow } from './EventCreateRow';
 import { EventListItem } from './EventListItem';
 
 // 事件列表侧栏：32px 页头（「事件」+ 新建按钮）+ 新建内联输入 + 四态主体。
 // 列表只按 `props.status`（来自 `listStatus`）渲染，自己不读端口、不算分组规则之外的任何东西。
+
+/**
+ * 按渲染顺序收集事件 id：自定义在前、内部在后
+ * @param events 事件快照
+ * @returns 有序事件 id
+ */
+function collectEventIds(events: readonly IEventMeta[]): string[] {
+  const custom = events.filter((event) => !event.isInternal);
+  const internal = events.filter((event) => event.isInternal);
+
+  return [...custom, ...internal].map((event) => event.id);
+}
+
+/**
+ * 取当前事件的前一个 / 后一个事件 id
+ * @param ids 有序事件 id
+ * @param currentId 当前事件 id
+ * @param delta -1 取前一个，1 取后一个
+ * @returns 相邻事件 id；越界或当前 id 不在列表时为 null
+ */
+function resolveAdjacentEventId(ids: readonly string[], currentId: string | null, delta: number): string | null {
+  if (currentId === null) return null;
+
+  const index = ids.indexOf(currentId);
+
+  if (index < 0) return null;
+
+  const next = index + delta;
+
+  if (next < 0 || next >= ids.length) return null;
+
+  return ids[next];
+}
 
 /**
  * 渲染列表加载态
@@ -91,10 +125,45 @@ function renderGroup(
  * @returns 事件列表元素
  */
 export function EventList(props: IEventListProps): ReactElement {
-  const custom = props.events.filter((event) => !event.isInternal);
-  const internal = props.events.filter((event) => event.isInternal);
+  const events = props.events;
+  const ids = collectEventIds(events);
+  const custom = events.filter((event) => !event.isInternal);
+  const internal = events.filter((event) => event.isInternal);
   const loading = props.status === EventPanelStatus.Loading;
   const failed = props.status === EventPanelStatus.Error;
+
+  const handleListKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'Enter') {
+      const current = props.currentEventId;
+
+      if (event.target !== event.currentTarget || current === null) return;
+
+      event.preventDefault();
+      props.onOpenEvent(current);
+
+      return;
+    }
+
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown' && event.key !== 'Delete') return;
+
+    event.preventDefault();
+
+    if (event.key === 'Delete') {
+      const current = props.currentEventId;
+
+      if (current === null || current.startsWith(EVENT_INTERNAL_ID_PREFIX)) return;
+
+      props.onRequestDelete(current);
+
+      return;
+    }
+
+    const adjacent = resolveAdjacentEventId(ids, props.currentEventId, event.key === 'ArrowUp' ? -1 : 1);
+
+    if (adjacent === null) return;
+
+    props.onOpenEvent(adjacent);
+  };
 
   return (
     <div
@@ -143,6 +212,12 @@ export function EventList(props: IEventListProps): ReactElement {
         <div
           className="eevent-list"
           data-test-id="event-list"
+          tabIndex={0}
+          aria-label="事件列表"
+          aria-activedescendant={
+            props.currentEventId === null ? undefined : `event-list-item-${props.currentEventId}`
+          }
+          onKeyDown={handleListKeyDown}
           style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto' }}
         >
           {renderGroup('custom', '自定义', custom, props)}
