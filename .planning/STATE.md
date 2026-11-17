@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 0
+current_plan: 2
 status: executing
-stopped_at: Phase 06.1 visual context gathered
-last_updated: "2026-11-17T10:41:34.055Z"
-last_activity: 2026-11-14
-last_activity_desc: Phase 06 execution started
-state_head: bf5e241d358080b65ed08df565720f4a8b1af166
+stopped_at: Completed 06.1-01-PLAN.md（视觉契约与命名登记，卡点已通过）
+last_updated: "2026-11-17T12:06:06.049Z"
+last_activity: 2026-11-17
+last_activity_desc: Phase 06.1 execution started
+state_head: c4f85080c7e5aa53e1bd785f2529cb072c4d0d8d
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 286
-  completed_plans: 274
+  completed_plans: 275
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -27,16 +27,16 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 06.1 — 事件编辑器视觉重做
+**Current focus:** Phase 06.1 — 事件编辑器视觉重做 (INSERTED)
 
 ## Current Position
 
-Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — READY TO EXECUTE
-Current Plan: 0
+Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
+Current Plan: 2
 Total Plans in Phase: 10
-Status: Ready to execute
-Next step: /gsd-plan-phase 06.1（事件编辑器视觉重做）
-Last activity: 2026-11-14 — Phase 06 execution started
+Status: Plan 01 完成（视觉契约与命名登记已确认），等待 Plan 02 简报后的用户批准
+Next step: 简报 06.1-02-PLAN.md（类型与常量契约增量）并等待用户批准
+Last activity: 2026-11-17 — 06.1-01 完成，决策卡点通过
 
 Progress: [██████████] 96%
 
@@ -268,6 +268,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P20 | 14 | 2 tasks | 4 files |
 | Phase 06 P21 | 5h29m | 3 tasks | 6 files |
 | Phase 06 P22 | 14min | 3 tasks | 4 files |
+| Phase 06.1 P01 | 60 min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -724,6 +725,7 @@ Recent decisions affecting current work:
 - [Phase 06]: save disable reports the illegal neutral text draft before the no-dirty reason; textError alone drives it
 - [Phase 06]: 入口判空内联在三个注册表公开方法里，不新增未登记的内部函数名
 - [Phase 06]: JSON 参数确认走可选 parse：成功才写模型并关闭弹层，失败只落在本地错误状态
+- [Phase 06.1]: 用户 2026-11-17 回复「可以执行」：06.1-UI-SPEC 的 Q-1…Q-7 七条结论与 06.1-INTERFACE-NAME 的全部命名按原文通过，删除 BlockRow / IBlockRowProps 并新增 IBlockTreeProps 六个可选成员
 
 ### Pending Todos
 
@@ -770,7 +772,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-16T10:26:24.908Z
-Stopped at: Phase 06.1 visual context gathered
-Resume file: .planning/phases/06.1-event-visual/06.1-CONTEXT.md
+Last session: 2026-11-17T12:06:04.348Z
+Stopped at: Completed 06.1-01-PLAN.md（视觉契约与命名登记，卡点已通过）
+Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
