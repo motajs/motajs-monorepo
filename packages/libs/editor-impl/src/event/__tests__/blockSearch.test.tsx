@@ -189,7 +189,7 @@ describe('积木搜索插入锚点', () => {
     });
   });
 
-  // body 末尾：优先选空 body，等价于「添加子块」插入到该 body 末尾
+  // body 末尾：优先选空 body，等价于「插入到该 body 末尾」插入行
   it('body 末尾优先选空 body', () => {
     const rows = flattenEventTree(anchorTree());
 
@@ -565,13 +565,13 @@ describe('真实面板插入', () => {
     expect(parsed.blocks.map((block) => block.params.text)).toEqual(['A', 'B', '', 'C']);
   });
 
-  // 从容器块行尾加号搜索插入：新块追加到该 body 末尾
-  it('从容器块加号插入到 body 末尾', async () => {
+  // 从容器块 body 末尾的插入行搜索插入：新块追加到该 body 末尾
+  it('从容器块 body 末尾插入行插入', async () => {
     const { panel, port } = await renderRealPanel([
       { type: 'control.loop', params: {}, bodies: { body: [textBlock('A')] }, values: {} },
     ]);
 
-    fireEvent.click(screen.getByTestId('event-block-add-child-0'));
+    fireEvent.click(screen.getByTestId('event-block-add-child-0-body'));
     searchAndPickFirst('文本');
 
     await act(async (): Promise<void> => {
@@ -584,13 +584,13 @@ describe('真实面板插入', () => {
     expect(parsed.blocks[0].bodies.body.map((block) => block.params.text)).toEqual(['A', '']);
   });
 
-  // 从空 body「添加子块」搜索插入：新块作为该 body 的第一个子块
-  it('从空 body 添加子块插入', async () => {
+  // 从空 body 的插入行搜索插入：新块作为该 body 的第一个子块
+  it('从空 body 的插入行插入', async () => {
     const { panel, port } = await renderRealPanel([
       { type: 'control.loop', params: {}, bodies: { body: [] }, values: {} },
     ]);
 
-    fireEvent.click(screen.getByText('添加子块'));
+    fireEvent.click(screen.getByTestId('event-block-add-child-0-body'));
     searchAndPickFirst('文本');
 
     await act(async (): Promise<void> => {
@@ -634,14 +634,13 @@ describe('真实面板插入', () => {
     }
   });
 
-  // then 与 else 都为空时：点 then 下的「添加子块」，新块只进 then，else 保持空
-  it('then 与 else 都为空时点 then 下的按钮插入 then', async () => {
+  // then 与 else 都为空时：点 then 下的插入行，新块只进 then，else 保持空
+  it('then 与 else 都为空时点 then 下的插入行插入 then', async () => {
     const { panel, port } = await renderRealPanel([
       { type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} },
     ]);
-    const addButtons = screen.getAllByText('添加子块');
 
-    fireEvent.click(addButtons[0]);
+    fireEvent.click(screen.getByTestId('event-block-add-child-0-then'));
     searchAndPickFirst('文本');
 
     await act(async (): Promise<void> => {
@@ -656,14 +655,13 @@ describe('真实面板插入', () => {
     expect(parsed.blocks[0].bodies.else).toHaveLength(0);
   });
 
-  // then 与 else 都为空时：点 else 下的「添加子块」，新块只进 else，then 保持空
-  it('then 与 else 都为空时点 else 下的按钮插入 else', async () => {
+  // then 与 else 都为空时：点 else 下的插入行，新块只进 else，then 保持空
+  it('then 与 else 都为空时点 else 下的插入行插入 else', async () => {
     const { panel, port } = await renderRealPanel([
       { type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} },
     ]);
-    const addButtons = screen.getAllByText('添加子块');
 
-    fireEvent.click(addButtons[1]);
+    fireEvent.click(screen.getByTestId('event-block-add-child-0-else'));
     searchAndPickFirst('文本');
 
     await act(async (): Promise<void> => {
@@ -678,8 +676,8 @@ describe('真实面板插入', () => {
     expect(parsed.blocks[0].bodies.else[0].type).toBe('data.text');
   });
 
-  // 两个空 body 的「添加子块」容器各有自己的 test id，测试选择器不会重复命中
-  it('两个空 body 的添加按钮 test id 互不相同', async () => {
+  // 两个空 body 的插入行各有自己的 test id，测试选择器不会重复命中
+  it('两个空 body 的插入行 test id 互不相同', async () => {
     await renderRealPanel([{ type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} }]);
 
     expect(screen.getByTestId('event-block-add-child-0-then')).not.toBeNull();
