@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 4
+current_plan: 5
 status: executing
-stopped_at: Completed 06.1-03-PLAN.md
-last_updated: "2026-11-17T14:05:08.625Z"
+stopped_at: Completed 06.1-04-PLAN.md
+last_updated: "2026-11-17T14:45:05.981Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 06.1 execution started
-state_head: 9abae358f96d120c18083de085aa2b175e3c50bd
+state_head: 70b68681f62a254c10c4757bd4d854a7a29ea2af
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 286
-  completed_plans: 276
+  completed_plans: 278
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 4
+Current Plan: 5
 Total Plans in Phase: 10
 Status: Plan 01 完成（视觉契约与命名登记已确认），等待 Plan 02 简报后的用户批准
 Next step: 简报 06.1-02-PLAN.md（类型与常量契约增量）并等待用户批准
@@ -271,6 +271,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P01 | 60 min | 3 tasks | 2 files |
 | Phase 06.1 P02 | 约 20 min | 2 tasks | 2 files |
 | Phase 06.1 P03 | 10 min | 2 tasks | 3 files |
+| Phase 06.1 P04 | 36 | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -732,6 +733,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: EVENT_PARAM_DEFAULT_WIDTH 采用 [BlockParamKind.X] 计算键 + Object.freeze；jsDoc 同列十键，因计划静态校验要求 BlockParamKind.X: 字面形式
 - [Phase 06.1]: 06.1-03: 视觉行模型按「schema 顺序 + 行身份」消费压平行：body 子块先于值槽子块，每个 body（含空 body）都产出自己的插入槽
 - [Phase 06.1]: 06.1-03: 未注册类型的块按叶子处理，并整段跳过它的子树，避免子行被当成兄弟行
+- [Phase 06.1]: BlockBody 改为接收 children（不导入块组件）：coreBoundaries 的 no-circular 门禁不允许 BlockBody 与 BlockNode 互相导入，递归只在 BlockNode 内发生一次
+- [Phase 06.1]: 插入行复用旧 test id（event-block-add-child-{path}-{bodyId} / event-block-slot-root），把搜索用例的改动压到最小
 
 ### Pending Todos
 
@@ -778,7 +781,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-17T14:05:06.773Z
-Stopped at: Completed 06.1-03-PLAN.md
+Last session: 2026-11-17T14:45:03.997Z
+Stopped at: Completed 06.1-04-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
