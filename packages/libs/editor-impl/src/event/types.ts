@@ -1,6 +1,6 @@
 import { PanelCloseChoice } from '@motajs/editor-core';
 import { Store } from '@tanstack/store';
-import { KeyboardEvent, PointerEvent } from 'react';
+import { KeyboardEvent, PointerEvent, Ref } from 'react';
 import { IAssetPickerOpener, ICopyCapability, IPointSelectOpener } from '../react/capabilities';
 
 // 事件编辑器的域类型：中立树、积木注册表、事件集端口、双向转译器、只读查询面、注入能力、
@@ -34,6 +34,21 @@ export const enum BlockParamKind {
   EventRefList,
   /** 原始 JSON / 对象参数，渲染为代码 chip + 弹层，值按原文保存 */
   Json,
+}
+
+export const enum EventBlockTone {
+  /** 中性底色：未声明 tone 的块与未知块 */
+  Neutral,
+  /** 控制与循环底色：条件 / 循环 / 否则 / 否 / 循环体 */
+  Control,
+  /** 文本底色：文本字面量 */
+  Text,
+  /** 返回值底色：返回值 */
+  Return,
+  /** 调用与演示底色：调用与演示积木 */
+  Call,
+  /** 注释底色：注释 */
+  Comment,
 }
 
 export const enum RegistryDiagnosticLevel {
@@ -86,6 +101,17 @@ export const enum EventSearchAnchorKind {
   /** 插入到指定 body 的末尾 */
   BodyEnd,
   /** 插入到指定值槽里 */
+  ValueSlot,
+}
+
+export const enum EventVisualNodeKind {
+  /** 视觉树里的一个积木块 */
+  Block,
+  /** 视觉树里的具名子块区 */
+  Body,
+  /** 视觉树里的一条插入行 */
+  Slot,
+  /** 视觉树里的一个值槽 */
   ValueSlot,
 }
 
@@ -151,11 +177,138 @@ export interface IEventFlattenedRow {
   readonly indexInParent: number;
 }
 
+export interface IEventSlotTarget {
+  /** 落在哪个父行；根层为 null */
+  readonly parentPath: EventBlockPath | null;
+  /** 落在哪个 body；根层与值槽落点为 null */
+  readonly bodyId: string | null;
+  /** 该容器内的插入下标 */
+  readonly index: number;
+  /** 目标深度，供缩进与插入线定位 */
+  readonly depth: number;
+}
+
+export interface IEventVisualSlot extends IEventSlotTarget {
+  /** 节点判别键：插入行 */
+  readonly kind: EventVisualNodeKind.Slot;
+}
+
+export interface IEventVisualBody {
+  /** 节点判别键：子块区 */
+  readonly kind: EventVisualNodeKind.Body;
+  /** body id，对应 schema 声明的 body */
+  readonly bodyId: string;
+  /** body 显示文案 */
+  readonly label: string;
+  /** 该 body 的嵌套深度 */
+  readonly depth: number;
+  /** 该 body 里的块 */
+  readonly blocks: readonly IEventVisualBlock[];
+  /** 该 body 末尾的插入行 */
+  readonly slot: IEventVisualSlot;
+}
+
+export interface IEventVisualValueSlot {
+  /** 节点判别键：值槽 */
+  readonly kind: EventVisualNodeKind.ValueSlot;
+  /** 值槽 id，对应 schema 声明的值槽 */
+  readonly slotId: string;
+  /** 值槽显示文案 */
+  readonly label: string;
+  /** 该值槽的嵌套深度 */
+  readonly depth: number;
+  /** 当前值槽内容；未设置时为 undefined */
+  readonly slot: IEventSlot | undefined;
+  /** 结构化值槽里的块；代码或空槽时为空数组 */
+  readonly blocks: readonly IEventVisualBlock[];
+}
+
+export interface IEventVisualBlock {
+  /** 节点判别键：积木块 */
+  readonly kind: EventVisualNodeKind.Block;
+  /** 该块的行路径 */
+  readonly path: EventBlockPath;
+  /** 该块的嵌套深度 */
+  readonly depth: number;
+  /** 父块路径；根块为 null */
+  readonly parentPath: EventBlockPath | null;
+  /** 该块所在 body；根块为 null */
+  readonly bodyId: string | null;
+  /** 在父 body 或根数组里的下标 */
+  readonly indexInParent: number;
+  /** 该块对应的中立节点 */
+  readonly node: IEventBlockNode;
+  /** 该块的 schema；未注册时为 null */
+  readonly schema: IEventBlockSchema | null;
+  /** 按 breakBefore 切好的参数行 */
+  readonly paramRows: readonly (readonly IEventBlockParamSchema[])[];
+  /** 该块的值槽 */
+  readonly values: readonly IEventVisualValueSlot[];
+  /** 该块的具名子块区 */
+  readonly bodies: readonly IEventVisualBody[];
+}
+
+export interface IEventVisualTree {
+  /** 根层的块 */
+  readonly roots: readonly IEventVisualBlock[];
+  /** 事件结尾的插入行；parentPath 与 bodyId 均为 null */
+  readonly rootSlot: IEventVisualSlot;
+}
+
+export interface IEventExternalInsertState {
+  /** 外部插入线相对树内容顶部的像素位置 */
+  readonly top: number;
+  /** 插入后的块深度 */
+  readonly depth: number;
+  /** 当前落点是否合法 */
+  readonly valid: boolean;
+}
+
+export interface IEventPaletteDragState {
+  /** 被拖的积木类型 id */
+  readonly type: string;
+  /** 当前落点；未命中为 null */
+  readonly target: IEventSlotTarget | null;
+  /** 本次拖拽是否已被 Escape / pointercancel 取消 */
+  readonly cancelled: boolean;
+}
+
+export interface IEventSlotRect {
+  /** 该落点 */
+  readonly target: IEventSlotTarget;
+  /** 落点相对树滚动容器内容坐标的上沿 */
+  readonly top: number;
+  /** 落点相对树滚动容器内容坐标的下沿 */
+  readonly bottom: number;
+  /** 该落点在压平行里的下标；内容区顶端的落点用 rows.length */
+  readonly rowIndex: number;
+}
+
 export interface IEventBlockParamOption {
   /** 候选值；写回参数的就是它 */
   readonly value: string;
   /** 候选项显示文案 */
   readonly label: string;
+}
+
+export interface IEventParamOptionsRequest {
+  /** 哪个块类型的参数 */
+  readonly blockType: string;
+  /** 哪个参数 */
+  readonly paramId: string;
+  /** schema 声明的选项来源 id */
+  readonly source: string;
+  /** 行路径；需要按行变化时使用 */
+  readonly path: EventBlockPath;
+}
+
+export interface IEventParamOptionsProvider {
+  /**
+   * 异步取候选清单；允许 reject，调用方按「无选项」降级
+   * @param request 一次选项请求
+   * @returns 候选清单
+   */
+  load(request: IEventParamOptionsRequest): Promise<readonly IEventBlockParamOption[]>;
 }
 
 export interface IEventBlockParamSchema {
@@ -169,6 +322,12 @@ export interface IEventBlockParamSchema {
   readonly defaultValue?: unknown;
   /** 枚举参数的候选清单；仅 `Enum` 种类使用 */
   readonly options?: readonly IEventBlockParamOption[];
+  /** 控件宽度（像素）；缺省时按参数种类查默认宽度表 */
+  readonly width?: number;
+  /** 该参数另起一行，只影响视觉、不进数据 */
+  readonly breakBefore?: boolean;
+  /** 异步选项来源 id，配合 `IEventParamOptionsProvider` */
+  readonly optionsSource?: string;
 }
 
 export interface IEventBlockBodySchema {
@@ -200,6 +359,10 @@ export interface IEventBlockSchema {
   readonly bodies?: readonly IEventBlockBodySchema[];
   /** 具名值槽清单 */
   readonly values?: readonly IEventBlockValueSchema[];
+  /** 块底色色板；缺省按 Neutral */
+  readonly tone?: EventBlockTone;
+  /** 自定义底色；宿主或 pack 给的颜色字面量，落地时按白名单校验 */
+  readonly color?: string;
 }
 
 export interface IEventBlockPack {
@@ -395,6 +558,8 @@ export interface IEventEditorCapabilities {
   readonly pointSelect?: IPointSelectOpener;
   /** 素材选择能力；缺省时素材参数不可选择 */
   readonly assetPicker?: IAssetPickerOpener;
+  /** 异步选项能力；缺省时多选参数禁用 */
+  readonly paramOptions?: IEventParamOptionsProvider;
 }
 
 export interface IEventPanelTarget {
@@ -702,6 +867,23 @@ export interface IEventPanelViewProps {
 
   /** 事件列表读取失败后重试 */
   onRetryList?(): void;
+
+  /**
+   * 在指定落点插入一个新积木
+   * @param type 积木类型 id
+   * @param target 插入落点
+   */
+  onInsertAt?(type: string, target: IEventSlotTarget): void;
+
+  /**
+   * 把已有积木搬到指定落点
+   * @param fromPath 被移动子树的路径
+   * @param target 目标落点
+   */
+  onMoveBlockTo?(fromPath: EventBlockPath, target: IEventSlotTarget): void;
+
+  /** 宿主注入的异步选项能力；只做原样转发 */
+  readonly optionsProvider?: IEventParamOptionsProvider;
 }
 
 export interface IEventEditorViewProps {
@@ -835,6 +1017,23 @@ export interface IEventEditorViewProps {
 
   /** 外部传入的 schema 快照；未传时回落到 store 快照 */
   readonly schemas?: readonly IEventBlockSchema[];
+
+  /**
+   * 在指定落点插入一个新积木
+   * @param type 积木类型 id
+   * @param target 插入落点
+   */
+  onInsertAt?(type: string, target: IEventSlotTarget): void;
+
+  /**
+   * 把已有积木搬到指定落点
+   * @param fromPath 被移动子树的路径
+   * @param target 目标落点
+   */
+  onMoveBlockTo?(fromPath: EventBlockPath, target: IEventSlotTarget): void;
+
+  /** 宿主注入的异步选项能力；只做原样转发 */
+  readonly optionsProvider?: IEventParamOptionsProvider;
 }
 
 export interface IEventToolbarProps {
@@ -943,6 +1142,225 @@ export interface IEventCreateRowProps {
   onCancel(): void;
 }
 
+export interface IBlockNodeProps {
+  /** 该块的视觉行数据 */
+  readonly visual: IEventVisualBlock;
+  /** 该块是否展开 */
+  readonly expanded: boolean;
+  /** 折叠时被隐藏的子块数量 */
+  readonly collapsedCount: number;
+  /** 该块是否选中 */
+  readonly selected: boolean;
+  /** 该块是否正在被拖动 */
+  readonly dragging?: boolean;
+  /** 让位位移像素：正数向下、负数向上 */
+  readonly shiftOffset?: number;
+  /** 拖动进行时该行 `aria-describedby` 指向的隐藏说明元素 id */
+  readonly dragHintId?: string;
+  /** 事件引用参数的候选事件列表 */
+  readonly events?: readonly IEventMeta[];
+  /** 宿主注入的异步选项能力，往下透传给参数控件 */
+  readonly optionsProvider?: IEventParamOptionsProvider;
+  /** 树里当前待插入的积木类型 */
+  readonly pendingInsertType?: string | null;
+
+  /**
+   * 提交一个标量参数
+   * @param path 行路径
+   * @param paramId 参数 id
+   * @param value 新参数值
+   */
+  onParamChange(path: EventBlockPath, paramId: string, value: unknown): void;
+
+  /**
+   * 选中 / 取消选中该块
+   * @param path 行路径；取消选中时为 null
+   */
+  onSelectRow?(path: EventBlockPath | null): void;
+
+  /**
+   * 切换该块折叠状态
+   * @param path 行路径
+   */
+  onToggleCollapse?(path: EventBlockPath): void;
+
+  /**
+   * 提交一个值槽
+   * @param path 行路径
+   * @param slotId 值槽 id
+   * @param slot 新值槽内容
+   */
+  onValueChange?(path: EventBlockPath, slotId: string, slot: IEventSlot): void;
+
+  /**
+   * 为坐标参数打开选点
+   * @param path 行路径
+   * @param paramId 参数 id
+   */
+  onPickPoint?(path: EventBlockPath, paramId: string): void;
+
+  /**
+   * 为素材参数打开素材选择
+   * @param path 行路径
+   * @param paramId 参数 id
+   */
+  onPickAsset?(path: EventBlockPath, paramId: string): void;
+
+  /**
+   * 打开积木搜索并设置插入锚点
+   * @param anchor 插入锚点
+   */
+  onOpenSearch?(anchor: IEventSearchAnchor): void;
+
+  /**
+   * 在指定落点插入一个新积木
+   * @param type 积木类型 id
+   * @param target 插入落点
+   */
+  onInsertAt?(type: string, target: IEventSlotTarget): void;
+
+  /**
+   * 删除该块积木（含子树）
+   * @param path 要删除的行路径
+   */
+  onDeleteBlock?(path: EventBlockPath): void;
+
+  /**
+   * 从拖拽手柄按下指针开始拖动
+   * @param event 指针按下事件
+   * @param path 该块路径
+   */
+  onDragHandlePointerDown?(event: PointerEvent<HTMLElement>, path: EventBlockPath): void;
+
+  /**
+   * 在拖拽手柄上按键做键盘重排
+   * @param event 键盘事件
+   * @param path 该块路径
+   */
+  onDragHandleKeyDown?(event: KeyboardEvent<HTMLElement>, path: EventBlockPath): void;
+}
+
+export interface IBlockBodyProps {
+  /** 该 body 的视觉行数据 */
+  readonly body: IEventVisualBody;
+  /** 事件引用参数的候选事件列表 */
+  readonly events?: readonly IEventMeta[];
+  /** 宿主注入的异步选项能力，往下透传给参数控件 */
+  readonly optionsProvider?: IEventParamOptionsProvider;
+  /** 当前选中的行路径；未选中时为 null */
+  readonly selectedPath?: EventBlockPath | null;
+  /** 树里当前待插入的积木类型 */
+  readonly pendingInsertType?: string | null;
+
+  /**
+   * 提交一个标量参数
+   * @param path 行路径
+   * @param paramId 参数 id
+   * @param value 新参数值
+   */
+  onParamChange(path: EventBlockPath, paramId: string, value: unknown): void;
+
+  /**
+   * 选中 / 取消选中一行
+   * @param path 行路径；取消选中时为 null
+   */
+  onSelectRow?(path: EventBlockPath | null): void;
+
+  /**
+   * 提交一个值槽
+   * @param path 行路径
+   * @param slotId 值槽 id
+   * @param slot 新值槽内容
+   */
+  onValueChange?(path: EventBlockPath, slotId: string, slot: IEventSlot): void;
+
+  /**
+   * 为坐标参数打开选点
+   * @param path 行路径
+   * @param paramId 参数 id
+   */
+  onPickPoint?(path: EventBlockPath, paramId: string): void;
+
+  /**
+   * 为素材参数打开素材选择
+   * @param path 行路径
+   * @param paramId 参数 id
+   */
+  onPickAsset?(path: EventBlockPath, paramId: string): void;
+
+  /**
+   * 打开积木搜索并设置插入锚点
+   * @param anchor 插入锚点
+   */
+  onOpenSearch?(anchor: IEventSearchAnchor): void;
+
+  /**
+   * 在指定落点插入一个新积木
+   * @param type 积木类型 id
+   * @param target 插入落点
+   */
+  onInsertAt?(type: string, target: IEventSlotTarget): void;
+
+  /**
+   * 删除一个积木（含子树）
+   * @param path 要删除的行路径
+   */
+  onDeleteBlock?(path: EventBlockPath): void;
+
+  /**
+   * 从拖拽手柄按下指针开始拖动
+   * @param event 指针按下事件
+   * @param path 该块路径
+   */
+  onDragHandlePointerDown?(event: PointerEvent<HTMLElement>, path: EventBlockPath): void;
+
+  /**
+   * 在拖拽手柄上按键做键盘重排
+   * @param event 键盘事件
+   * @param path 该块路径
+   */
+  onDragHandleKeyDown?(event: KeyboardEvent<HTMLElement>, path: EventBlockPath): void;
+}
+
+export interface IBlockInsertRowProps {
+  /** 该插入行的落点 */
+  readonly slot: IEventVisualSlot;
+  /** 待插入的积木类型；非空时进入可点击激活态 */
+  readonly pendingType: string | null;
+
+  /**
+   * 打开积木搜索
+   * @param anchor 插入锚点
+   */
+  onOpenSearch?(anchor: IEventSearchAnchor): void;
+
+  /**
+   * 把待插入类型落到该槽位
+   * @param slot 目标槽位
+   */
+  onInsertPending?(slot: IEventVisualSlot): void;
+}
+
+export interface IBlockPaletteProps {
+  /** schema 快照 */
+  readonly schemas: readonly IEventBlockSchema[];
+  /** 待插入的积木类型；非空时对应积木项高亮 */
+  readonly pendingType: string | null;
+
+  /**
+   * 选中一个积木类型
+   * @param type 积木类型 id
+   */
+  onPick(type: string): void;
+
+  /**
+   * 从积木项按下指针开始拖拽
+   * @param event 指针按下事件
+   * @param type 积木类型 id
+   */
+  onDragItemPointerDown?(event: PointerEvent<HTMLElement>, type: string): void;
+}
+
 export interface IBlockTreeProps {
   /** 当前中立树压平后的可见行 */
   readonly rows: readonly IEventFlattenedRow[];
@@ -1009,6 +1427,32 @@ export interface IBlockTreeProps {
    * @param path 要删除的行路径
    */
   onDeleteBlock?(path: EventBlockPath): void;
+
+  /** 树里当前待插入的积木类型；非空时所有插入行进入可点击激活态 */
+  readonly pendingInsertType?: string | null;
+
+  /**
+   * 在指定落点插入一个新积木
+   * @param type 积木类型 id
+   * @param target 插入落点
+   */
+  onInsertAt?(type: string, target: IEventSlotTarget): void;
+
+  /**
+   * 把已有积木搬到指定落点
+   * @param fromPath 被移动子树的路径
+   * @param target 目标落点
+   */
+  onMoveBlockTo?(fromPath: EventBlockPath, target: IEventSlotTarget): void;
+
+  /** 树容器的引用，供跨组件拖拽测量树的矩形 */
+  readonly containerRef?: Ref<HTMLDivElement>;
+
+  /** 外部（调色板）拖拽的进行中状态；非空时树渲染外部插入线 */
+  readonly externalInsert?: IEventExternalInsertState | null;
+
+  /** 宿主注入的异步选项能力，原样转发给块与 body */
+  readonly optionsProvider?: IEventParamOptionsProvider;
 }
 
 export interface IBlockRowProps {
@@ -1141,6 +1585,12 @@ export interface IBlockParamProps {
 
   /** 事件引用参数的候选事件列表 */
   readonly events?: readonly IEventMeta[];
+
+  /** 参数所属积木类型；异步选项请求需要它区分「哪个块的参数」 */
+  readonly blockType?: string;
+
+  /** 宿主注入的异步选项能力；缺省时多选参数禁用 */
+  readonly optionsProvider?: IEventParamOptionsProvider;
 }
 
 export interface IBlockSearchPopoverProps {
