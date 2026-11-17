@@ -1,4 +1,4 @@
-import { EventSlotKind, IEventBlockNode } from '../types';
+import { EventSlotKind, IEventBlockNode, IEventSlotTarget } from '../types';
 import { describe, expect, it } from 'vitest';
 import {
   canDropEventBlock,
@@ -6,7 +6,9 @@ import {
   findEventSubtree,
   flattenEventTree,
   insertEventBlock,
+  isEventSlotTargetValid,
   moveEventBlock,
+  moveEventBlockTo,
   removeEventBlock,
   setEventParam,
   setEventValue,
@@ -414,5 +416,90 @@ describe('值槽移动', () => {
     }
 
     expect(countNodes(next)).toBe(3);
+  });
+});
+
+/**
+ * 造一个显式槽位落点
+ * @param parentPath 父行路径；根层为 null
+ * @param bodyId 目标 body id；根层为 null
+ * @param index 该容器内的插入下标
+ * @param depth 目标深度
+ * @returns 槽位落点
+ */
+function slotTarget(
+  parentPath: string | null,
+  bodyId: string | null,
+  index: number,
+  depth: number,
+): IEventSlotTarget {
+  return { parentPath, bodyId, index, depth };
+}
+
+describe('moveEventBlockTo / isEventSlotTargetValid', () => {
+  // 移进第二个空 body（else）：旧的按深度反推容器只会回退到 then，这里必须真的落进 else
+  it('移进第二个空 body 时落在 else 下', () => {
+    const blocks = [textBlock('a'), ifBlock([textBlock('b')])];
+    const target = slotTarget('1', 'else', 0, 1);
+    const next = moveEventBlockTo(blocks, '0', target);
+
+    expect(isEventSlotTargetValid(blocks, '0', target)).toBe(true);
+    expect(next).toHaveLength(1);
+    expect(next[0].bodies.then.map((node) => node.params.text)).toEqual(['b']);
+    expect(next[0].bodies.else.map((node) => node.params.text)).toEqual(['a']);
+  });
+
+  // 同一 body 内向后一位：移除源节点后目标下标要减 1，结果只往前挪一格
+  it('同一 body 内向后一位时下标修正生效', () => {
+    const blocks = [textBlock('a'), textBlock('b'), textBlock('c')];
+    const next = moveEventBlockTo(blocks, '0', slotTarget(null, null, 2, 0));
+
+    expect(next.map((node) => node.params.text)).toEqual(['b', 'a', 'c']);
+  });
+
+  // 落点在自身子树里：合法性判定直接拒绝，移动返回原数组引用
+  it('拖进自身子树时返回原数组引用', () => {
+    const blocks = [ifBlock([textBlock('a')]), textBlock('b')];
+    const target = slotTarget('0', 'then', 1, 1);
+
+    expect(isEventSlotTargetValid(blocks, '0', target)).toBe(false);
+    expect(moveEventBlockTo(blocks, '0', target)).toBe(blocks);
+  });
+
+  // 目标 body 不存在：不猜第一个 body，直接判非法
+  it('目标 body 不存在时返回原数组引用', () => {
+    const blocks = [loopBlock([textBlock('a')])];
+    const target = slotTarget('0', 'nope', 0, 1);
+
+    expect(isEventSlotTargetValid(blocks, '0', target)).toBe(false);
+    expect(moveEventBlockTo(blocks, '0', target)).toBe(blocks);
+  });
+
+  // 目标下标超过该 body 的子块数量：判非法，不靠插入时夹取掩盖
+  it('目标下标越界时返回原数组引用', () => {
+    const blocks = [loopBlock([textBlock('a')])];
+    const target = slotTarget('0', 'body', 2, 1);
+
+    expect(isEventSlotTargetValid(blocks, '0', target)).toBe(false);
+    expect(moveEventBlockTo(blocks, '0', target)).toBe(blocks);
+  });
+
+  // 非法下标（负数 / 小数）与非负整数深度之外的深度都不接受
+  it('下标或深度不是非负整数时判非法', () => {
+    const blocks = [textBlock('a')];
+
+    expect(isEventSlotTargetValid(blocks, '0', slotTarget(null, null, -1, 0))).toBe(false);
+    expect(isEventSlotTargetValid(blocks, '0', slotTarget(null, null, 0.5, 0))).toBe(false);
+    expect(isEventSlotTargetValid(blocks, '0', slotTarget(null, null, 0, -1))).toBe(false);
+  });
+
+  // 移动前后节点数守恒：整棵子树进入目标 body，压平行行数不变
+  it('移动前后节点数守恒', () => {
+    const blocks = [textBlock('a'), loopBlock([textBlock('x')])];
+    const next = moveEventBlockTo(blocks, '0', slotTarget('1', 'body', 1, 1));
+
+    expect(countNodes(next)).toBe(countNodes(blocks));
+    expect(flattenEventTree(next)).toHaveLength(flattenEventTree(blocks).length);
+    expect(next[0].bodies.body.map((node) => node.params.text)).toEqual(['x', 'a']);
   });
 });

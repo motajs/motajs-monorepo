@@ -1,4 +1,11 @@
-import { EventBlockPath, EventSlotKind, IEventBlockNode, IEventFlattenedRow, IEventSlot } from '../types';
+import {
+  EventBlockPath,
+  EventSlotKind,
+  IEventBlockNode,
+  IEventFlattenedRow,
+  IEventSlot,
+  IEventSlotTarget,
+} from '../types';
 
 // 事件树纯函数：压平、查找、插入、删除、移动、改参数、改值槽与落点合法性。
 // 压平与子树查找使用显式栈，全树遍历绝不递归；只有沿单条路径的克隆使用深度递归（受 EVENT_MAX_DEPTH 约束）。
@@ -847,6 +854,88 @@ export function moveEventBlock(
     if (relocated !== null) {
       parentPath = relocated;
     } else if (target.parentPath !== null && findEventBlock(without, target.parentPath) !== null) {
+      // 移除源节点会克隆它路径上的祖先，目标父正好是祖先时按身份找不回；祖先自身路径不变，改按路径兜底
+      parentPath = target.parentPath;
+    } else {
+      return blocks;
+    }
+  }
+
+  const result = insertEventBlock(without, node, parentPath, target.bodyId, destinationIndex);
+
+  if (countEventNodes(result) !== countEventNodes(blocks)) return blocks;
+
+  return result;
+}
+
+/**
+ * 判断一个显式槽位落点是否合法：拒绝越界下标、缺父节点、缺 body 与拖进自身子树
+ * @param blocks 根块数组
+ * @param fromPath 被拖动子树的路径
+ * @param target 目标槽位
+ * @returns 落点合法时为 true
+ */
+export function isEventSlotTargetValid(
+  blocks: readonly IEventBlockNode[],
+  fromPath: EventBlockPath,
+  target: IEventSlotTarget,
+): boolean {
+  if (!Number.isInteger(target.index) || target.index < 0) return false;
+  if (!Number.isInteger(target.depth) || target.depth < 0) return false;
+  if (target.parentPath === null) return true;
+  if (target.parentPath === fromPath || isPathInside(target.parentPath, fromPath)) return false;
+
+  const parent = findEventBlock(blocks, target.parentPath);
+  if (parent === null) return false;
+  if (target.bodyId === null) return false;
+  if (!Object.prototype.hasOwnProperty.call(parent.bodies, target.bodyId)) return false;
+
+  return target.index <= parent.bodies[target.bodyId].length;
+}
+
+/**
+ * 把一个子树搬到显式槽位落点（指针拖拽用，目标容器由 target 直接给出）
+ * @param blocks 根块数组
+ * @param fromPath 被移动子树的路径
+ * @param target 目标槽位
+ * @returns 新根块数组；非法落点、路径不存在或原地不动时返回原数组
+ */
+export function moveEventBlockTo(
+  blocks: readonly IEventBlockNode[],
+  fromPath: EventBlockPath,
+  target: IEventSlotTarget,
+): readonly IEventBlockNode[] {
+  if (!isEventSlotTargetValid(blocks, fromPath, target)) return blocks;
+
+  const source = locateEventBlock(blocks, fromPath);
+  const node = findEventBlock(blocks, fromPath);
+  if (source === null || node === null) return blocks;
+
+  let destinationIndex = target.index;
+  const sameContainer =
+    target.parentPath === source.parentPath && target.bodyId === source.bodyId && source.slotId === null;
+
+  if (sameContainer && source.index < destinationIndex) destinationIndex -= 1;
+  if (sameContainer && destinationIndex === source.index) return blocks;
+
+  const segments = parseEventBlockPath(fromPath);
+  if (segments === null) return blocks;
+
+  const without = removeNodeAtPath(blocks, segments);
+  if (without === null) return blocks;
+
+  let parentPath: EventBlockPath | null = null;
+
+  if (target.parentPath !== null) {
+    const parent = findEventBlock(blocks, target.parentPath);
+
+    if (parent === null) return blocks;
+
+    const relocated = findEventNodePath(without, parent);
+
+    if (relocated !== null) {
+      parentPath = relocated;
+    } else if (findEventBlock(without, target.parentPath) !== null) {
       // 移除源节点会克隆它路径上的祖先，目标父正好是祖先时按身份找不回；祖先自身路径不变，改按路径兜底
       parentPath = target.parentPath;
     } else {
