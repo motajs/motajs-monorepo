@@ -1149,8 +1149,12 @@ export interface IBlockNodeProps {
   readonly expanded: boolean;
   /** 折叠时被隐藏的子块数量 */
   readonly collapsedCount: number;
+  /** 已折叠的行路径集合；递归下传，供更深层的子块自己判断展开态 */
+  readonly collapsed?: ReadonlySet<string>;
   /** 该块是否选中 */
   readonly selected: boolean;
+  /** 当前选中的行路径；未选中时为 null／undefined；递归下传，供 body 与值槽里的子块判断选中态 */
+  readonly selectedPath?: EventBlockPath | null;
   /** 该块是否正在被拖动 */
   readonly dragging?: boolean;
   /** 让位位移像素：正数向下、负数向上 */
@@ -1251,6 +1255,8 @@ export interface IBlockBodyProps {
   readonly selectedPath?: EventBlockPath | null;
   /** 树里当前待插入的积木类型 */
   readonly pendingInsertType?: string | null;
+  /** 已折叠的行路径集合；递归下传，供子块自己判断展开态 */
+  readonly collapsed?: ReadonlySet<string>;
 
   /**
    * 提交一个标量参数
@@ -1265,6 +1271,12 @@ export interface IBlockBodyProps {
    * @param path 行路径；取消选中时为 null
    */
   onSelectRow?(path: EventBlockPath | null): void;
+
+  /**
+   * 切换某个子块的折叠状态
+   * @param path 行路径
+   */
+  onToggleCollapse?(path: EventBlockPath): void;
 
   /**
    * 提交一个值槽
@@ -1453,106 +1465,6 @@ export interface IBlockTreeProps {
 
   /** 宿主注入的异步选项能力，原样转发给块与 body */
   readonly optionsProvider?: IEventParamOptionsProvider;
-}
-
-export interface IBlockRowProps {
-  /** 该行对应的压平行 */
-  readonly row: IEventFlattenedRow;
-  /** 该行的积木 schema；未注册时为 null */
-  readonly schema: IEventBlockSchema | null;
-  /** schema 快照，供结构化值槽递归渲染子块；缺省时子块按未知块兜底 */
-  readonly schemas?: readonly IEventBlockSchema[];
-  /** 事件引用参数的候选事件列表 */
-  readonly events?: readonly IEventMeta[];
-
-  /**
-   * 提交一个标量参数
-   * @param path 行路径
-   * @param paramId 参数 id
-   * @param value 新参数值
-   */
-  onParamChange(path: EventBlockPath, paramId: string, value: unknown): void;
-
-  /** 该行是否选中 */
-  readonly selected?: boolean;
-  /** 该行是否展开 */
-  readonly expanded?: boolean;
-  /** 折叠时被隐藏的子块数量 */
-  readonly collapsedCount?: number;
-
-  /**
-   * 选中 / 取消选中该行
-   * @param path 行路径；取消选中时为 null
-   */
-  onSelectRow?(path: EventBlockPath | null): void;
-
-  /**
-   * 切换该行折叠状态
-   * @param path 行路径
-   */
-  onToggleCollapse?(path: EventBlockPath): void;
-
-  /**
-   * 提交一个值槽
-   * @param path 行路径
-   * @param slotId 值槽 id
-   * @param slot 新值槽内容
-   */
-  onValueChange?(path: EventBlockPath, slotId: string, slot: IEventSlot): void;
-
-  /**
-   * 为坐标参数打开选点
-   * @param path 行路径
-   * @param paramId 参数 id
-   */
-  onPickPoint?(path: EventBlockPath, paramId: string): void;
-
-  /**
-   * 为素材参数打开素材选择
-   * @param path 行路径
-   * @param paramId 参数 id
-   */
-  onPickAsset?(path: EventBlockPath, paramId: string): void;
-
-  /**
-   * 打开积木搜索并设置插入锚点
-   * @param anchor 插入锚点
-   */
-  onOpenSearch?(anchor: IEventSearchAnchor): void;
-
-  /**
-   * 打开手写 JS 弹层
-   * @param path 行路径
-   * @param slotId 值槽 id
-   */
-  onOpenCode?(path: EventBlockPath, slotId: string): void;
-
-  /**
-   * 删除该行积木（含子树）
-   * @param path 要删除的行路径
-   */
-  onDeleteBlock?(path: EventBlockPath): void;
-
-  /** 该行是否正在被拖动；为 true 时行保持原位并以 40% 不透明度显示 */
-  readonly dragging?: boolean;
-  /** 让位位移像素：正数向下、负数向上；缺省 0 表示不位移 */
-  readonly shiftOffset?: number;
-  /** 拖动进行时该行 `aria-describedby` 指向的隐藏说明元素 id */
-  readonly dragHintId?: string;
-
-  /**
-   * 从拖拽手柄按下指针开始拖动
-   * @param event 指针按下事件
-   * @param path 该行路径
-   */
-  onDragHandlePointerDown?(event: PointerEvent<HTMLElement>, path: EventBlockPath): void;
-
-  /**
-   * 在拖拽手柄上按键做键盘重排
-   * @param event 键盘事件
-   * @param path 该行路径
-   */
-  onDragHandleKeyDown?(event: KeyboardEvent<HTMLElement>, path: EventBlockPath): void;
 }
 
 export interface IBlockParamProps {

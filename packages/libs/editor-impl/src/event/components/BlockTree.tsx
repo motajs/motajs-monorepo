@@ -1,18 +1,12 @@
 import { Button } from 'antd';
-import { KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
+import { Fragment, KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
 import { EVENT_AUTO_SCROLL_EDGE, EVENT_AUTO_SCROLL_STEP, EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
-import { computeEventDropTarget, flattenEventTree, moveEventBlock } from '../model';
-import {
-  EventBlockPath,
-  EventSearchAnchorKind,
-  IBlockTreeProps,
-  IEventBlockNode,
-  IEventBlockSchema,
-  IEventFlattenedRow,
-} from '../types';
-import { BlockRow } from './BlockRow';
+import { buildEventVisualTree, computeEventDropTarget, flattenEventTree, moveEventBlock } from '../model';
+import { EventBlockPath, EventSearchAnchorKind, IBlockTreeProps, IEventBlockNode, IEventFlattenedRow } from '../types';
+import { BlockInsertRow } from './BlockInsertRow';
+import { BlockNode } from './BlockNode';
 
-// 积木树：唯一滚动容器，按压平行逐行渲染 BlockRow；折叠集合只属于视图，不写模型、不进撤销。
+// 积木树：唯一滚动容器，按视觉行模型递归渲染嵌套块容器；折叠集合只属于视图，不写模型、不进撤销。
 // 拖动几何全部交给纯函数 computeEventDropTarget；本组件只负责指针捕获、插入线、让位动画、自动滚动与键盘重排。
 
 /** 拖出树容器上下边界的容差（像素） */
@@ -23,14 +17,6 @@ const TREE_PADDING_TOP = 8;
 
 /** 拖动说明元素的稳定 id */
 const DRAG_HINT_ID = 'event-block-drag-hint';
-
-/** 带原始下标的一行，用于计算折叠后隐藏的子孙数量 */
-interface IRowEntry {
-  /** 压平行 */
-  readonly row: IEventFlattenedRow;
-  /** 该行在完整 rows 里的下标 */
-  readonly index: number;
-}
 
 interface IEventDragState {
   /** 被拖动子树的根路径 */
@@ -65,36 +51,14 @@ interface IRowKeyCounter {
 }
 
 /**
- * 从 schema 快照里按类型 id 查找积木说明书
- * @param schemas 全部 schema 快照
- * @param type 积木类型 id
- * @returns 对应 schema；未注册时为 null
- */
-function findSchema(schemas: readonly IEventBlockSchema[], type: string): IEventBlockSchema | null {
-  return schemas.find((schema) => schema.type === type) ?? null;
-}
-
-/**
- * 判断一行是否被折叠的祖先隐藏
- * @param row 待判断的行
- * @param collapsed 已折叠的行路径集合
- * @returns 有祖先被折叠时为 true
- */
-function isHidden(row: IEventFlattenedRow, collapsed: ReadonlySet<string>): boolean {
-  for (const path of collapsed) {
-    if (row.path.startsWith(`${path}.`) || row.path.startsWith(`${path}#`)) return true;
-  }
-
-  return false;
-}
-
-/**
  * 统计一行在完整 rows 里的子孙行数
  * @param rows 完整压平行
  * @param index 该行下标
  * @returns 子孙行数量
  */
 function countDescendants(rows: readonly IEventFlattenedRow[], index: number): number {
+  if (index < 0) return 0;
+
   const depth = rows[index].depth;
   let count = 0;
 
@@ -528,8 +492,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     setAnnounce(`已移动到第 ${movedIndex + 1} 项，第 ${movedRows[movedIndex].depth + 1} 级`);
   };
 
-  const entries: readonly IRowEntry[] = props.rows.map((row, index) => ({ row, index }));
-  const visible = collapsed.size === 0 ? entries : entries.filter((entry) => !isHidden(entry.row, collapsed));
+  const visual = buildEventVisualTree(props.rows, props.schemas);
   const pointerHandlers =
     props.onMoveBlock === undefined
       ? undefined
@@ -603,35 +566,47 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           </Button>
         </div>
       ) : (
-        visible.map((entry): ReactElement => {
-          const dragging = drag !== undefined && drag.fromPath === entry.row.path;
+        <Fragment>
+          {visual.roots.map((block): ReactElement => {
+            const index = findRowIndex(props.rows, block.path);
+            const dragging = drag !== undefined && drag.fromPath === block.path;
 
-          return (
-            <BlockRow
-              key={getStableRowKey(keyMapRef.current, keyCounterRef.current, entry.row.node)}
-              row={entry.row}
-              schema={findSchema(props.schemas, entry.row.node.type)}
-              schemas={props.schemas}
-              events={props.events}
-              selected={props.selectedPath === entry.row.path}
-              expanded={!collapsed.has(entry.row.path)}
-              collapsedCount={countDescendants(props.rows, entry.index)}
-              dragging={dragging}
-              shiftOffset={resolveShift(drag, entry.index)}
-              dragHintId={dragging ? DRAG_HINT_ID : undefined}
-              onParamChange={props.onParamChange}
-              onSelectRow={props.onSelectRow}
-              onToggleCollapse={handleToggle}
-              onValueChange={props.onValueChange}
-              onPickPoint={props.onPickPoint}
-              onPickAsset={props.onPickAsset}
-              onOpenSearch={props.onOpenSearch}
-              onDeleteBlock={props.onDeleteBlock}
-              onDragHandlePointerDown={pointerHandlers?.onDragHandlePointerDown}
-              onDragHandleKeyDown={pointerHandlers?.onDragHandleKeyDown}
-            />
-          );
-        })
+            return (
+              <BlockNode
+                key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
+                visual={block}
+                expanded={!collapsed.has(block.path)}
+                collapsedCount={countDescendants(props.rows, index)}
+                selected={props.selectedPath === block.path}
+                selectedPath={props.selectedPath ?? null}
+                dragging={dragging}
+                shiftOffset={resolveShift(drag, index)}
+                dragHintId={dragging ? DRAG_HINT_ID : undefined}
+                events={props.events}
+                optionsProvider={props.optionsProvider}
+                pendingInsertType={props.pendingInsertType ?? null}
+                collapsed={collapsed}
+                onParamChange={props.onParamChange}
+                onSelectRow={props.onSelectRow}
+                onToggleCollapse={handleToggle}
+                onValueChange={props.onValueChange}
+                onPickPoint={props.onPickPoint}
+                onPickAsset={props.onPickAsset}
+                onOpenSearch={props.onOpenSearch}
+                onInsertAt={props.onInsertAt}
+                onDeleteBlock={props.onDeleteBlock}
+                onDragHandlePointerDown={pointerHandlers?.onDragHandlePointerDown}
+                onDragHandleKeyDown={pointerHandlers?.onDragHandleKeyDown}
+              />
+            );
+          })}
+          <BlockInsertRow
+            slot={visual.rootSlot}
+            pendingType={props.pendingInsertType ?? null}
+            onOpenSearch={props.onOpenSearch}
+            onInsertPending={(slot): void => props.onInsertAt?.(props.pendingInsertType ?? '', slot)}
+          />
+        </Fragment>
       )}
       {drag === undefined || drag.cancelled ? null : (
         <div
