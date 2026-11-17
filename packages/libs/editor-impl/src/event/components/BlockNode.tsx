@@ -344,23 +344,37 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
             <BlockBody
               key={body.bodyId}
               body={body}
-              events={props.events}
-              optionsProvider={props.optionsProvider}
-              selectedPath={props.selectedPath}
               pendingInsertType={props.pendingInsertType ?? null}
-              collapsed={props.collapsed}
               onParamChange={props.onParamChange}
-              onSelectRow={props.onSelectRow}
-              onToggleCollapse={props.onToggleCollapse}
-              onValueChange={props.onValueChange}
-              onPickPoint={props.onPickPoint}
-              onPickAsset={props.onPickAsset}
               onOpenSearch={props.onOpenSearch}
               onInsertAt={props.onInsertAt}
-              onDeleteBlock={props.onDeleteBlock}
-              onDragHandlePointerDown={props.onDragHandlePointerDown}
-              onDragHandleKeyDown={props.onDragHandleKeyDown}
-            />
+            >
+              {body.blocks.map((block): ReactElement => (
+                <BlockNode
+                  key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
+                  visual={block}
+                  expanded={props.collapsed?.has(block.path) !== true}
+                  collapsedCount={countBlocks([block]) - 1}
+                  collapsed={props.collapsed}
+                  selected={props.selectedPath === block.path}
+                  selectedPath={props.selectedPath ?? null}
+                  events={props.events}
+                  optionsProvider={props.optionsProvider}
+                  pendingInsertType={props.pendingInsertType ?? null}
+                  onParamChange={props.onParamChange}
+                  onSelectRow={props.onSelectRow}
+                  onToggleCollapse={props.onToggleCollapse}
+                  onValueChange={props.onValueChange}
+                  onPickPoint={props.onPickPoint}
+                  onPickAsset={props.onPickAsset}
+                  onOpenSearch={props.onOpenSearch}
+                  onInsertAt={props.onInsertAt}
+                  onDeleteBlock={props.onDeleteBlock}
+                  onDragHandlePointerDown={props.onDragHandlePointerDown}
+                  onDragHandleKeyDown={props.onDragHandleKeyDown}
+                />
+              ))}
+            </BlockBody>
           ))
         : null}
       {props.expanded && visual.values.length > 0 ? (

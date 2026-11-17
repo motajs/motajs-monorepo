@@ -1,6 +1,6 @@
 import { PanelCloseChoice } from '@motajs/editor-core';
 import { Store } from '@tanstack/store';
-import { KeyboardEvent, PointerEvent, Ref } from 'react';
+import { KeyboardEvent, PointerEvent, ReactNode, Ref } from 'react';
 import { IAssetPickerOpener, ICopyCapability, IPointSelectOpener } from '../react/capabilities';
 
 // 事件编辑器的域类型：中立树、积木注册表、事件集端口、双向转译器、只读查询面、注入能力、
@@ -1255,8 +1255,8 @@ export interface IBlockBodyProps {
   readonly selectedPath?: EventBlockPath | null;
   /** 树里当前待插入的积木类型 */
   readonly pendingInsertType?: string | null;
-  /** 已折叠的行路径集合；递归下传，供子块自己判断展开态 */
-  readonly collapsed?: ReadonlySet<string>;
+  /** 递归渲染好的子块；由外层块组件传入，子块区本身不引用块组件 */
+  readonly children?: ReactNode;
 
   /**
    * 提交一个标量参数
@@ -1271,12 +1271,6 @@ export interface IBlockBodyProps {
    * @param path 行路径；取消选中时为 null
    */
   onSelectRow?(path: EventBlockPath | null): void;
-
-  /**
-   * 切换某个子块的折叠状态
-   * @param path 行路径
-   */
-  onToggleCollapse?(path: EventBlockPath): void;
 
   /**
    * 提交一个值槽
