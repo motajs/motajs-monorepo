@@ -21,6 +21,16 @@ function textBlock(text: string): IEventBlockNode {
 }
 
 /**
+ * 造一个带 then / else 两个 body 的条件块
+ * @param thenBlocks then 分支里的子块
+ * @param elseBlocks else 分支里的子块
+ * @returns 条件块节点
+ */
+function ifBlock(thenBlocks: readonly IEventBlockNode[], elseBlocks: readonly IEventBlockNode[] = []): IEventBlockNode {
+  return { type: 'control.if', params: {}, bodies: { then: thenBlocks, else: elseBlocks }, values: {} };
+}
+
+/**
  * 造一个带结构化值槽子块的返回值块
  * @param text 槽内子块的文本参数
  * @returns 返回值块节点
@@ -303,5 +313,141 @@ describe('参数提交守卫', () => {
     if (input !== null) fireEvent.blur(input);
 
     expect(onParamChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('嵌套块结构断言', () => {
+  // 类型格显示 schema 的 label，而不是积木类型 id
+  it('类型格显示块名', () => {
+    render(
+      <BlockTree rows={flattenEventTree([textBlock('你好')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />,
+    );
+
+    expect(screen.getByTestId('event-block-type-0').textContent).toBe('文本');
+  });
+
+  // 参数格是参数控件的直接祖先
+  it('参数区包含参数控件', () => {
+    render(
+      <BlockTree rows={flattenEventTree([textBlock('你好')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />,
+    );
+
+    expect(within(screen.getByTestId('event-block-params-0')).getByTestId('event-block-param-0-text')).not.toBeNull();
+  });
+
+  // 每个具名 body 各有独立容器与标签文案
+  it('body 容器与标签按 id 渲染', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('event-block-body-0-then').textContent).toContain('那么');
+    expect(screen.getByTestId('event-block-body-0-else').textContent).toContain('否则');
+  });
+
+  // 空 body 也有插入行，文案是约定的占位提示
+  it('空 body 有插入行', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('event-block-add-child-0-else').textContent).toContain('＋ 拖入积木，或点击这里选择');
+  });
+
+  // 非空 body 末尾仍保留一条插入行
+  it('非空 body 末尾仍有插入行', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    expect(
+      within(screen.getByTestId('event-block-body-0-then')).getByTestId('event-block-add-child-0-then'),
+    ).not.toBeNull();
+  });
+
+  // 事件结尾的插入行落在根层末尾，下标等于根块数量
+  it('事件结尾插入行落在根层末尾', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')]), textBlock('尾')])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    const slot = screen.getByTestId('event-block-slot-root');
+
+    expect(slot.getAttribute('data-insert-parent')).toBe('');
+    expect(slot.getAttribute('data-insert-index')).toBe('2');
+  });
+
+  // 插入行把落点四字段原样写到 DOM 上
+  it('插入行携带落点四字段', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    const slot = screen.getByTestId('event-block-add-child-0-then');
+
+    expect(slot.getAttribute('data-insert-parent')).toBe('0');
+    expect(slot.getAttribute('data-insert-body')).toBe('then');
+    expect(slot.getAttribute('data-insert-index')).toMatch(/^\d+$/);
+    expect(slot.getAttribute('data-insert-depth')).toBe('1');
+  });
+
+  // 嵌套结构下每个块的 row test id 仍然只出现一次
+  it('每个块的行 test id 唯一', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByTestId('event-block-row-0')).toHaveLength(1);
+    expect(screen.getAllByTestId('event-block-row-0.0')).toHaveLength(1);
+  });
+
+  // 折叠后 body 容器与 body 内插入行一起离开 DOM
+  it('折叠后 body 与插入行都不渲染', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+
+    expect(screen.queryByTestId('event-block-body-0-then')).toBeNull();
+    expect(screen.queryByTestId('event-block-add-child-0-then')).toBeNull();
+    expect(screen.getByText('已折叠 1 个子块')).not.toBeNull();
+  });
+
+  // 未知块的类型格保留「未知积木：」前缀与类型 id
+  it('未知块的类型格带未知积木前缀', () => {
+    const blocks: readonly IEventBlockNode[] = [{ type: 'demo.missing', params: {}, bodies: {}, values: {} }];
+
+    render(<BlockTree rows={flattenEventTree(blocks)} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    expect(screen.getByTestId('event-block-type-0').textContent?.startsWith('未知积木：')).toBe(true);
   });
 });
