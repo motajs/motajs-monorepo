@@ -57,8 +57,8 @@ afterEach((): void => {
 });
 
 describe('积木树渲染', () => {
-  // 根行缩进 8px、子行缩进 24px，四类行都按 data-test-id 出现
-  it('按深度渲染行与缩进', () => {
+  // 子块渲染在父块 body 里，缩进由嵌套结构表达，depth 仍按 data-depth 可读
+  it('积木按嵌套结构渲染（子块在父块 body 内）', () => {
     const blocks: readonly IEventBlockNode[] = [
       {
         type: 'control.if',
@@ -74,8 +74,9 @@ describe('积木树渲染', () => {
 
     render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
 
-    expect(screen.getByTestId('event-block-row-0').style.paddingLeft).toBe('8px');
-    expect(screen.getByTestId('event-block-row-0.0').style.paddingLeft).toBe('24px');
+    expect(screen.getByTestId('event-block-row-0').getAttribute('data-depth')).toBe('0');
+    expect(within(screen.getByTestId('event-block-body-0-then')).getByTestId('event-block-row-0.0')).not.toBeNull();
+    expect(screen.getByTestId('event-block-row-0.0').getAttribute('data-depth')).toBe('1');
     expect(screen.getByTestId('event-block-row-1')).not.toBeNull();
     expect(screen.getByTestId('event-block-row-2')).not.toBeNull();
   });
