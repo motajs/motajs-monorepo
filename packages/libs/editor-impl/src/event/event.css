@@ -372,6 +372,193 @@
   box-shadow: inset 2px 0 0 var(--editor-accent, #1677ff);
 }
 
+/* ==================== 块矩形与视觉契约 ==================== */
+
+/* 一个块 = 一块直角矩形底色：底色覆盖整块，横向分隔线只用自身的 border-top 自绘（D-07）。
+   `.eevent-block-row` 是组件已不使用的旧类，原样保留作为 readRuleBody 精确命中的前缀干扰项。 */
+
+.eevent-block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--eevent-tone-neutral-bg, var(--editor-surface, #ffffff));
+  border-top: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+}
+
+.eevent-tree > .eevent-block:first-of-type {
+  border-top: none;
+}
+
+.eevent-block-head {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.eevent-block-type {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 96px;
+  padding: 0 8px;
+  border-right: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  background: var(--eevent-tone-neutral-cell, var(--editor-bg, #f0f1f3));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.eevent-block-params {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.eevent-block-param-row {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  min-width: 0;
+}
+
+.eevent-block-param {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  min-width: 0;
+}
+
+.eevent-block-param + .eevent-block-param {
+  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+}
+
+.eevent-param-label {
+  font-size: 12px;
+  opacity: 0.65;
+  white-space: nowrap;
+}
+
+.eevent-param-key {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 12px;
+}
+
+.eevent-param-control {
+  min-width: 0;
+}
+
+.eevent-block-body {
+  margin-left: 24px;
+  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  min-width: 0;
+}
+
+.eevent-block-body-label {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-top: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.eevent-slot {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-top: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  font-size: 12px;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.eevent-slot[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.eevent-slot:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.eevent-block-values {
+  margin-left: 24px;
+  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  min-width: 0;
+}
+
+/* 六个 tone：块底色与类型格底色各由一个变量派生（色值见 UI-SPEC 第三节） */
+
+.eevent-tone-neutral {
+  background: var(--eevent-tone-neutral-bg, #ffffff);
+}
+
+.eevent-tone-neutral > .eevent-block-head > .eevent-block-type {
+  background: var(--eevent-tone-neutral-cell, #f0f1f3);
+}
+
+.eevent-tone-control {
+  background: var(--eevent-tone-control-bg, #efe3fb);
+}
+
+.eevent-tone-control > .eevent-block-head > .eevent-block-type {
+  background: var(--eevent-tone-control-cell, #d3b6f0);
+}
+
+.eevent-tone-text {
+  background: var(--eevent-tone-text-bg, #fdf7d5);
+}
+
+.eevent-tone-text > .eevent-block-head > .eevent-block-type {
+  background: var(--eevent-tone-text-cell, #f5e08a);
+}
+
+.eevent-tone-return {
+  background: var(--eevent-tone-return-bg, #e3f0fb);
+}
+
+.eevent-tone-return > .eevent-block-head > .eevent-block-type {
+  background: var(--eevent-tone-return-cell, #b3d7f5);
+}
+
+.eevent-tone-call {
+  background: var(--eevent-tone-call-bg, #dff4e8);
+}
+
+.eevent-tone-call > .eevent-block-head > .eevent-block-type {
+  background: var(--eevent-tone-call-cell, #8fd9c0);
+}
+
+.eevent-tone-comment {
+  background: var(--eevent-tone-comment-bg, #eeeeee);
+}
+
+.eevent-tone-comment > .eevent-block-head > .eevent-block-type {
+  background: var(--eevent-tone-comment-cell, #d5d5d5);
+}
+
+/* 交互态等价迁移：旧 `.eevent-block-row` 的三条反馈搬到 `.eevent-block`，语义不变 */
+
+.eevent-block:hover > .eevent-block-head {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.eevent-block:focus-visible {
+  outline: 2px solid var(--editor-accent, #1677ff);
+  outline-offset: -2px;
+}
+
+.eevent-block[aria-selected='true'] {
+  box-shadow: inset 2px 0 0 var(--editor-accent, #1677ff);
+}
+
+.eevent-block[aria-selected='true'] > .eevent-block-head {
+  background: var(--editor-selected, #dbeafe);
+}
+
 .eevent-block-drag {
   display: inline-flex;
   flex: 0 0 auto;
@@ -470,6 +657,7 @@
   color: var(--editor-muted, #656d76);
   font-size: 12px;
   line-height: 1.4;
+  opacity: 0.65;
 }
 
 .eevent-block-add-child {
@@ -496,6 +684,7 @@
 }
 
 .eevent-block-insert {
+  position: absolute;
   height: 2px;
   border-radius: 2px;
   background: var(--editor-accent, #1677ff);
@@ -518,7 +707,7 @@
 }
 
 .eevent-block-unknown {
-  border-left: 2px solid var(--editor-warning, #d46b08);
+  border-left: 2px solid var(--eevent-unknown-border, var(--editor-warning, #d46b08));
 }
 
 .eevent-block-announce {
@@ -884,6 +1073,7 @@
 /* ==================== 动效与窄容器 ==================== */
 
 @media (prefers-reduced-motion: reduce) {
+  .eevent-block,
   .eevent-block-row,
   .eevent-block-insert,
   .eevent-block-shifting {

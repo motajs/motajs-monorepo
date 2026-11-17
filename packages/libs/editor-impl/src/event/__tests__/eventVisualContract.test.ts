@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import eventCss from '../event.css?inline';
+import { EVENT_INDENT_STEP, EVENT_SLOT_MIN_HEIGHT, EVENT_TYPE_CELL_MIN_WIDTH } from '../constants';
+
+// 事件编辑器视觉契约：jsdom 不做布局，块矩形、类型格、缩进、分隔线这些「具体数字」只能靠读 CSS 源码钉死。
+// 断言里的数字全部来自 constants.ts，CSS 与常量一旦不同步，用例就变红。
+
+/**
+ * 从事件样式源码里截出「选择器本身」那条规则的声明体。
+ * 只有选择器之后紧跟 `{` 才算命中：`.eevent-block` 因此不会读到 `.eevent-block-row {`、
+ * `.eevent-block-head {`、`.eevent-block:hover {`、`.eevent-block[aria-selected='true'] {`
+ * 这些更长选择器的规则体；文件里保留的 `.eevent-block-row {` 就是这条边界的前缀干扰项。
+ * @param selector 完整选择器文本（含伪类与属性选择器）
+ * @returns 规则体文本（不含花括号）；找不到时为空串
+ */
+function readRuleBody(selector: string): string {
+  let from = 0;
+
+  while (from < eventCss.length) {
+    const index = eventCss.indexOf(selector, from);
+
+    if (index === -1) return '';
+
+    let cursor = index + selector.length;
+
+    while (cursor < eventCss.length && /\s/.test(eventCss[cursor])) cursor++;
+
+    if (eventCss[cursor] === '{') {
+      let depth = 0;
+
+      for (let scan = cursor; scan < eventCss.length; scan++) {
+        if (eventCss[scan] === '{') depth++;
+        else if (eventCss[scan] === '}') {
+          depth--;
+
+          if (depth === 0) return eventCss.slice(cursor + 1, scan);
+        }
+      }
+
+      return '';
+    }
+
+    from = index + 1;
+  }
+
+  return '';
+}
+
+describe('事件编辑器视觉契约', () => {
+  // 类型格最小宽度取常量，不再散落 96 字面量
+  it('.eevent-block-type 的最小宽度等于 EVENT_TYPE_CELL_MIN_WIDTH', () => {
+    expect(readRuleBody('.eevent-block-type')).toMatch(new RegExp(`min-width:\\s*${EVENT_TYPE_CELL_MIN_WIDTH}px`));
+  });
+
+  // 表头是「类型格 + 参数格」两列：第一列按文字宽度、第二列吃掉剩余空间
+  it('.eevent-block-head 是 max-content + minmax(0, 1fr) 两列 grid', () => {
+    expect(readRuleBody('.eevent-block-head')).toMatch(/grid-template-columns:\s*max-content\s+minmax\(0,\s*1fr\)/);
+  });
+
+  // 子块缩进量等于拖拽吸附步长
+  it('.eevent-block-body 的缩进等于 EVENT_INDENT_STEP', () => {
+    expect(readRuleBody('.eevent-block-body')).toMatch(new RegExp(`margin-left:\\s*${EVENT_INDENT_STEP}px`));
+  });
+
+  // 子块区只负责左竖线与缩进，横向分隔线由每个子块自己的 border-top 提供
+  it('.eevent-block-body 不画横向分隔线', () => {
+    expect(readRuleBody('.eevent-block-body')).not.toContain('border-top');
+  });
+
+  // 块矩形：有 border-top、无圆角、无定位上下文（精确命中 `.eevent-block {`，不误读 `.eevent-block-row {`）
+  it('.eevent-block 有横向分隔线、无圆角、无相对定位', () => {
+    const body = readRuleBody('.eevent-block');
+
+    expect(body).toContain('border-top');
+    expect(body).not.toContain('border-radius');
+    expect(body).not.toContain('position: relative');
+  });
+
+  // 插入行高度取常量，并靠自身 border-top 画上方分隔线
+  it('.eevent-slot 的高度等于 EVENT_SLOT_MIN_HEIGHT 且有 border-top', () => {
+    const body = readRuleBody('.eevent-slot');
+
+    expect(body).toMatch(new RegExp(`min-height:\\s*${EVENT_SLOT_MIN_HEIGHT}px`));
+    expect(body).toContain('border-top');
+  });
+
+  // 同一个块的多行参数之间没有横线
+  it('.eevent-block-param-row 不画横向分隔线', () => {
+    expect(readRuleBody('.eevent-block-param-row')).not.toContain('border-top');
+  });
+
+  // 新变量族真的在用：`var(--eevent-` 至少出现 12 次
+  it('event.css 里 var(--eevent- 出现次数不少于 12', () => {
+    expect(eventCss.split('var(--eevent-').length - 1).toBeGreaterThanOrEqual(12);
+  });
+
+  // 面板主行 `.eevent-body` 与子块区 `.eevent-block-body` 两个类名共存、互不覆盖
+  it('event.css 同时保留面板主行与子块区两条规则', () => {
+    expect(eventCss).toContain('.eevent-body {');
+    expect(eventCss).toContain('.eevent-block-body {');
+  });
+
+  // 选中高亮没随类名从 .eevent-block-row 改成 .eevent-block 而丢失
+  it('选中的块仍有左侧竖条与表头底色', () => {
+    expect(readRuleBody(".eevent-block[aria-selected='true']")).toContain('box-shadow');
+    expect(readRuleBody(".eevent-block[aria-selected='true'] > .eevent-block-head")).toContain('background');
+  });
+
+  // hover 与键盘聚焦两态同样已迁移到 .eevent-block
+  it('hover 与键盘聚焦两态已迁移到 .eevent-block', () => {
+    expect(eventCss).toContain('.eevent-block:hover');
+    expect(eventCss).toContain('.eevent-block:focus-visible');
+  });
+
+  // 无裸色值：任何含 #hex 的声明行都必须写成 var(…, #hex)
+  it('没有直接写在声明里的裸色值', () => {
+    const bareHexLines = eventCss
+      .split('\n')
+      .filter((line): boolean => /^\s*[a-z-]+\s*:\s*[^;]*#[0-9a-fA-F]{3,8}/.test(line))
+      .filter((line): boolean => !line.includes('var('));
+
+    expect(bareHexLines).toEqual([]);
+  });
+});

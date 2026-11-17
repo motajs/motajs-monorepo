@@ -14,7 +14,7 @@ import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS } from
 
 configure({ testIdAttribute: 'data-test-id' });
 
-// 拖拽测试：纯几何（行中点 / 16px 吸附 / 非法落点 / 变行高）、指针拖动（插入线 / 让位 / 自动滚动）。
+// 拖拽测试：纯几何（行中点 / 缩进步长吸附 / 非法落点 / 变行高）、指针拖动（插入线 / 让位 / 自动滚动）。
 // jsdom 的 getBoundingClientRect 恒为 0，这里按 data-test-id 造矩形；PointerEvent 用 MouseEvent 顶替。
 
 /** 测试里用的一行布局：路径与高度 */
@@ -164,13 +164,13 @@ describe('拖拽几何纯函数', () => {
     expect(computeEventDropTarget(rows, [24, 24, 24], 100, 0, 0, '0').index).toBe(3);
   });
 
-  // 水平按 16px 吸附，去掉行首 8px 内边距后换算深度
-  it('按 16px 吸附换算目标深度', () => {
+  // 水平按缩进步长吸附，去掉行首 8px 内边距后换算深度
+  it('按缩进步长吸附换算目标深度', () => {
     expect(resolveEventDropDepth(0, 0)).toBe(0);
     expect(resolveEventDropDepth(8, 0)).toBe(0);
-    expect(resolveEventDropDepth(24, 0)).toBe(1);
-    expect(resolveEventDropDepth(40, 0)).toBe(2);
-    expect(resolveEventDropDepth(100, 0)).toBe(6);
+    expect(resolveEventDropDepth(32, 0)).toBe(1);
+    expect(resolveEventDropDepth(56, 0)).toBe(2);
+    expect(resolveEventDropDepth(104, 0)).toBe(4);
   });
 
   // 把父块拖进自己的子树 → 非法
@@ -189,7 +189,7 @@ describe('拖拽几何纯函数', () => {
   // 目标深度超过前一个兄弟深度 + 1 → 隔层悬挂 → 非法
   it('隔层悬挂时落点非法', () => {
     const rows = flattenEventTree(threeTextBlocks());
-    const target = computeEventDropTarget(rows, [24, 24, 24], 48, 40, 0, '0');
+    const target = computeEventDropTarget(rows, [24, 24, 24], 48, 56, 0, '0');
 
     expect(target.index).toBe(2);
     expect(target.depth).toBe(2);

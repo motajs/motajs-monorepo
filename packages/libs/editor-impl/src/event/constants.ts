@@ -12,8 +12,8 @@ export const EVENT_INTERNAL_ID_PREFIX = '@internal';
 /** 中立结构当前版本号，供将来迁移识别 */
 export const EVENT_NEUTRAL_VERSION = 1;
 
-/** 每级缩进的像素数，也用于水平拖拽吸附 */
-export const EVENT_INDENT_STEP = 16;
+/** 每级缩进的像素数，也用于水平拖拽吸附（视觉缩进与吸附同值） */
+export const EVENT_INDENT_STEP = 24;
 
 /** 积木行最小高度（像素） */
 export const EVENT_ROW_MIN_HEIGHT = 24;
