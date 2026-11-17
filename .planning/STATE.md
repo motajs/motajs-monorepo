@@ -3,13 +3,13 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 06.1-01-PLAN.md（视觉契约与命名登记，卡点已通过）
-last_updated: "2026-11-17T12:06:06.049Z"
+stopped_at: Completed 06.1-02-PLAN.md
+last_updated: "2026-11-17T13:18:49.188Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 06.1 execution started
-state_head: c4f85080c7e5aa53e1bd785f2529cb072c4d0d8d
+state_head: 7596e383dbe4a703ca10e9e646ed0167178d9dd9
 progress:
   total_phases: 15
   completed_phases: 3
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 2
+Current Plan: 3
 Total Plans in Phase: 10
 Status: Plan 01 完成（视觉契约与命名登记已确认），等待 Plan 02 简报后的用户批准
 Next step: 简报 06.1-02-PLAN.md（类型与常量契约增量）并等待用户批准
@@ -269,6 +269,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06 P21 | 5h29m | 3 tasks | 6 files |
 | Phase 06 P22 | 14min | 3 tasks | 4 files |
 | Phase 06.1 P01 | 60 min | 3 tasks | 2 files |
+| Phase 06.1 P02 | 约 20 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -726,6 +727,8 @@ Recent decisions affecting current work:
 - [Phase 06]: 入口判空内联在三个注册表公开方法里，不新增未登记的内部函数名
 - [Phase 06]: JSON 参数确认走可选 parse：成功才写模型并关闭弹层，失败只落在本地错误状态
 - [Phase 06.1]: 用户 2026-11-17 回复「可以执行」：06.1-UI-SPEC 的 Q-1…Q-7 七条结论与 06.1-INTERFACE-NAME 的全部命名按原文通过，删除 BlockRow / IBlockRowProps 并新增 IBlockTreeProps 六个可选成员
+- [Phase 06.1]: Plan 06.1-02 只声明类型与常量、不实现行为；BlockParamKind.Color / MultiSelect 与 EVENT_INDENT_STEP 16→24 分别留给 Plan 07 / Plan 05
+- [Phase 06.1]: EVENT_PARAM_DEFAULT_WIDTH 采用 [BlockParamKind.X] 计算键 + Object.freeze；jsDoc 同列十键，因计划静态校验要求 BlockParamKind.X: 字面形式
 
 ### Pending Todos
 
@@ -772,7 +775,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-17T12:06:04.348Z
-Stopped at: Completed 06.1-01-PLAN.md（视觉契约与命名登记，卡点已通过）
+Last session: 2026-11-17T13:18:47.554Z
+Stopped at: Completed 06.1-02-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
