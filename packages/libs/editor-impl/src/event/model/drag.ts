@@ -1,6 +1,12 @@
-import { EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
+import { EVENT_AUTO_SCROLL_EDGE, EVENT_AUTO_SCROLL_STEP, EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
 import { canDropEventBlock } from './tree';
-import { EventBlockPath, IEventBlockNode, IEventFlattenedRow } from '../types';
+import {
+  EventBlockPath,
+  IEventBlockNode,
+  IEventFlattenedRow,
+  IEventSlotRect,
+  IEventSlotTarget,
+} from '../types';
 
 // 拖拽几何纯函数：把指针坐标与每行实测高度换算成插入下标、目标深度、插入线位置与落点合法性。
 // 无 DOM、无 React、无模块级可变状态；合法性复用 tree.ts 的 canDropEventBlock，组件只负责把坐标交进来。
@@ -119,4 +125,76 @@ export function computeEventDropTarget(
   const valid = canDropEventBlock(blocks, dragPath, index, depth);
 
   return { index, depth, top, valid };
+}
+
+/**
+ * 判断指针是否落在一条槽位矩形的纵向区间内（含上下沿）
+ * @param rect 槽位矩形
+ * @param pointerY 指针纵向位置
+ * @returns 落在区间内时为 true
+ */
+function containsPointer(rect: IEventSlotRect, pointerY: number): boolean {
+  return pointerY >= rect.top && pointerY <= rect.bottom;
+}
+
+/**
+ * 从已测量的槽位矩形里取指针最合适的落点：先看包含区间，再按中点距离取最近者
+ * @param rects 槽位矩形，调用方保证已按 top 升序排列且坐标与 pointerY 同源
+ * @param pointerY 指针相对树容器内容顶部的纵向位置
+ * @returns 命中的落点；矩形列表为空时为 null
+ */
+export function resolveEventSlotDropTarget(
+  rects: readonly IEventSlotRect[],
+  pointerY: number,
+): IEventSlotTarget | null {
+  const first = rects[0];
+
+  if (first === undefined) return null;
+  if (!Number.isFinite(pointerY)) return first.target;
+
+  let hit: IEventSlotRect | undefined = undefined;
+
+  for (const rect of rects) {
+    if (!containsPointer(rect, pointerY)) continue;
+    if (hit === undefined || rect.top >= hit.top) hit = rect;
+  }
+
+  if (hit !== undefined) return hit.target;
+  if (pointerY < first.top) return first.target;
+
+  const last = rects[rects.length - 1];
+
+  if (pointerY > last.bottom) return last.target;
+
+  for (let index = 0; index + 1 < rects.length; index++) {
+    const upper = rects[index];
+    const lower = rects[index + 1];
+
+    if (pointerY > upper.bottom && pointerY < lower.top) {
+      return pointerY - upper.bottom <= lower.top - pointerY ? upper.target : lower.target;
+    }
+  }
+
+  return last.target;
+}
+
+/**
+ * 按指针与容器上下边缘的距离算出本帧的滚动增量。
+ * 树内拖拽与调色板拖拽共用一个函数，两边才不会出现两套感应边缘与步长。
+ * @param containerTop 容器视口上沿
+ * @param containerBottom 容器视口下沿
+ * @param pointerClientY 指针视口纵坐标
+ * @returns 贴近上沿为负、贴近下沿为正、不在感应区内或输入非有限时为 0
+ */
+export function resolveAutoScrollDelta(
+  containerTop: number,
+  containerBottom: number,
+  pointerClientY: number,
+): number {
+  if (!Number.isFinite(containerTop) || !Number.isFinite(containerBottom)) return 0;
+  if (!Number.isFinite(pointerClientY)) return 0;
+  if (pointerClientY < containerTop + EVENT_AUTO_SCROLL_EDGE) return -EVENT_AUTO_SCROLL_STEP;
+  if (pointerClientY > containerBottom - EVENT_AUTO_SCROLL_EDGE) return EVENT_AUTO_SCROLL_STEP;
+
+  return 0;
 }
