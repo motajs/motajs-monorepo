@@ -31,3 +31,6 @@ test-results
 
 /packages/external/*
 !/packages/external/mota-js
+
+# GSD runtime dispatch sentinel (run-scoped machine state, rewritten on every dispatch)
+.gsd/
