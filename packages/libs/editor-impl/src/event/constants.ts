@@ -1,3 +1,5 @@
+import { BlockParamKind } from './types';
+
 /** 面板类型标识，外壳注册与打开都按它找类型 */
 export const EVENT_PANEL_TYPE_ID = 'event-editor';
 
@@ -36,3 +38,44 @@ export const EVENT_MAX_DEPTH = 200;
 
 /** 内置积木分类的显示顺序 */
 export const EVENT_BUILTIN_CATEGORIES = Object.freeze(['流程', '数据', '调用', '注释']);
+
+/** 类型格最小宽度（像素） */
+export const EVENT_TYPE_CELL_MIN_WIDTH = 96;
+
+/** 插入行最小高度（像素） */
+export const EVENT_SLOT_MIN_HEIGHT = 24;
+
+/** 左侧积木调色板列宽（像素） */
+export const EVENT_PALETTE_WIDTH = 216;
+
+/** 参数宽度配置下限（像素） */
+export const EVENT_PARAM_WIDTH_MIN = 40;
+
+/** 参数宽度配置上限（像素） */
+export const EVENT_PARAM_WIDTH_MAX = 600;
+
+/**
+ * 各参数种类的默认控件宽度表，键以参数种类穷尽登记；新增种类必须同时补键。
+ * BlockParamKind.Bool: 40
+ * BlockParamKind.Enum: 96
+ * BlockParamKind.Number: 64
+ * BlockParamKind.Text: 160
+ * BlockParamKind.Code: 160
+ * BlockParamKind.Point: 96
+ * BlockParamKind.Asset: 120
+ * BlockParamKind.EventRef: 120
+ * BlockParamKind.EventRefList: 160
+ * BlockParamKind.Json: 160
+ */
+export const EVENT_PARAM_DEFAULT_WIDTH: Readonly<Record<BlockParamKind, number>> = Object.freeze({
+  [BlockParamKind.Bool]: 40,
+  [BlockParamKind.Enum]: 96,
+  [BlockParamKind.Number]: 64,
+  [BlockParamKind.Text]: 160,
+  [BlockParamKind.Code]: 160,
+  [BlockParamKind.Point]: 96,
+  [BlockParamKind.Asset]: 120,
+  [BlockParamKind.EventRef]: 120,
+  [BlockParamKind.EventRefList]: 160,
+  [BlockParamKind.Json]: 160,
+});
