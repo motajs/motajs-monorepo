@@ -358,6 +358,9 @@ export class EventPanel implements IEditorPanel {
         onMoveBlockTo: (fromPath: EventBlockPath, target: IEventSlotTarget): void => {
           this.moveBlockTo(fromPath, target);
         },
+        onInsertAt: (type: string, target: IEventSlotTarget): void => {
+          this.insertBlockAt(type, target);
+        },
         optionsProvider: this.capabilities.paramOptions,
         onDeleteBlock: (path: EventBlockPath): void => {
           this.deleteBlock(path);
@@ -1467,6 +1470,36 @@ export class EventPanel implements IEditorPanel {
       dirty: this.isDirty(),
       search: { open: false, query: '', groups: [], anchor: null },
     });
+    this.recordEdit(EventUndoType.Insert, neutral, next);
+
+    if (inserted !== undefined) this.selectRow(inserted.path);
+  }
+
+  /**
+   * 按显式落点插入一个积木：点插入行与调色板拖拽松手都走这里，插入后选中新块并记一条 Insert 撤销
+   * @param type 积木类型 id
+   * @param target 插入落点；越界或非法 body 时 insertEventBlock 返回原数组，这里就什么都不写
+   */
+  insertBlockAt(type: string, target: IEventSlotTarget): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const schema = this.capabilities.registry.getSchema(type);
+
+    if (schema === undefined) return;
+
+    const node = createBlockNode(schema);
+    const blocks = insertEventBlock(neutral.blocks, node, target.parentPath, target.bodyId, target.index);
+
+    if (blocks === neutral.blocks) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const nextRows = flattenEventTree(next.blocks);
+    const inserted = nextRows.find((row) => row.node === node);
+
+    this.neutral = next;
+    this.publish({ rows: nextRows, trigger: next.trigger, dirty: this.isDirty() });
     this.recordEdit(EventUndoType.Insert, neutral, next);
 
     if (inserted !== undefined) this.selectRow(inserted.path);

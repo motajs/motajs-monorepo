@@ -1,22 +1,33 @@
 import { useStore } from '@tanstack/react-store';
 import { Button, Segmented, Spin } from 'antd';
-import { ReactElement } from 'react';
+import { KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
+import { BlockPalette } from './BlockPalette';
 import { BlockSearchPopover } from './BlockSearchPopover';
 import { BlockTree } from './BlockTree';
 import { EventRealTextView } from './EventRealTextView';
 import { EventStatusBlock } from './EventStatusBlock';
 import { EventTextView } from './EventTextView';
 import { EventToolbar } from './EventToolbar';
+import { collectSlotRects } from './slotRects';
+import { buildEventVisualTree, resolveAutoScrollDelta, resolveEventSlotDropTarget } from '../model';
 import {
   EventPanelStatus,
   EventSearchAnchorKind,
   EventViewMode,
+  IEventBlockSchema,
+  IEventEditorRenderExtras,
   IEventEditorViewProps,
+  IEventExternalInsertState,
+  IEventFlattenedRow,
+  IEventPaletteDragState,
   IEventPanelViewState,
+  IEventSlotRect,
+  IEventSlotTarget,
 } from '../types';
 
-// 可复用的事件编辑组件：工具栏 + 视图条 + 内容区，不含左侧事件列表。
-// 事件集读写、列表与弹窗都归专用面板；这里只按 store 快照渲染并把用户动作交回面板。
+// 可复用的事件编辑组件：左侧积木调色板 + 右侧编辑列（工具栏 / 通知 / 视图条 / 内容区），不含事件列表。
+// 调色板拖拽由本组件驱动：指针在调色板项上捕获后只发给该项再冒泡，所以四个指针处理函数挂在
+// 调色板列与编辑列的共同祖先 `div.eevent-main` 上，不能挂在编辑列（那是调色板列的兄弟节点）。
 
 /**
  * 不提供回调时的空实现
@@ -53,12 +64,50 @@ function toViewMode(value: string | number): EventViewMode {
 }
 
 /**
+ * 把指针视口坐标换算成树容器的内容坐标，与 collectSlotRects 的矩形同一个原点
+ * @param container 树滚动容器
+ * @param clientY 指针视口纵坐标
+ * @returns 指针的容器内容坐标
+ */
+function toContainerY(container: HTMLElement, clientY: number): number {
+  return clientY - container.getBoundingClientRect().top + container.scrollTop;
+}
+
+/**
+ * 把调色板拖拽状态换算成树里的外部插入线；取消、未命中或矩形缺失时不画线
+ * @param drag 当前调色板拖拽状态；未拖动时为 null
+ * @param rects 最近一次测量出的槽位矩形（容器内容坐标）
+ * @returns 外部插入线状态；不画线时为 null
+ */
+function toExternalInsert(
+  drag: IEventPaletteDragState | null,
+  rects: readonly IEventSlotRect[],
+): IEventExternalInsertState | null {
+  if (drag === null || drag.cancelled) return null;
+
+  const target = drag.target;
+
+  if (target === null) return null;
+
+  const rect = rects.find((candidate) => candidate.target === target);
+
+  if (rect === undefined) return null;
+
+  return { top: rect.top, depth: target.depth, valid: true };
+}
+
+/**
  * 渲染右侧正文：按正文 `status` 与当前视图显示读取中 / 读取失败 / 未选择 / 文本 / 积木树
  * @param state 面板视图快照
  * @param props 编辑组件提供的全部回调与外部快照
+ * @param extras 容器引用、待插入类型、外部插入线与插入回调；只有积木分支会用到
  * @returns 正文元素
  */
-function renderContent(state: IEventPanelViewState, props: IEventEditorViewProps): ReactElement {
+function renderContent(
+  state: IEventPanelViewState,
+  props: IEventEditorViewProps,
+  extras: IEventEditorRenderExtras,
+): ReactElement {
   if (state.status === EventPanelStatus.Loading) {
     return (
       <div className="eevent-state" data-test-id="event-loading" aria-busy="true">
@@ -126,9 +175,12 @@ function renderContent(state: IEventPanelViewState, props: IEventEditorViewProps
       onOpenSearch={props.onOpenSearch}
       onMoveBlock={props.onMoveBlock}
       onMoveBlockTo={props.onMoveBlockTo}
-      onInsertAt={props.onInsertAt}
+      onInsertAt={extras.onInsertAt}
       optionsProvider={props.optionsProvider}
       onDeleteBlock={props.onDeleteBlock}
+      containerRef={extras.containerRef}
+      pendingInsertType={extras.pendingType}
+      externalInsert={extras.externalInsert}
     />
   );
 }
@@ -136,104 +188,294 @@ function renderContent(state: IEventPanelViewState, props: IEventEditorViewProps
 /**
  * 可复用的事件编辑组件
  * @param props 面板 store 快照、外部快照与全部用户动作回调
- * @returns 工具栏 + 视图条 + 内容区
+ * @returns 调色板列 + 编辑列
  */
 export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const state = useStore(props.store, (snapshot) => snapshot);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [pendingType, setPendingType] = useState<string | null>(null);
+  const [paletteDrag, setPaletteDrag] = useState<IEventPaletteDragState | null>(null);
+  const dragRef = useRef<IEventPaletteDragState | null>(null);
+  const rectsRef = useRef<readonly IEventSlotRect[]>([]);
+  const pointerClientYRef = useRef(0);
+  const autoScrollRef = useRef<number | undefined>(undefined);
+  const rows: readonly IEventFlattenedRow[] = props.rows ?? state.rows;
+  const schemas: readonly IEventBlockSchema[] = props.schemas ?? state.schemas;
+
+  // 拖拽状态同时写进 ref 与 state：ref 给帧链和事件回调读最新值，state 驱动插入线渲染
+  const applyDrag = (next: IEventPaletteDragState | null): void => {
+    dragRef.current = next;
+    setPaletteDrag(next);
+  };
+
+  // 重新测量槽位矩形：调色板拖拽与树内拖拽共用 collectSlotRects，矩形是容器内容坐标
+  const refreshSlotRects = (): void => {
+    const container = containerRef.current;
+
+    if (container === null) return;
+
+    rectsRef.current = collectSlotRects(container, buildEventVisualTree(rows, schemas));
+  };
+
+  // 按指针视口纵坐标算落点：原点与矩形一致，滚动后只需重算 pointerY
+  const resolveTarget = (clientY: number): IEventSlotTarget | null => {
+    const container = containerRef.current;
+
+    if (container === null) return null;
+
+    return resolveEventSlotDropTarget(rectsRef.current, toContainerY(container, clientY));
+  };
+
+  // 自动滚动帧：贴边时按 Plan 06 的同一个纯函数给增量，滚动后立刻用新 scrollTop 重算落点
+  const runAutoScrollFrame = (): void => {
+    autoScrollRef.current = undefined;
+
+    const container = containerRef.current;
+    const drag = dragRef.current;
+
+    if (container === null || drag === null || drag.cancelled) return;
+
+    const rect = container.getBoundingClientRect();
+    const delta = resolveAutoScrollDelta(rect.top, rect.bottom, pointerClientYRef.current);
+
+    if (delta !== 0) {
+      container.scrollTop += delta;
+      applyDrag({ ...drag, target: resolveTarget(pointerClientYRef.current) });
+    }
+
+    autoScrollRef.current = requestAnimationFrame(runAutoScrollFrame);
+  };
+
+  // 启动帧链；已在运行时保持单条
+  const startAutoScroll = (): void => {
+    if (autoScrollRef.current !== undefined) return;
+
+    autoScrollRef.current = requestAnimationFrame(runAutoScrollFrame);
+  };
+
+  // 停止帧链并取消待执行帧
+  const stopAutoScroll = (): void => {
+    if (autoScrollRef.current === undefined) return;
+
+    cancelAnimationFrame(autoScrollRef.current);
+    autoScrollRef.current = undefined;
+  };
+
+  // 卸载时取消待执行帧并丢掉拖拽状态，避免对已卸载组件的回调
+  useEffect((): (() => void) => {
+    return (): void => {
+      const frame = autoScrollRef.current;
+
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      autoScrollRef.current = undefined;
+      dragRef.current = null;
+    };
+  }, []);
+
+  // 点调色板项：进入待插入态；再点同一项取消
+  const handlePalettePick = (type: string): void => {
+    setPendingType((current): string | null => (current === type ? null : type));
+  };
+
+  // 点插入行与拖拽松手共用这一条：先退出待插入态，再把落点四字段交给面板
+  const handleInsertAt = (type: string, target: IEventSlotTarget): void => {
+    setPendingType(null);
+    props.onInsertAt?.(type, {
+      parentPath: target.parentPath,
+      bodyId: target.bodyId,
+      index: target.index,
+      depth: target.depth,
+    });
+  };
+
+  // 从调色板项按下指针：捕获指针（之后的移动只发给该项再冒泡到 eevent-main），测好槽位并进入拖拽
+  const handlePaletteItemPointerDown = (event: PointerEvent<HTMLElement>, type: string): void => {
+    const container = containerRef.current;
+
+    if (container === null || props.onInsertAt === undefined) return;
+
+    if (typeof event.pointerId === 'number') event.currentTarget.setPointerCapture?.(event.pointerId);
+
+    pointerClientYRef.current = event.clientY;
+    refreshSlotRects();
+    applyDrag({ type, target: resolveTarget(event.clientY), cancelled: false });
+    startAutoScroll();
+  };
+
+  // 拖动中：重新测量并重算落点；已取消的拖拽不再重算，插入线也不会重新出现
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
+    const drag = dragRef.current;
+
+    if (drag === null || drag.cancelled) return;
+
+    pointerClientYRef.current = event.clientY;
+    refreshSlotRects();
+    applyDrag({ ...drag, target: resolveTarget(event.clientY) });
+    startAutoScroll();
+  };
+
+  // 松手：先取局部快照再清空状态；取消 / 未命中都不插入
+  const handlePointerUp = (): void => {
+    const drag = dragRef.current;
+    const cancelled = drag === null ? true : drag.cancelled;
+    const target = drag === null ? null : drag.target;
+
+    applyDrag(null);
+    stopAutoScroll();
+
+    if (drag === null || cancelled || target === null) return;
+
+    handleInsertAt(drag.type, target);
+  };
+
+  // 取消：先置 cancelled 标记（Escape 之后浏览器仍会补发 pointerup，那里要读到它），再收起插入线与帧链
+  const cancelPaletteDrag = (): void => {
+    const drag = dragRef.current;
+
+    if (drag !== null) applyDrag({ ...drag, target: null, cancelled: true });
+
+    stopAutoScroll();
+  };
+
+  // 指针被系统取消：浏览器不再补发 pointerup，置位后直接清空
+  const handlePointerCancel = (): void => {
+    cancelPaletteDrag();
+    applyDrag(null);
+  };
+
+  // 共同祖先上的 Escape：拖拽中取消这次拖拽（此时焦点在调色板项，事件会正常冒泡到这里）
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'Escape' || dragRef.current === null) return;
+
+    event.preventDefault();
+    cancelPaletteDrag();
+  };
+
+  const extras: IEventEditorRenderExtras = {
+    containerRef,
+    pendingType,
+    externalInsert: toExternalInsert(paletteDrag, rectsRef.current),
+    onInsertAt: handleInsertAt,
+  };
 
   return (
     <div
       className="eevent-main"
       data-test-id="event-main"
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+      onKeyDown={handleKeyDown}
       style={{
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: 'row',
         flex: '1 1 auto',
         minWidth: 0,
         minHeight: 0,
         overflow: 'hidden',
       }}
     >
+      {state.viewMode === EventViewMode.Blocks ? (
+        <BlockPalette
+          schemas={schemas}
+          pendingType={pendingType}
+          onPick={handlePalettePick}
+          onDragItemPointerDown={handlePaletteItemPointerDown}
+        />
+      ) : null}
       <div
-        className="eevent-toolbar-row"
+        className="eevent-editor-column"
+        data-test-id="event-editor-column"
         style={{
           display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          height: 32,
-          flex: '0 0 32px',
-          padding: '0 8px',
+          flexDirection: 'column',
+          flex: '1 1 auto',
+          minWidth: 0,
+          minHeight: 0,
           overflow: 'hidden',
-          borderBottom: '1px solid var(--editor-border, #d0d7de)',
         }}
       >
-        <EventToolbar
-          id={state.currentEventId}
-          trigger={state.trigger}
-          triggerOptions={state.triggerOptions}
-          triggerCatalogAvailable={state.triggerCatalogAvailable}
-          textError={state.textError}
-          dirty={state.dirty}
-          saving={state.saving}
-          onSetTrigger={props.onSetTrigger ?? noop}
-          onSave={props.onSave}
-        />
-      </div>
-      <div className="eevent-notice" data-test-id="event-notice" style={{ minHeight: 24, overflow: 'hidden' }}>
-        {state.notice ?? ''}
-      </div>
-      <div
-        className="eevent-viewbar"
-        data-test-id="event-viewbar"
-        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px' }}
-      >
-        <span className="eevent-view-toggle" data-test-id="event-view-toggle" style={{ display: 'inline-flex' }}>
-          <Segmented
-            size="small"
-            value={state.viewMode}
-            options={[
-              { label: '积木', value: EventViewMode.Blocks },
-              { label: '中立结构', value: EventViewMode.Neutral },
-              { label: '真实格式', value: EventViewMode.Real },
-            ]}
-            onChange={(value): void => props.onSetViewMode?.(toViewMode(value))}
+        <div
+          className="eevent-toolbar-row"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            height: 32,
+            flex: '0 0 32px',
+            padding: '0 8px',
+            overflow: 'hidden',
+            borderBottom: '1px solid var(--editor-border, #d0d7de)',
+          }}
+        >
+          <EventToolbar
+            id={state.currentEventId}
+            trigger={state.trigger}
+            triggerOptions={state.triggerOptions}
+            triggerCatalogAvailable={state.triggerCatalogAvailable}
+            textError={state.textError}
+            dirty={state.dirty}
+            saving={state.saving}
+            onSetTrigger={props.onSetTrigger ?? noop}
+            onSave={props.onSave}
           />
-        </span>
-        <span style={{ flex: '1 1 auto' }} />
-        {state.viewMode === EventViewMode.Blocks ? (
-          <Button
-            size="small"
-            autoInsertSpace={false}
-            data-test-id="event-block-search"
-            disabled={props.onOpenSearch === undefined}
-            title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
-            onClick={(): void =>
-              props.onOpenSearch?.({
-                kind: EventSearchAnchorKind.AfterRow,
-                targetPath: state.selectedPath,
-              })
-            }
-          >
-            搜索积木
-          </Button>
-        ) : null}
-        {state.viewMode === EventViewMode.Blocks && state.search.open ? (
-          <BlockSearchPopover
-            open
-            query={state.search.query}
-            groups={state.search.groups}
-            anchor={state.search.anchor}
-            onQueryChange={(text): void => props.onSearchQueryChange?.(text)}
-            onPick={(type): void => props.onInsertBlock?.(type)}
-            onClose={(): void => props.onCloseSearch?.()}
-          />
-        ) : null}
-      </div>
-      <div
-        className="eevent-content"
-        style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' }}
-      >
-        {renderContent(state, props)}
+        </div>
+        <div className="eevent-notice" data-test-id="event-notice" style={{ minHeight: 24, overflow: 'hidden' }}>
+          {state.notice ?? ''}
+        </div>
+        <div
+          className="eevent-viewbar"
+          data-test-id="event-viewbar"
+          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px' }}
+        >
+          <span className="eevent-view-toggle" data-test-id="event-view-toggle" style={{ display: 'inline-flex' }}>
+            <Segmented
+              size="small"
+              value={state.viewMode}
+              options={[
+                { label: '积木', value: EventViewMode.Blocks },
+                { label: '中立结构', value: EventViewMode.Neutral },
+                { label: '真实格式', value: EventViewMode.Real },
+              ]}
+              onChange={(value): void => props.onSetViewMode?.(toViewMode(value))}
+            />
+          </span>
+          <span style={{ flex: '1 1 auto' }} />
+          {state.viewMode === EventViewMode.Blocks ? (
+            <Button
+              size="small"
+              autoInsertSpace={false}
+              data-test-id="event-block-search"
+              disabled={props.onOpenSearch === undefined}
+              title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
+              onClick={(): void =>
+                props.onOpenSearch?.({
+                  kind: EventSearchAnchorKind.AfterRow,
+                  targetPath: state.selectedPath,
+                })
+              }
+            >
+              搜索积木
+            </Button>
+          ) : null}
+          {state.viewMode === EventViewMode.Blocks && state.search.open ? (
+            <BlockSearchPopover
+              open
+              query={state.search.query}
+              groups={state.search.groups}
+              anchor={state.search.anchor}
+              onQueryChange={(text): void => props.onSearchQueryChange?.(text)}
+              onPick={(type): void => props.onInsertBlock?.(type)}
+              onClose={(): void => props.onCloseSearch?.()}
+            />
+          ) : null}
+        </div>
+        <div
+          className="eevent-content"
+          style={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' }}
+        >
+          {renderContent(state, props, extras)}
+        </div>
       </div>
     </div>
   );

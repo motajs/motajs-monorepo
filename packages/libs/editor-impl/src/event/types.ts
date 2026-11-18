@@ -1040,6 +1040,22 @@ export interface IEventEditorViewProps {
   readonly optionsProvider?: IEventParamOptionsProvider;
 }
 
+export interface IEventEditorRenderExtras {
+  /** 树滚动容器的外部引用：调色板拖拽据此测量落点，与树内拖拽同一原点 */
+  readonly containerRef: Ref<HTMLDivElement>;
+  /** 从调色板点选、等待落到插入行的积木类型；未选中时为 null */
+  readonly pendingType: string | null;
+  /** 调色板拖拽的插入线状态；未拖动、已取消或未命中时均为 null */
+  readonly externalInsert: IEventExternalInsertState | null;
+
+  /**
+   * 把积木落到显式槽位：点插入行与调色板拖拽松手共用这一条
+   * @param type 积木类型 id
+   * @param target 插入落点
+   */
+  onInsertAt(type: string, target: IEventSlotTarget): void;
+}
+
 export interface IEventToolbarProps {
   /** 当前事件 id；未打开事件时为 null */
   readonly id: string | null;
