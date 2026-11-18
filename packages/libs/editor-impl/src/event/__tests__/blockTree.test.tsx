@@ -190,6 +190,45 @@ describe('值槽子块渲染', () => {
 
     expect(screen.getByTestId('event-block-row-0#value.0')).not.toBeNull();
   });
+
+  // 值槽里的手写代码双击打开弹层，确认后写回同一槽
+  it('值槽手写代码双击打开弹层并写回', () => {
+    const onValueChange = vi.fn();
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'control.return', params: {}, bodies: {}, values: { value: { kind: EventSlotKind.Code, code: 'a' } } },
+    ];
+
+    render(
+      <BlockTree
+        rows={flattenEventTree(blocks)}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onValueChange={onValueChange}
+      />,
+    );
+
+    const slot = screen.getByTestId('event-block-value-0-value');
+
+    fireEvent.doubleClick(within(slot).getByRole('textbox'));
+    fireEvent.change(screen.getByTestId('event-code-input'), { target: { value: 'result' } });
+    fireEvent.click(screen.getByTestId('event-code-confirm'));
+
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(onValueChange).toHaveBeenCalledWith('0', 'value', { kind: EventSlotKind.Code, code: 'result' });
+  });
+
+  // 值槽里的手写代码单击不再打开弹层，与参数区的双击习惯一致
+  it('值槽手写代码单击不打开弹层', () => {
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'control.return', params: {}, bodies: {}, values: { value: { kind: EventSlotKind.Code, code: 'a' } } },
+    ];
+
+    render(<BlockTree rows={flattenEventTree(blocks)} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    fireEvent.click(within(screen.getByTestId('event-block-value-0-value')).getByRole('textbox'));
+
+    expect(screen.queryByTestId('event-code-input')).toBeNull();
+  });
 });
 
 describe('JSON 参数', () => {

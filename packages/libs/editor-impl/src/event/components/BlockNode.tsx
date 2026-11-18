@@ -1,7 +1,8 @@
-import { Fragment, ReactElement, useRef, useState } from 'react';
+import { CSSProperties, Fragment, ReactElement, useRef, useState } from 'react';
 import { EVENT_DRAG_TRANSITION_MS } from '../constants';
 import {
   EventBlockPath,
+  EventBlockTone,
   EventSearchAnchorKind,
   EventSlotKind,
   IBlockNodeProps,
@@ -9,6 +10,7 @@ import {
   IEventSlot,
   IEventVisualBlock,
 } from '../types';
+import { sanitizeEventBlockColor } from '../model/validation';
 import { BlockBody } from './BlockBody';
 import { BlockCodePopover } from './BlockCodePopover';
 import { BlockParam } from './BlockParam';
@@ -16,6 +18,16 @@ import { BlockParam } from './BlockParam';
 // 一个块 = 一个矩形容器：表头（拖拽 / 折叠 / 类型格 / 参数区 / 删除）+ 各 body + 值槽。
 // 子块在 body 里递归渲染，父块矩形因此天然包住子块；body 边界一律来自视觉行模型，组件不自行推导。
 // 类型格只在表头里，不向下延伸到子块（D-02）。
+
+/** tone 枚举到 `.eevent-tone-*` 类名的唯一映射：类名逐字对应 Plan 05 的规则体 */
+const EVENT_TONE_CLASS_NAME: Readonly<Record<EventBlockTone, string>> = Object.freeze({
+  [EventBlockTone.Neutral]: 'eevent-tone-neutral',
+  [EventBlockTone.Control]: 'eevent-tone-control',
+  [EventBlockTone.Text]: 'eevent-tone-text',
+  [EventBlockTone.Return]: 'eevent-tone-return',
+  [EventBlockTone.Call]: 'eevent-tone-call',
+  [EventBlockTone.Comment]: 'eevent-tone-comment',
+});
 
 /** 值槽提交回调 */
 type SlotChangeHandler = (path: EventBlockPath, slotId: string, slot: IEventSlot) => void;
@@ -84,7 +96,7 @@ function countBlocks(blocks: readonly IEventVisualBlock[]): number {
 }
 
 /**
- * 渲染一个手写 JS 或空值槽：代码芯片点击开弹层，空槽给出「选择积木 / 手写代码」两个入口
+ * 渲染一个手写 JS 或空值槽：代码只读输入框双击开弹层，空槽给出「选择积木 / 手写代码」两个入口
  * @param props 值槽入参
  * @returns 值槽元素
  */
@@ -93,6 +105,11 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
   const code = props.slot !== undefined && props.slot.kind === EventSlotKind.Code ? props.slot.code : null;
   const head = code === null ? '' : code.split('\n')[0];
   const disabled = props.onOpenSearch === undefined;
+
+  // 双击或键盘 Enter / Space 打开弹层；单击不打开，与参数区的手写代码习惯保持一致
+  const openEditor = (): void => {
+    setOpen(true);
+  };
 
   return (
     <div
@@ -131,21 +148,22 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
           <span className="eevent-value-brace" aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 13 }}>
             {'{ }'}
           </span>
-          <button
-            type="button"
-            className="eevent-chip eevent-chip-code"
+          <input
+            type="text"
+            readOnly
+            className="eevent-param-input"
             title={code}
-            style={{
-              maxWidth: 160,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              fontFamily: 'monospace',
+            value={head}
+            placeholder={head === '' ? '空代码' : undefined}
+            style={{ maxWidth: 160, minWidth: 0 }}
+            onDoubleClick={openEditor}
+            onKeyDown={(event): void => {
+              if (event.key !== 'Enter' && event.key !== ' ') return;
+
+              event.preventDefault();
+              openEditor();
             }}
-            onClick={(): void => setOpen(true)}
-          >
-            {head === '' ? '空代码' : head}
-          </button>
+          />
           <span className="eevent-chip eevent-chip-code-tag" style={{ fontSize: 12, opacity: 0.65 }}>
             代码
           </span>
@@ -183,6 +201,11 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
   if (shift !== 0) blockClasses.push('eevent-block-shifting');
   if (schema === null) blockClasses.push('eevent-block-unknown');
 
+  const tone = schema === null ? EventBlockTone.Neutral : (schema.tone ?? EventBlockTone.Neutral);
+  const customColor = schema === null ? undefined : sanitizeEventBlockColor(schema.color);
+
+  blockClasses.push(EVENT_TONE_CLASS_NAME[tone]);
+
   const hasChildren =
     visual.bodies.some((body): boolean => body.blocks.length > 0) ||
     visual.values.some((value): boolean => value.blocks.length > 0);
@@ -193,6 +216,10 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
     transform: shift === 0 ? undefined : `translateY(${shift}px)`,
     transition: `transform ${EVENT_DRAG_TRANSITION_MS}ms ease-out`,
   };
+  const blockStyle: CSSProperties = { position: 'relative', ...motionStyle };
+
+  // 自定义底色只写白名单返回值；校验失败时 style 里根本不出现 background 键，由 tone 规则体兜底
+  if (customColor !== undefined) blockStyle.background = customColor;
 
   return (
     <div
@@ -204,7 +231,7 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
       aria-selected={props.selected}
       aria-expanded={hasChildren ? props.expanded : undefined}
       aria-describedby={props.dragging === true ? props.dragHintId : undefined}
-      style={{ position: 'relative', ...motionStyle }}
+      style={blockStyle}
       onClick={(event): void => {
         event.stopPropagation();
         props.onSelectRow?.(path);

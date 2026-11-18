@@ -1,4 +1,4 @@
-import { BlockParamKind, IEventBlockPack, IEventBlockSchema } from '../types';
+import { BlockParamKind, EventBlockTone, IEventBlockPack, IEventBlockSchema } from '../types';
 
 // 内置通用事件积木：7 个与引擎无关的控制 / 数据 / 调用 / 注释块。
 // 工厂每次调用都创建新的 pack 对象与新的 blocks 数组，供组合根走同一个 registerPack 接口登记。
@@ -13,6 +13,7 @@ export function createBuiltinEventPack(): IEventBlockPack {
       type: 'control.if',
       label: '条件',
       category: '流程',
+      tone: EventBlockTone.Control,
       bodies: [
         { id: 'then', label: '那么' },
         { id: 'else', label: '否则' },
@@ -23,6 +24,7 @@ export function createBuiltinEventPack(): IEventBlockPack {
       type: 'control.loop',
       label: '循环',
       category: '流程',
+      tone: EventBlockTone.Control,
       bodies: [{ id: 'body', label: '循环体' }],
       values: [{ id: 'condition', label: '条件' }],
     },
@@ -30,12 +32,14 @@ export function createBuiltinEventPack(): IEventBlockPack {
       type: 'control.return',
       label: '返回值',
       category: '流程',
+      tone: EventBlockTone.Return,
       values: [{ id: 'value', label: '返回值' }],
     },
     {
       type: 'data.variable',
       label: '变量',
       category: '数据',
+      tone: EventBlockTone.Text,
       params: [{ id: 'name', kind: BlockParamKind.Text, label: '名称', defaultValue: '' }],
       values: [{ id: 'initial', label: '初始值' }],
     },
@@ -43,18 +47,21 @@ export function createBuiltinEventPack(): IEventBlockPack {
       type: 'data.text',
       label: '文本',
       category: '数据',
+      tone: EventBlockTone.Text,
       params: [{ id: 'text', kind: BlockParamKind.Text, label: '文本', defaultValue: '' }],
     },
     {
       type: 'call.externalEvent',
       label: '插入外部事件',
       category: '调用',
+      tone: EventBlockTone.Call,
       params: [{ id: 'eventId', kind: BlockParamKind.EventRef, label: '事件' }],
     },
     {
       type: 'comment.note',
       label: '注释',
       category: '注释',
+      tone: EventBlockTone.Comment,
       params: [{ id: 'text', kind: BlockParamKind.Code, label: '注释' }],
     },
   ];
