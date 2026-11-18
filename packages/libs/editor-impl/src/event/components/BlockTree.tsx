@@ -693,14 +693,14 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
               />
             );
           })}
-          <BlockInsertRow
-            slot={visual.rootSlot}
-            pendingType={props.pendingInsertType ?? null}
-            onOpenSearch={props.onOpenSearch}
-            onInsertPending={(slot): void => props.onInsertAt?.(props.pendingInsertType ?? '', slot)}
-          />
         </Fragment>
       )}
+      <BlockInsertRow
+        slot={visual.rootSlot}
+        pendingType={props.pendingInsertType ?? null}
+        onOpenSearch={props.onOpenSearch}
+        onInsertPending={(slot): void => props.onInsertAt?.(props.pendingInsertType ?? '', slot)}
+      />
       {drag === undefined || drag.cancelled || drag.target === null ? null : (
         <div
           className="eevent-block-insert"

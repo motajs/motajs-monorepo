@@ -464,6 +464,30 @@ describe('调色板插入', () => {
     });
   });
 
+  // 空事件也保留事件结尾插入行，调色板拖入即可插入第一块
+  it('空事件下调色板仍可拖入第一块', () => {
+    const onInsertAt = vi.fn();
+
+    stubRects([], [{ testId: 'event-block-slot-root', top: 16, bottom: 40 }]);
+    renderEditor([], onInsertAt);
+
+    expect(screen.getByTestId('event-block-tree-empty')).not.toBeNull();
+
+    const item = screen.getByTestId('event-palette-item-data.text');
+
+    fireEvent.pointerDown(item, { clientY: 20, clientX: 0, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(item, { clientY: 30, clientX: 0, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(item, { clientY: 30, clientX: 0, button: 0, pointerId: 1 });
+
+    expect(onInsertAt).toHaveBeenCalledTimes(1);
+    expect(onInsertAt).toHaveBeenCalledWith('data.text', {
+      parentPath: null,
+      bodyId: null,
+      index: 0,
+      depth: 0,
+    });
+  });
+
   // 拖拽：pointermove 派发在调色板项上（模拟真实捕获），插入线出现，松手插入一次
   it('从调色板拖到槽位松手插入一次', () => {
     const onInsertAt = vi.fn();
