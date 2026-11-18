@@ -2,11 +2,9 @@ import {
   EventBlockPath,
   EventSlotKind,
   EventVisualNodeKind,
-  IEventBlockBodySchema,
   IEventBlockNode,
   IEventBlockParamSchema,
   IEventBlockSchema,
-  IEventBlockValueSchema,
   IEventFlattenedRow,
   IEventVisualBlock,
   IEventVisualBody,
@@ -15,233 +13,115 @@ import {
 } from '../types';
 
 // 视觉行模型：把只有节点行的压平行转换成块 / body / 槽 / 值槽的嵌套结构。
-// 纯函数，无 DOM、无 React、无模块级可变状态；按 rows 顺序消费，不自行重排。
+// 纯函数，无 DOM、无 React、无模块级可变状态。
+// body 子块与值槽子块按节点对象身份从压平行索引里取行，产出顺序由 schema 声明顺序决定，
+// 因此规范化把 body 键按字母序重排（如 ['else', 'then']）也不会丢块。
 
-interface IEventVisualBlockRequest {
-  /** 期望的中立子节点，顺序即产出顺序 */
-  readonly nodes: readonly IEventBlockNode[];
-  /** 这段子块的嵌套深度 */
-  readonly depth: number;
-  /** 父块路径；根层为 null */
-  readonly parentPath: EventBlockPath | null;
-  /** 这段子块所在 body；根层与值槽子块为 null */
-  readonly bodyId: string | null;
-}
-
-interface IEventVisualBodyRequest {
-  /** 该块的中立节点 */
-  readonly node: IEventBlockNode;
-  /** 该块的路径 */
-  readonly path: EventBlockPath;
-  /** 该块的嵌套深度 */
-  readonly depth: number;
-  /** 要收集的 body 说明书 */
-  readonly schema: IEventBlockBodySchema;
-}
-
-interface IEventVisualValueSlotRequest {
-  /** 该块的中立节点 */
-  readonly node: IEventBlockNode;
-  /** 该块的路径 */
-  readonly path: EventBlockPath;
-  /** 该块的嵌套深度 */
-  readonly depth: number;
-  /** 要收集的值槽说明书 */
-  readonly schema: IEventBlockValueSchema;
-}
-
-interface IEventVisualBlocksCollectResult {
-  /** 本次收集到的块 */
-  readonly blocks: readonly IEventVisualBlock[];
-  /** 下一个待消费的行下标 */
-  readonly nextIndex: number;
-}
-
-interface IEventVisualBodyCollectResult {
-  /** 本次收集到的 body */
-  readonly body: IEventVisualBody;
-  /** 下一个待消费的行下标 */
-  readonly nextIndex: number;
-}
-
-interface IEventVisualValueSlotCollectResult {
-  /** 本次收集到的值槽 */
-  readonly valueSlot: IEventVisualValueSlot;
-  /** 下一个待消费的行下标 */
-  readonly nextIndex: number;
+interface IEventVisualContext {
+  /** 按类型 id 索引的 schema 快照 */
+  readonly schemaByType: ReadonlyMap<string, IEventBlockSchema>;
+  /** 按节点对象身份索引的压平行 */
+  readonly rowByNode: ReadonlyMap<IEventBlockNode, IEventFlattenedRow>;
 }
 
 /**
- * 收集一个 body：先递归收子块，再补一条该 body 末尾的插入槽（空 body 同样有槽）
- * @param rows 当前中立树压平后的可见行
- * @param startIndex 该 body 第一个子行在 rows 里的下标
- * @param request 该 body 所属的块与说明书
- * @param schemaByType 按类型 id 索引的 schema 快照
- * @returns 该 body 的视觉结构与下一个待消费的行下标
- */
-function collectBody(
-  rows: readonly IEventFlattenedRow[],
-  startIndex: number,
-  request: IEventVisualBodyRequest,
-  schemaByType: ReadonlyMap<string, IEventBlockSchema>,
-): IEventVisualBodyCollectResult {
-  const bodyId = request.schema.id;
-  const children = request.node.bodies[bodyId] ?? [];
-  const depth = request.depth + 1;
-  const collected = collectBlocks(
-    rows,
-    startIndex,
-    { nodes: children, depth, parentPath: request.path, bodyId },
-    schemaByType,
-  );
-
-  return {
-    body: {
-      kind: EventVisualNodeKind.Body,
-      bodyId,
-      label: request.schema.label ?? bodyId,
-      depth,
-      blocks: collected.blocks,
-      slot: {
-        kind: EventVisualNodeKind.Slot,
-        parentPath: request.path,
-        bodyId,
-        index: collected.blocks.length,
-        depth,
-      },
-    },
-    nextIndex: collected.nextIndex,
-  };
-}
-
-/**
- * 收集一个值槽：结构化子块递归，手写 JS 与空槽都不递归
- * @param rows 当前中立树压平后的可见行
- * @param startIndex 该值槽第一个子行在 rows 里的下标
- * @param request 该值槽所属的块与说明书
- * @param schemaByType 按类型 id 索引的 schema 快照
- * @returns 该值槽的视觉结构与下一个待消费的行下标
- */
-function collectValueSlot(
-  rows: readonly IEventFlattenedRow[],
-  startIndex: number,
-  request: IEventVisualValueSlotRequest,
-  schemaByType: ReadonlyMap<string, IEventBlockSchema>,
-): IEventVisualValueSlotCollectResult {
-  const slotId = request.schema.id;
-  const slot = request.node.values[slotId];
-  let children: readonly IEventBlockNode[] = [];
-
-  if (slot !== undefined && slot.kind === EventSlotKind.Blocks) children = slot.blocks;
-
-  const depth = request.depth + 1;
-  const collected = collectBlocks(
-    rows,
-    startIndex,
-    { nodes: children, depth, parentPath: request.path, bodyId: null },
-    schemaByType,
-  );
-
-  return {
-    valueSlot: {
-      kind: EventVisualNodeKind.ValueSlot,
-      slotId,
-      label: request.schema.label ?? slotId,
-      depth,
-      slot,
-      blocks: collected.blocks,
-    },
-    nextIndex: collected.nextIndex,
-  };
-}
-
-/**
- * 顺序消费一段同级子块：每个块的 body 子块与值槽子块紧随其后被吃完，再交回游标
- * @param rows 当前中立树压平后的可见行
- * @param startIndex 这段子块第一个行在 rows 里的下标
- * @param request 这段子块的期望节点、深度、父路径与所在 body
- * @param schemaByType 按类型 id 索引的 schema 快照
- * @returns 这段子块的视觉结构与下一个待消费的行下标
+ * 收集一段同级子块：按节点对象身份取行，产出顺序即入参顺序
+ * @param nodes 期望的中立子节点；顺序即产出顺序
+ * @param context schema 索引与行索引
+ * @param bodyId 这段子块所在 body；根层与值槽子块为 null
+ * @returns 这段子块的视觉结构
  */
 function collectBlocks(
-  rows: readonly IEventFlattenedRow[],
-  startIndex: number,
-  request: IEventVisualBlockRequest,
-  schemaByType: ReadonlyMap<string, IEventBlockSchema>,
-): IEventVisualBlocksCollectResult {
+  nodes: readonly IEventBlockNode[],
+  context: IEventVisualContext,
+  bodyId: string | null,
+): readonly IEventVisualBlock[] {
   const blocks: IEventVisualBlock[] = [];
-  let index = startIndex;
-  let position = 0;
 
-  while (index < rows.length && position < request.nodes.length) {
-    const row = rows[index];
+  for (const node of nodes) {
+    const block = collectBlock(node, context, bodyId);
 
-    if (row.depth !== request.depth) break;
-    if (row.parentPath !== request.parentPath) break;
-    if (row.node !== request.nodes[position]) break;
+    if (block !== null) blocks.push(block);
+  }
 
-    const schema = schemaByType.get(row.node.type) ?? null;
-    const bodies: IEventVisualBody[] = [];
-    const values: IEventVisualValueSlot[] = [];
-    let paramRows: readonly (readonly IEventBlockParamSchema[])[] = [];
-    let nextIndex = index + 1;
+  return blocks;
+}
 
-    if (schema !== null) {
-      if (schema.params !== undefined) paramRows = splitEventParamRows(schema.params);
+/**
+ * 收集一个块：行由节点身份反查，body 与值槽按 schema 声明顺序递归
+ * @param node 该块的中立节点
+ * @param context schema 索引与行索引
+ * @param bodyId 该块所在 body；根层与值槽子块为 null
+ * @returns 该块的视觉结构；节点不在压平行里时为 null
+ */
+function collectBlock(
+  node: IEventBlockNode,
+  context: IEventVisualContext,
+  bodyId: string | null,
+): IEventVisualBlock | null {
+  const row = context.rowByNode.get(node);
 
-      if (schema.bodies !== undefined) {
-        for (const bodySchema of schema.bodies) {
-          const bodyRequest: IEventVisualBodyRequest = {
-            node: row.node,
-            path: row.path,
-            depth: row.depth,
-            schema: bodySchema,
-          };
-          const collected = collectBody(rows, nextIndex, bodyRequest, schemaByType);
+  if (row === undefined) return null;
 
-          bodies.push(collected.body);
-          nextIndex = collected.nextIndex;
-        }
-      }
+  const schema = context.schemaByType.get(node.type) ?? null;
+  const bodies: IEventVisualBody[] = [];
+  const values: IEventVisualValueSlot[] = [];
+  let paramRows: readonly (readonly IEventBlockParamSchema[])[] = [];
 
-      if (schema.values !== undefined) {
-        for (const valueSchema of schema.values) {
-          const valueRequest: IEventVisualValueSlotRequest = {
-            node: row.node,
-            path: row.path,
-            depth: row.depth,
-            schema: valueSchema,
-          };
-          const collected = collectValueSlot(rows, nextIndex, valueRequest, schemaByType);
+  if (schema !== null) {
+    if (schema.params !== undefined) paramRows = splitEventParamRows(schema.params);
 
-          values.push(collected.valueSlot);
-          nextIndex = collected.nextIndex;
-        }
+    if (schema.bodies !== undefined) {
+      for (const bodySchema of schema.bodies) {
+        const bodyBlocks = collectBlocks(node.bodies[bodySchema.id] ?? [], context, bodySchema.id);
+
+        bodies.push({
+          kind: EventVisualNodeKind.Body,
+          bodyId: bodySchema.id,
+          label: bodySchema.label ?? bodySchema.id,
+          depth: row.depth + 1,
+          blocks: bodyBlocks,
+          slot: {
+            kind: EventVisualNodeKind.Slot,
+            parentPath: row.path,
+            bodyId: bodySchema.id,
+            index: bodyBlocks.length,
+            depth: row.depth + 1,
+          },
+        });
       }
     }
 
-    // schema 没声明的 body / 值槽子行不能被当成兄弟行，整段子树直接跳过
-    while (nextIndex < rows.length && rows[nextIndex].depth > row.depth) nextIndex += 1;
+    if (schema.values !== undefined) {
+      for (const valueSchema of schema.values) {
+        const slot = node.values[valueSchema.id];
+        const slotBlocks = slot !== undefined && slot.kind === EventSlotKind.Blocks ? slot.blocks : [];
 
-    blocks.push({
-      kind: EventVisualNodeKind.Block,
-      path: row.path,
-      depth: row.depth,
-      parentPath: row.parentPath,
-      bodyId: request.bodyId,
-      indexInParent: row.indexInParent,
-      node: row.node,
-      schema,
-      paramRows,
-      values,
-      bodies,
-    });
-
-    index = nextIndex;
-    position += 1;
+        values.push({
+          kind: EventVisualNodeKind.ValueSlot,
+          slotId: valueSchema.id,
+          label: valueSchema.label ?? valueSchema.id,
+          depth: row.depth + 1,
+          slot,
+          blocks: collectBlocks(slotBlocks, context, null),
+        });
+      }
+    }
   }
 
-  return { blocks, nextIndex: index };
+  return {
+    kind: EventVisualNodeKind.Block,
+    path: row.path,
+    depth: row.depth,
+    parentPath: row.parentPath,
+    bodyId,
+    indexInParent: row.indexInParent,
+    node,
+    schema,
+    paramRows,
+    values,
+    bodies,
+  };
 }
 
 /**
@@ -282,31 +162,26 @@ export function buildEventVisualTree(
   schemas: readonly IEventBlockSchema[],
 ): IEventVisualTree {
   const schemaByType = new Map<string, IEventBlockSchema>();
+  const rowByNode = new Map<IEventBlockNode, IEventFlattenedRow>();
+  const rootNodes: IEventBlockNode[] = [];
 
   for (const schema of schemas) schemaByType.set(schema.type, schema);
 
-  const rootNodes: IEventBlockNode[] = [];
-
   for (const row of rows) {
-    if (row.depth !== 0 || row.parentPath !== null) continue;
+    rowByNode.set(row.node, row);
 
-    rootNodes.push(row.node);
+    if (row.depth === 0 && row.parentPath === null) rootNodes.push(row.node);
   }
 
-  const collected = collectBlocks(
-    rows,
-    0,
-    { nodes: rootNodes, depth: 0, parentPath: null, bodyId: null },
-    schemaByType,
-  );
+  const roots = collectBlocks(rootNodes, { schemaByType, rowByNode }, null);
 
   return {
-    roots: collected.blocks,
+    roots,
     rootSlot: {
       kind: EventVisualNodeKind.Slot,
       parentPath: null,
       bodyId: null,
-      index: collected.blocks.length,
+      index: roots.length,
       depth: 0,
     },
   };

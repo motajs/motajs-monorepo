@@ -7,6 +7,7 @@ import {
   IEventVisualBlock,
 } from '../types';
 import { describe, expect, it } from 'vitest';
+import { normalizeNeutralEvent } from '../model/normalize';
 import { flattenEventTree } from '../model/tree';
 import { buildEventVisualTree, splitEventParamRows } from '../model/visual';
 import { EVENT_TEST_SCHEMAS } from './fixtures';
@@ -126,6 +127,27 @@ describe('buildEventVisualTree', () => {
     expect(thenBody.blocks[0].parentPath).toBe(block.path);
     expect(thenBody.blocks[0].bodyId).toBe('then');
     expect(thenBody.blocks[0].indexInParent).toBe(0);
+  });
+
+  it('规范化把 body 键按字母序重排后，两个分支都非空也不会丢块', () => {
+    const normalized = normalizeNeutralEvent({
+      version: 1,
+      trigger: 'on-enter',
+      blocks: [ifBlock([textBlock('T')], [textBlock('E')])],
+    });
+
+    expect(Object.keys(normalized.blocks[0].bodies)).toEqual(['else', 'then']);
+
+    const tree = buildEventVisualTree(flattenEventTree(normalized.blocks), EVENT_TEST_SCHEMAS);
+    const thenBody = tree.roots[0].bodies.find((body) => body.bodyId === 'then');
+    const elseBody = tree.roots[0].bodies.find((body) => body.bodyId === 'else');
+
+    expect(thenBody?.blocks.length).toBe(1);
+    expect(elseBody?.blocks.length).toBe(1);
+    expect(thenBody?.blocks[0].node).toBe(normalized.blocks[0].bodies.then[0]);
+    expect(elseBody?.blocks[0].node).toBe(normalized.blocks[0].bodies.else[0]);
+    expect(thenBody?.slot.index).toBe(1);
+    expect(elseBody?.slot.index).toBe(1);
   });
 
   it('空 body 也产出一条挂在父块路径上的插入槽', () => {
