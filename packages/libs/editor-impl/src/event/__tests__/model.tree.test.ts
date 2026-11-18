@@ -427,12 +427,7 @@ describe('值槽移动', () => {
  * @param depth 目标深度
  * @returns 槽位落点
  */
-function slotTarget(
-  parentPath: string | null,
-  bodyId: string | null,
-  index: number,
-  depth: number,
-): IEventSlotTarget {
+function slotTarget(parentPath: string | null, bodyId: string | null, index: number, depth: number): IEventSlotTarget {
   return { parentPath, bodyId, index, depth };
 }
 

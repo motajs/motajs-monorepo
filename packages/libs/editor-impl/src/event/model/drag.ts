@@ -1,12 +1,6 @@
 import { EVENT_AUTO_SCROLL_EDGE, EVENT_AUTO_SCROLL_STEP, EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
 import { canDropEventBlock } from './tree';
-import {
-  EventBlockPath,
-  IEventBlockNode,
-  IEventFlattenedRow,
-  IEventSlotRect,
-  IEventSlotTarget,
-} from '../types';
+import { EventBlockPath, IEventBlockNode, IEventFlattenedRow, IEventSlotRect, IEventSlotTarget } from '../types';
 
 // 拖拽几何纯函数：把指针坐标与每行实测高度换算成插入下标、目标深度、插入线位置与落点合法性。
 // 无 DOM、无 React、无模块级可变状态；合法性复用 tree.ts 的 canDropEventBlock，组件只负责把坐标交进来。
@@ -186,11 +180,7 @@ export function resolveEventSlotDropTarget(
  * @param pointerClientY 指针视口纵坐标
  * @returns 贴近上沿为负、贴近下沿为正、不在感应区内或输入非有限时为 0
  */
-export function resolveAutoScrollDelta(
-  containerTop: number,
-  containerBottom: number,
-  pointerClientY: number,
-): number {
+export function resolveAutoScrollDelta(containerTop: number, containerBottom: number, pointerClientY: number): number {
   if (!Number.isFinite(containerTop) || !Number.isFinite(containerBottom)) return 0;
   if (!Number.isFinite(pointerClientY)) return 0;
   if (pointerClientY < containerTop + EVENT_AUTO_SCROLL_EDGE) return -EVENT_AUTO_SCROLL_STEP;
