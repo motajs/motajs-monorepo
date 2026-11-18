@@ -380,6 +380,35 @@ describe('调色板插入', () => {
     expect(item().className).not.toContain('eevent-palette-item-pending');
   });
 
+  // 按下再松开但不移动只是单击：不插入，只进入待插入态；随后点插入行只插入一块
+  it('按下松开但不移动不插入，只进入待插入态', () => {
+    const onInsertAt = vi.fn();
+
+    stubRects([{ path: '0', height: 24 }], [{ testId: 'event-block-slot-root', top: 40, bottom: 64 }]);
+    renderEditor([textBlock('A')], onInsertAt);
+
+    const item = screen.getByTestId('event-palette-item-data.text');
+
+    fireEvent.pointerDown(item, { clientY: 20, clientX: 0, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(item, { clientY: 20, clientX: 0, button: 0, pointerId: 1 });
+
+    expect(onInsertAt).not.toHaveBeenCalled();
+
+    fireEvent.click(item);
+
+    expect(item.className).toContain('eevent-palette-item-pending');
+
+    fireEvent.click(screen.getByTestId('event-block-slot-root'));
+
+    expect(onInsertAt).toHaveBeenCalledTimes(1);
+    expect(onInsertAt).toHaveBeenCalledWith('data.text', {
+      parentPath: null,
+      bodyId: null,
+      index: 1,
+      depth: 0,
+    });
+  });
+
   // 进入待插入后点插入行，落点四字段原样交给面板
   it('点击插入行把待插入积木落到该槽位', () => {
     const onInsertAt = vi.fn();

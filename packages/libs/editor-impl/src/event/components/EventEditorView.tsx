@@ -196,6 +196,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const [pendingType, setPendingType] = useState<string | null>(null);
   const [paletteDrag, setPaletteDrag] = useState<IEventPaletteDragState | null>(null);
   const dragRef = useRef<IEventPaletteDragState | null>(null);
+  const dragStartRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
   const rectsRef = useRef<readonly IEventSlotRect[]>([]);
   const pointerClientYRef = useRef(0);
   const autoScrollRef = useRef<number | undefined>(undefined);
@@ -288,38 +289,50 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     });
   };
 
-  // 从调色板项按下指针：捕获指针（之后的移动只发给该项再冒泡到 eevent-main），测好槽位并进入拖拽
+  // 从调色板项按下指针：捕获指针并记下起点；未越过拖动阈值前不产生落点，单击只进入待插入态
   const handlePaletteItemPointerDown = (event: PointerEvent<HTMLElement>, type: string): void => {
+    if (event.button !== 0) return;
+
     const container = containerRef.current;
 
     if (container === null || props.onInsertAt === undefined) return;
 
     if (typeof event.pointerId === 'number') event.currentTarget.setPointerCapture?.(event.pointerId);
 
+    dragStartRef.current = { x: event.clientX, y: event.clientY };
     pointerClientYRef.current = event.clientY;
     refreshSlotRects();
-    applyDrag({ type, target: resolveTarget(event.clientY), cancelled: false });
-    startAutoScroll();
+    // target 先置 null：插入线不出现，松手也不插入
+    applyDrag({ type, target: null, cancelled: false });
   };
 
-  // 拖动中：重新测量并重算落点；已取消的拖拽不再重算，插入线也不会重新出现
+  // 拖动中：越过阈值后才算真拖拽并开始自动滚动；其余情况按当前指针重算落点
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
     const drag = dragRef.current;
+    const start = dragStartRef.current;
 
-    if (drag === null || drag.cancelled) return;
+    if (drag === null || drag.cancelled || start === null) return;
+
+    if (drag.target === null) {
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+
+      if (moved < 4) return;
+
+      startAutoScroll();
+    }
 
     pointerClientYRef.current = event.clientY;
     refreshSlotRects();
     applyDrag({ ...drag, target: resolveTarget(event.clientY) });
-    startAutoScroll();
   };
 
-  // 松手：先取局部快照再清空状态；取消 / 未命中都不插入
+  // 松手：先取局部快照再清空状态；取消 / 未命中 / 未拖动都不插入
   const handlePointerUp = (): void => {
     const drag = dragRef.current;
     const cancelled = drag === null ? true : drag.cancelled;
     const target = drag === null ? null : drag.target;
 
+    dragStartRef.current = null;
     applyDrag(null);
     stopAutoScroll();
 
@@ -334,6 +347,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
     if (drag !== null) applyDrag({ ...drag, target: null, cancelled: true });
 
+    dragStartRef.current = null;
     stopAutoScroll();
   };
 
