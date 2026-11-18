@@ -486,9 +486,23 @@
 
 .eevent-block-head {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
   align-items: stretch;
   min-width: 0;
+}
+
+.eevent-block-leading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 4px;
+}
+
+.eevent-block-tail {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
 }
 
 .eevent-block-type {

@@ -52,9 +52,14 @@ describe('事件编辑器视觉契约', () => {
     expect(readRuleBody('.eevent-block-type')).toMatch(new RegExp(`min-width:\\s*${EVENT_TYPE_CELL_MIN_WIDTH}px`));
   });
 
-  // 表头是「类型格 + 参数格」两列：第一列按文字宽度、第二列吃掉剩余空间
-  it('.eevent-block-head 是 max-content + minmax(0, 1fr) 两列 grid', () => {
-    expect(readRuleBody('.eevent-block-head')).toMatch(/grid-template-columns:\s*max-content\s+minmax\(0,\s*1fr\)/);
+  // 表头是「手柄 + 类型格 + 参数格 + 尾部操作」四列 grid，类型格与参数格都拉伸到同一行高
+  it('.eevent-block-head 是可拉伸的多列 grid', () => {
+    const body = readRuleBody('.eevent-block-head');
+
+    expect(body).toMatch(/grid-template-columns:\s*max-content\s+max-content\s+minmax\(0,\s*1fr\)\s+max-content/);
+    expect(body).toContain('align-items: stretch');
+    expect(readRuleBody('.eevent-block-leading')).toContain('display: flex');
+    expect(readRuleBody('.eevent-block-tail')).toContain('display: flex');
   });
 
   // 子块缩进量等于拖拽吸附步长

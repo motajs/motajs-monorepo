@@ -237,41 +237,43 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
         props.onSelectRow?.(path);
       }}
     >
-      <div className="eevent-block-head" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <button
-          type="button"
-          className="eevent-block-drag"
-          data-test-id={`event-block-drag-${path}`}
-          aria-label="拖动积木"
-          title="拖动积木"
-          disabled={dragDisabled}
-          onPointerDown={(event): void => props.onDragHandlePointerDown?.(event, path)}
-          onKeyDown={(event): void => props.onDragHandleKeyDown?.(event, path)}
-          onClick={(event): void => event.stopPropagation()}
-          style={{
-            cursor: dragDisabled ? 'default' : 'grab',
-            opacity: 0.5,
-            background: 'none',
-            border: 'none',
-            padding: 0,
-          }}
-        >
-          ⠿
-        </button>
-        {hasChildren ? (
+      <div className="eevent-block-head">
+        <div className="eevent-block-leading">
           <button
             type="button"
-            className="eevent-block-toggle"
-            data-test-id={`event-block-toggle-${path}`}
-            aria-label={props.expanded ? '折叠子块' : '展开子块'}
-            onClick={(event): void => {
-              event.stopPropagation();
-              props.onToggleCollapse?.(path);
+            className="eevent-block-drag"
+            data-test-id={`event-block-drag-${path}`}
+            aria-label="拖动积木"
+            title="拖动积木"
+            disabled={dragDisabled}
+            onPointerDown={(event): void => props.onDragHandlePointerDown?.(event, path)}
+            onKeyDown={(event): void => props.onDragHandleKeyDown?.(event, path)}
+            onClick={(event): void => event.stopPropagation()}
+            style={{
+              cursor: dragDisabled ? 'default' : 'grab',
+              opacity: 0.5,
+              background: 'none',
+              border: 'none',
+              padding: 0,
             }}
           >
-            {props.expanded ? '▾' : '▸'}
+            ⠿
           </button>
-        ) : null}
+          {hasChildren ? (
+            <button
+              type="button"
+              className="eevent-block-toggle"
+              data-test-id={`event-block-toggle-${path}`}
+              aria-label={props.expanded ? '折叠子块' : '展开子块'}
+              onClick={(event): void => {
+                event.stopPropagation();
+                props.onToggleCollapse?.(path);
+              }}
+            >
+              {props.expanded ? '▾' : '▸'}
+            </button>
+          ) : null}
+        </div>
         <div className="eevent-block-type" data-test-id={`event-block-type-${path}`} style={{ fontWeight: 600 }}>
           {schema === null ? `未知积木：${node.type}` : schema.label}
         </div>
@@ -295,77 +297,79 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
             </div>
           ))}
         </div>
-        {schema === null ? (
-          <Fragment>
-            <span
-              className="eevent-block-note"
-              data-test-id={`event-block-unknown-${path}`}
-              style={{ fontSize: 12, opacity: 0.65 }}
-            >
-              未注册，内容按原文保留。
+        <div className="eevent-block-tail">
+          {schema === null ? (
+            <Fragment>
+              <span
+                className="eevent-block-note"
+                data-test-id={`event-block-unknown-${path}`}
+                style={{ fontSize: 12, opacity: 0.65 }}
+              >
+                未注册，内容按原文保留。
+              </span>
+              <span
+                className="eevent-block-json"
+                title={unknownSummary}
+                style={{
+                  maxWidth: 240,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  opacity: 0.65,
+                }}
+              >
+                {unknownSummary}
+              </span>
+            </Fragment>
+          ) : null}
+          {hasChildren && !props.expanded ? (
+            <span className="eevent-block-collapsed" style={{ fontSize: 12, opacity: 0.65 }}>
+              已折叠 {props.collapsedCount} 个子块
             </span>
-            <span
-              className="eevent-block-json"
-              title={unknownSummary}
+          ) : null}
+          {props.onDeleteBlock === undefined ? null : (
+            <button
+              type="button"
+              className="eevent-block-delete"
+              data-test-id={`event-block-delete-${path}`}
+              aria-label="删除积木"
+              title="删除积木"
               style={{
-                maxWidth: 240,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                fontFamily: 'monospace',
-                fontSize: 12,
-                opacity: 0.65,
+                marginLeft: 'auto',
+                background: 'none',
+                border: 'none',
+                padding: '0 4px',
+                cursor: 'pointer',
+                opacity: 0.6,
+              }}
+              onClick={(event): void => {
+                event.stopPropagation();
+                props.onDeleteBlock?.(path);
               }}
             >
-              {unknownSummary}
-            </span>
-          </Fragment>
-        ) : null}
-        {hasChildren && !props.expanded ? (
-          <span className="eevent-block-collapsed" style={{ fontSize: 12, opacity: 0.65 }}>
-            已折叠 {props.collapsedCount} 个子块
-          </span>
-        ) : null}
-        {props.onDeleteBlock === undefined ? null : (
-          <button
-            type="button"
-            className="eevent-block-delete"
-            data-test-id={`event-block-delete-${path}`}
-            aria-label="删除积木"
-            title="删除积木"
-            style={{
-              marginLeft: 'auto',
-              background: 'none',
-              border: 'none',
-              padding: '0 4px',
-              cursor: 'pointer',
-              opacity: 0.6,
-            }}
-            onClick={(event): void => {
-              event.stopPropagation();
-              props.onDeleteBlock?.(path);
-            }}
-          >
-            删除
-          </button>
-        )}
-        {props.dragging === true ? (
-          <span
-            className="eevent-block-drag-desc"
-            id={props.dragHintId}
-            style={{
-              position: 'absolute',
-              width: 1,
-              height: 1,
-              overflow: 'hidden',
-              clip: 'rect(0 0 0 0)',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            正在拖动，使用上下方向键可移动，Escape 取消。
-          </span>
-        ) : null}
+              删除
+            </button>
+          )}
+        </div>
       </div>
+      {props.dragging === true ? (
+        <span
+          className="eevent-block-drag-desc"
+          id={props.dragHintId}
+          style={{
+            position: 'absolute',
+            width: 1,
+            height: 1,
+            overflow: 'hidden',
+            clip: 'rect(0 0 0 0)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          正在拖动，使用上下方向键可移动，Escape 取消。
+        </span>
+      ) : null}
       {props.expanded
         ? visual.bodies.map((body): ReactElement => (
             <BlockBody

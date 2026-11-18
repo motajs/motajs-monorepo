@@ -91,6 +91,26 @@ describe('积木树渲染', () => {
     expect(screen.getByTestId('event-block-row-2')).not.toBeNull();
   });
 
+  // 表头按 grid 契约渲染：DOM 里没有内联布局覆盖，子元素顺序为 手柄 / 类型格 / 参数格 / 尾部
+  it('表头没有内联布局覆盖且子元素顺序固定', () => {
+    render(
+      <BlockTree rows={flattenEventTree([textBlock('你好')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />,
+    );
+
+    const head = screen.getByTestId('event-block-row-0').querySelector<HTMLElement>('.eevent-block-head');
+
+    expect(head).not.toBeNull();
+    expect(head!.style.display).toBe('');
+    expect(Array.from(head!.children).map((child): string => child.className)).toEqual([
+      'eevent-block-leading',
+      'eevent-block-type',
+      'eevent-block-params',
+      'eevent-block-tail',
+    ]);
+    expect(head!.querySelector('.eevent-block-type')).toBe(screen.getByTestId('event-block-type-0'));
+    expect(head!.querySelector('.eevent-block-params')).toBe(screen.getByTestId('event-block-params-0'));
+  });
+
   // 折叠有子块的容器后子行离开 DOM，并显示已折叠数量；再次点击恢复
   it('折叠与展开切换子行并显示折叠数量', () => {
     const blocks: readonly IEventBlockNode[] = [
