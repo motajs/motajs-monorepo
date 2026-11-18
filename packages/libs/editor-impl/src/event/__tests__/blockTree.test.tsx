@@ -112,16 +112,17 @@ describe('积木树渲染', () => {
     expect(screen.getByTestId('event-block-row-0.0')).not.toBeNull();
   });
 
-  // 短文本参数渲染为带完整 title 的芯片
-  it('渲染短文本参数芯片', () => {
+  // 短文本参数渲染为常显输入框，当前值直接填在输入框里
+  it('渲染短文本参数输入框', () => {
     const rows = flattenEventTree([textBlock('你好')]);
 
     render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
 
-    const chip = screen.getByText('你好');
+    const param = screen.getByTestId('event-block-param-0-text');
+    const input = within(param).getByRole('textbox') as HTMLInputElement;
 
-    expect(chip.getAttribute('title')).toBe('你好');
-    expect(screen.getByTestId('event-block-param-0-text')).not.toBeNull();
+    expect(param.textContent).toContain('文本');
+    expect(input.value).toBe('你好');
   });
 
   // 未注册块显示未知积木文案、JSON 摘要与 title，且不提供参数控件
@@ -201,7 +202,7 @@ describe('JSON 参数', () => {
 
     render(<BlockTree rows={flattenEventTree(blocks)} schemas={EVENT_TEST_SCHEMAS} onParamChange={onParamChange} />);
 
-    fireEvent.click(within(screen.getByTestId('event-block-param-0-payload')).getByRole('button'));
+    fireEvent.doubleClick(within(screen.getByTestId('event-block-param-0-payload')).getByRole('textbox'));
 
     const input = screen.getByTestId('event-code-input') as HTMLTextAreaElement;
 
@@ -222,7 +223,7 @@ describe('JSON 参数', () => {
 
     render(<BlockTree rows={flattenEventTree(blocks)} schemas={EVENT_TEST_SCHEMAS} onParamChange={onParamChange} />);
 
-    fireEvent.click(within(screen.getByTestId('event-block-param-0-payload')).getByRole('button'));
+    fireEvent.doubleClick(within(screen.getByTestId('event-block-param-0-payload')).getByRole('textbox'));
     fireEvent.change(screen.getByTestId('event-code-input'), { target: { value: '{oops' } });
     fireEvent.click(screen.getByTestId('event-code-confirm'));
 
@@ -239,7 +240,8 @@ describe('参数提交守卫', () => {
   // Escape 取消后再次编辑按 Enter 能提交新值，且只提交一次
   it('文本参数 Escape 取消后下一次 Enter 仍提交', () => {
     const onParamChange = vi.fn();
-    const { container } = render(
+
+    render(
       <BlockTree
         rows={flattenEventTree([textBlock('旧值')])}
         schemas={EVENT_TEST_SCHEMAS}
@@ -247,25 +249,18 @@ describe('参数提交守卫', () => {
       />,
     );
 
-    fireEvent.click(within(screen.getByTestId('event-block-param-0-text')).getByRole('button'));
+    const input = within(screen.getByTestId('event-block-param-0-text')).getByRole('textbox');
 
-    const firstInput = container.querySelector('input');
-
-    if (firstInput !== null) fireEvent.change(firstInput, { target: { value: '第一次' } });
-    if (firstInput !== null) fireEvent.keyDown(firstInput, { key: 'Escape' });
+    fireEvent.change(input, { target: { value: '第一次' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
 
     expect(onParamChange).not.toHaveBeenCalled();
 
-    fireEvent.click(within(screen.getByTestId('event-block-param-0-text')).getByRole('button'));
-
-    const secondInput = container.querySelector('input');
-
-    if (secondInput !== null) fireEvent.change(secondInput, { target: { value: '新值' } });
-    if (secondInput !== null) fireEvent.keyDown(secondInput, { key: 'Enter' });
+    fireEvent.change(input, { target: { value: '新值' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(onParamChange).toHaveBeenCalledTimes(1);
     expect(onParamChange).toHaveBeenCalledWith('0', 'text', '新值');
-    expect(container.querySelector('input')).toBeNull();
   });
 
   // 布尔参数勾选一次只提交一次，值为 true

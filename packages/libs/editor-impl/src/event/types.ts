@@ -34,6 +34,10 @@ export const enum BlockParamKind {
   EventRefList,
   /** 原始 JSON / 对象参数，渲染为代码 chip + 弹层，值按原文保存 */
   Json,
+  /** 颜色参数，渲染为颜色选择器，值按十六进制字符串保存 */
+  Color,
+  /** 下拉多选参数，候选来自宿主注入的异步 provider，值是字符串数组 */
+  MultiSelect,
 }
 
 export const enum EventBlockTone {

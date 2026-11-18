@@ -1,10 +1,12 @@
-import { Checkbox, Input, InputNumber, Select } from 'antd';
-import { ReactElement, useRef, useState } from 'react';
-import { BlockParamKind, IBlockParamProps, IEventMeta } from '../types';
+import { Checkbox, ColorPicker, Select } from 'antd';
+import { ReactElement, useEffect, useRef, useState } from 'react';
+import { EVENT_PARAM_DEFAULT_WIDTH, EVENT_PARAM_WIDTH_MAX, EVENT_PARAM_WIDTH_MIN } from '../constants';
+import { BlockParamKind, IBlockParamProps, IEventBlockParamOption, IEventBlockParamSchema, IEventMeta } from '../types';
 import { BlockCodePopover } from './BlockCodePopover';
 
-// 参数控件：按 BlockParamKind 的十个成员穷尽分派，所有提交都只走 onChange 一条出口。
-// 组件不直接改节点；数字非有限值、能力缺失都在此优雅降级，用户文本一律走 React 文本节点。
+// 参数控件：按 BlockParamKind 的十二个成员穷尽分派，所有提交都只走 onChange 一条出口。
+// 组件不直接改节点；宽度只来自常量表 / schema 配置，数字非有限值、能力缺失、异步失败都在此优雅降级。
+// 标签与候选项一律走 React 文本节点；代码 / JSON / 坐标参数双击控件打开弹层或选点，界面不给双击提示。
 
 /** 坐标参数的展示形状 */
 interface IEventPointValue {
@@ -41,7 +43,7 @@ interface IJsonParamParseFailure {
 /** JSON 参数确认时的解析结果 */
 type IJsonParamParseResult = IJsonParamParseSuccess | IJsonParamParseFailure;
 
-/** 代码芯片的入参 */
+/** 代码 / JSON 参数输入框的入参 */
 interface ICodeChipProps {
   /** 当前文本 */
   readonly text: string;
@@ -49,6 +51,15 @@ interface ICodeChipProps {
   readonly parse?: (text: string) => IJsonParamParseResult;
   /** 确认后交回参数值 */
   readonly onChange: IBlockParamProps['onChange'];
+}
+
+/** 颜色控件的入参形状：只要求能把颜色对象写成十六进制文本 */
+interface IColorValue {
+  /**
+   * 把颜色对象写成十六进制文本
+   * @returns `#rrggbb` 形式的文本
+   */
+  toHexString(): string;
 }
 
 /**
@@ -129,6 +140,43 @@ function isFiniteNumber(value: unknown): value is number {
 }
 
 /**
+ * 算出一个参数的控件宽度：schema 配置优先（夹在上下限之间），否则查参数种类的默认宽度表
+ * @param param 参数说明书
+ * @returns 控件宽度（像素）
+ */
+function resolveParamControlWidth(param: IEventBlockParamSchema): number {
+  const width = param.width;
+
+  if (width !== undefined && Number.isInteger(width)) {
+    return Math.min(EVENT_PARAM_WIDTH_MAX, Math.max(EVENT_PARAM_WIDTH_MIN, width));
+  }
+
+  return EVENT_PARAM_DEFAULT_WIDTH[param.kind];
+}
+
+/**
+ * 校验异步选项的返回形状：必须是数组且每项的 value / label 都是字符串
+ * @param value 待校验的返回值
+ * @returns 形状合法时为 true
+ */
+function isParamOptionList(value: unknown): value is readonly IEventBlockParamOption[] {
+  if (!Array.isArray(value)) return false;
+
+  return value.every(
+    (item): boolean => isRecord(item) && typeof item.value === 'string' && typeof item.label === 'string',
+  );
+}
+
+/**
+ * 把颜色控件交回的颜色对象写成十六进制字符串，作为参数的确定写回值
+ * @param color 颜色控件交回的对象
+ * @returns `#rrggbb` 文本；清空时控件给出的空文本原样返回
+ */
+export function resolveColorParamValue(color: IColorValue): string {
+  return color.toHexString();
+}
+
+/**
  * 布尔参数：复选框，勾选 / 取消即提交一次
  * @param props 参数 props
  * @returns 复选框控件
@@ -138,7 +186,7 @@ function BoolParam(props: IBlockParamProps): ReactElement {
 }
 
 /**
- * 枚举参数：当前项小按钮 + 受控下拉，选中即提交
+ * 枚举参数：受控下拉，选中即提交
  * @param props 参数 props
  * @returns 枚举下拉
  */
@@ -153,7 +201,7 @@ function EnumParam(props: IBlockParamProps): ReactElement {
       open={open}
       value={current}
       options={options}
-      style={{ minWidth: 96 }}
+      style={{ width: '100%' }}
       onOpenChange={setOpen}
       onChange={(value: string): void => {
         setOpen(false);
@@ -164,45 +212,63 @@ function EnumParam(props: IBlockParamProps): ReactElement {
 }
 
 /**
- * 数字参数：窄输入框，失焦 / Enter 提交，Escape 还原；非有限值标红且不写模型
+ * 数字参数：常显数字输入框，失焦 / Enter 提交，Escape 还原；非有限值标红且不写模型
  * @param props 参数 props
  * @returns 数字输入框
  */
 function NumberParam(props: IBlockParamProps): ReactElement {
-  const initial = isFiniteNumber(props.value) ? props.value : null;
-  const [draft, setDraft] = useState<number | null>(initial);
+  const initial = isFiniteNumber(props.value) ? String(props.value) : '';
+  const [draft, setDraft] = useState(initial);
   const [invalid, setInvalid] = useState(
     !isFiniteNumber(props.value) && props.value !== undefined && props.value !== null,
   );
+  const committed = useRef(initial);
 
-  // 只有有限数字才提交；清空或非有限值保持输入并标红
+  useEffect((): void => {
+    const text = isFiniteNumber(props.value) ? String(props.value) : '';
+
+    committed.current = text;
+    setDraft(text);
+    setInvalid(false);
+  }, [props.value]);
+
+  // 只有有限数字才提交；空文本与非数字都保持输入并标红
   const commit = (): void => {
-    if (draft === null || !Number.isFinite(draft)) {
+    const parsed = draft.trim() === '' ? Number.NaN : Number(draft);
+
+    if (!Number.isFinite(parsed)) {
       setInvalid(true);
       return;
     }
 
     setInvalid(false);
-    props.onChange(draft);
+    if (draft === committed.current) return;
+
+    committed.current = draft;
+    props.onChange(parsed);
   };
 
   return (
-    <InputNumber
-      size="small"
-      status={invalid ? 'error' : undefined}
-      style={{ width: 64 }}
-      changeOnBlur={false}
+    <input
+      type="number"
+      className="eevent-param-input"
+      style={{ width: '100%' }}
+      data-invalid={invalid ? 'true' : undefined}
       value={draft}
-      onChange={(next): void => {
-        setDraft(next);
-        if (next !== null) setInvalid(!Number.isFinite(next));
+      onChange={(event): void => {
+        setDraft(event.target.value);
+        setInvalid(false);
       }}
       onBlur={commit}
-      onPressEnter={commit}
       onKeyDown={(event): void => {
+        if (event.key === 'Enter') {
+          commit();
+          return;
+        }
+
         if (event.key !== 'Escape') return;
 
-        setDraft(initial);
+        setDraft(committed.current);
         setInvalid(false);
       }}
     />
@@ -210,69 +276,54 @@ function NumberParam(props: IBlockParamProps): ReactElement {
 }
 
 /**
- * 短文本参数：只读 chip，单击变输入框；失焦 / Enter 提交，Escape 取消
+ * 短文本参数：常显输入框，失焦 / Enter 提交，Escape 还原到上次提交的文本
  * @param props 参数 props
- * @returns 短文本芯片或输入框
+ * @returns 短文本输入框
  */
 function TextParam(props: IBlockParamProps): ReactElement {
   const text = toDisplayText(props.value);
-  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(text);
-  const cancelled = useRef(false);
+  const committed = useRef(text);
 
-  // 提交草稿：Escape 已经把 cancelled 置位时不写模型
+  useEffect((): void => {
+    committed.current = text;
+    setDraft(text);
+  }, [text]);
+
+  // 提交草稿：与上次提交相同就不写模型，避免 Enter 后再失焦重复提交
   const commit = (): void => {
-    if (cancelled.current) {
-      cancelled.current = false;
-      return;
-    }
+    if (draft === committed.current) return;
 
-    setEditing(false);
+    committed.current = draft;
     props.onChange(draft);
   };
 
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        className="eevent-chip eevent-chip-text"
-        title={text}
-        style={{ maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-        onClick={(): void => {
-          cancelled.current = false;
-          setDraft(text);
-          setEditing(true);
-        }}
-      >
-        {text}
-      </button>
-    );
-  }
-
   return (
-    <Input
-      size="small"
-      autoFocus
+    <input
+      type="text"
+      className="eevent-param-input"
+      style={{ width: '100%' }}
       value={draft}
-      style={{ width: 160 }}
       onChange={(event): void => setDraft(event.target.value)}
       onBlur={commit}
-      onPressEnter={commit}
       onKeyDown={(event): void => {
+        if (event.key === 'Enter') {
+          commit();
+          return;
+        }
+
         if (event.key !== 'Escape') return;
 
-        cancelled.current = true;
-        setDraft(text);
-        setEditing(false);
+        setDraft(committed.current);
       }}
     />
   );
 }
 
 /**
- * 代码 / JSON 参数的共享芯片与弹层：芯片显示首行，空文本显示「空代码」
+ * 代码 / JSON 参数的只读输入框与弹层：输入框显示首行，空文本显示「空代码」占位
  * @param props 参数 props 与当前文本
- * @returns 代码芯片与手写 JS 弹层
+ * @returns 只读输入框与手写 JS 弹层
  */
 function CodeChip(props: ICodeChipProps): ReactElement {
   const [open, setOpen] = useState(false);
@@ -299,26 +350,30 @@ function CodeChip(props: ICodeChipProps): ReactElement {
     props.onChange(result.value);
   };
 
+  // 双击或键盘 Enter / Space 打开弹层；单击不打开
+  const openEditor = (): void => {
+    setError('');
+    setOpen(true);
+  };
+
   return (
     <>
-      <button
-        type="button"
-        className="eevent-chip eevent-chip-code"
+      <input
+        type="text"
+        readOnly
+        className="eevent-param-input"
+        style={{ width: '100%' }}
         title={props.text}
-        style={{
-          maxWidth: 160,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          fontFamily: 'monospace',
+        value={head}
+        placeholder={head === '' ? '空代码' : undefined}
+        onDoubleClick={openEditor}
+        onKeyDown={(event): void => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+
+          event.preventDefault();
+          openEditor();
         }}
-        onClick={(): void => {
-          setError('');
-          setOpen(true);
-        }}
-      >
-        {head === '' ? '空代码' : head}
-      </button>
+      />
       {error !== '' && (
         <span
           data-test-id="event-json-param-error"
@@ -338,67 +393,74 @@ function CodeChip(props: ICodeChipProps): ReactElement {
 }
 
 /**
- * 代码参数：等宽芯片 + 手写 JS 弹层，只保存原文
+ * 代码参数：只读输入框 + 手写 JS 弹层，只保存原文
  * @param props 参数 props
- * @returns 代码芯片
+ * @returns 代码参数控件
  */
 function CodeParam(props: IBlockParamProps): ReactElement {
   return <CodeChip text={toDisplayText(props.value)} onChange={props.onChange} />;
 }
 
 /**
- * JSON 参数：与代码参数同款芯片，对象值按格式化 JSON 往返
+ * JSON 参数：与代码参数同款输入框，对象值按格式化 JSON 往返
  * @param props 参数 props
- * @returns JSON 芯片
+ * @returns JSON 参数控件
  */
 function JsonParam(props: IBlockParamProps): ReactElement {
   return <CodeChip text={toJsonDisplayText(props.value)} parse={parseJsonParamText} onChange={props.onChange} />;
 }
 
 /**
- * 坐标参数：`(x, y)` 芯片 + 准星按钮；能力缺失时按钮禁用
+ * 坐标参数：只读输入框显示 `(x, y)`，双击或 Enter / Space 打开选点；能力缺失时不动作
  * @param props 参数 props
- * @returns 坐标芯片与选点按钮
+ * @returns 坐标参数控件
  */
 function PointParam(props: IBlockParamProps): ReactElement {
   const point = isPointValue(props.value) ? props.value : null;
   const label = point === null ? '(未设置)' : `(${point.x}, ${point.y})`;
 
+  // 打开选点：未提供能力时什么也不做，界面不额外渲染按钮
+  const pick = (): void => {
+    props.onPickPoint?.(props.path, props.param.id);
+  };
+
   return (
-    <>
-      <span className="eevent-chip eevent-chip-point" title={label}>
-        {label}
-      </span>
-      <button
-        type="button"
-        className="eevent-icon-button"
-        aria-label="选择坐标"
-        title={props.onPickPoint === undefined ? '宿主未提供选点能力。' : undefined}
-        disabled={props.onPickPoint === undefined}
-        onClick={(): void => props.onPickPoint?.(props.path, props.param.id)}
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="8" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M8 1v3M8 12v3M1 8h3M12 8h3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
-      </button>
-    </>
+    <input
+      type="text"
+      readOnly
+      className="eevent-param-input"
+      style={{ width: '100%' }}
+      title={props.onPickPoint === undefined ? '宿主未提供选点能力。' : label}
+      value={label}
+      onDoubleClick={pick}
+      onKeyDown={(event): void => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+
+        event.preventDefault();
+        pick();
+      }}
+    />
   );
 }
 
 /**
- * 素材参数：素材芯片 + 图片按钮；能力缺失时按钮禁用
+ * 素材参数：只读输入框 + 图片按钮；能力缺失时按钮禁用
  * @param props 参数 props
- * @returns 素材芯片与选择按钮
+ * @returns 素材参数控件
  */
 function AssetParam(props: IBlockParamProps): ReactElement {
   const text = toDisplayText(props.value);
 
   return (
     <>
-      <span className="eevent-chip eevent-chip-asset" title={text}>
-        {text}
-      </span>
+      <input
+        type="text"
+        readOnly
+        className="eevent-param-input"
+        style={{ flex: '1 1 auto', minWidth: 0 }}
+        title={text}
+        value={text}
+      />
       <button
         type="button"
         className="eevent-icon-button"
@@ -414,6 +476,100 @@ function AssetParam(props: IBlockParamProps): ReactElement {
         </svg>
       </button>
     </>
+  );
+}
+
+/**
+ * 颜色参数：颜色选择器，选中后写回十六进制字符串，清空写回空串
+ * @param props 参数 props
+ * @returns 颜色参数控件
+ */
+function ColorParam(props: IBlockParamProps): ReactElement {
+  const value = typeof props.value === 'string' ? props.value : undefined;
+
+  return (
+    <span className="eevent-param-color" data-test-id={`event-param-color-${props.path}-${props.param.id}`}>
+      <ColorPicker
+        size="small"
+        allowClear
+        showText
+        value={value}
+        onChange={(color): void => props.onChange(resolveColorParamValue(color))}
+        onClear={(): void => props.onChange('')}
+      />
+    </span>
+  );
+}
+
+/**
+ * 多选参数：候选来自宿主注入的异步 provider；缺 provider 时禁用，加载失败时降级为空候选
+ * @param props 参数 props
+ * @returns 多选下拉控件
+ */
+function MultiSelectParam(props: IBlockParamProps): ReactElement {
+  const provider = props.optionsProvider;
+  const source = props.param.optionsSource;
+  const unavailable = provider === undefined || source === undefined;
+  const [options, setOptions] = useState<readonly IEventBlockParamOption[]>([]);
+  const [failed, setFailed] = useState(false);
+  const value = Array.isArray(props.value)
+    ? props.value.filter((item): item is string => typeof item === 'string')
+    : [];
+
+  useEffect((): (() => void) => {
+    let cancelled = false;
+
+    if (provider === undefined || source === undefined) {
+      setOptions([]);
+      setFailed(false);
+      return (): void => {
+        cancelled = true;
+      };
+    }
+
+    provider
+      .load({ blockType: props.blockType ?? '', paramId: props.param.id, source, path: props.path })
+      .then((result): void => {
+        if (cancelled) return;
+
+        if (!isParamOptionList(result)) {
+          setOptions([]);
+          setFailed(true);
+          return;
+        }
+
+        setOptions(result);
+        setFailed(false);
+      })
+      .catch((): void => {
+        if (cancelled) return;
+
+        setOptions([]);
+        setFailed(true);
+      });
+
+    return (): void => {
+      cancelled = true;
+    };
+  }, [provider, source, props.blockType, props.param.id, props.path]);
+
+  return (
+    <span
+      data-test-id={`event-param-multiselect-${props.path}-${props.param.id}`}
+      title={unavailable ? '宿主未提供该参数的选项来源。' : undefined}
+    >
+      <Select
+        mode="multiple"
+        size="small"
+        allowClear
+        disabled={unavailable}
+        placeholder={failed ? '选项加载失败。' : undefined}
+        style={{ width: '100%' }}
+        value={value}
+        options={options.map((option) => ({ value: option.value, label: option.label }))}
+        onChange={(next: string[]): void => props.onChange(next)}
+      />
+    </span>
   );
 }
 
@@ -437,7 +593,7 @@ function EventRefParam(props: IBlockParamProps): ReactElement {
   const options = toAuthorEventOptions(props.events ?? []);
 
   if (options.length === 0) {
-    return <Select size="small" disabled placeholder="没有可插入的事件。" />;
+    return <Select size="small" disabled placeholder="没有可插入的事件。" style={{ width: '100%' }} />;
   }
 
   return (
@@ -445,7 +601,7 @@ function EventRefParam(props: IBlockParamProps): ReactElement {
       size="small"
       showSearch
       optionFilterProp="label"
-      style={{ minWidth: 120 }}
+      style={{ width: '100%' }}
       value={typeof props.value === 'string' ? props.value : undefined}
       options={options}
       onChange={(value: string): void => props.onChange(value)}
@@ -465,7 +621,7 @@ function EventRefListParam(props: IBlockParamProps): ReactElement {
     : [];
 
   if (options.length === 0) {
-    return <Select mode="multiple" size="small" disabled placeholder="没有可插入的事件。" />;
+    return <Select mode="multiple" size="small" disabled placeholder="没有可插入的事件。" style={{ width: '100%' }} />;
   }
 
   return (
@@ -474,7 +630,7 @@ function EventRefListParam(props: IBlockParamProps): ReactElement {
       size="small"
       showSearch
       optionFilterProp="label"
-      style={{ minWidth: 120 }}
+      style={{ width: '100%' }}
       value={value}
       options={options}
       onChange={(next: string[]): void => props.onChange(next)}
@@ -509,6 +665,10 @@ function renderParamControl(props: IBlockParamProps): ReactElement {
       return <EventRefListParam {...props} />;
     case BlockParamKind.Json:
       return <JsonParam {...props} />;
+    case BlockParamKind.Color:
+      return <ColorParam {...props} />;
+    case BlockParamKind.MultiSelect:
+      return <MultiSelectParam {...props} />;
     default: {
       const exhaustive: never = props.param.kind;
       return <span>{String(exhaustive)}</span>;
@@ -517,27 +677,23 @@ function renderParamControl(props: IBlockParamProps): ReactElement {
 }
 
 /**
- * 一个参数的标签与控件；参数标签缺失时显示原始 key
+ * 一个参数的常显标签与定宽控件；宽度取 schema 配置或参数种类默认表
  * @param props 参数 props
  * @returns 参数行片段
  */
 export function BlockParam(props: IBlockParamProps): ReactElement {
+  const width = resolveParamControlWidth(props.param);
+
   return (
-    <span
-      className="eevent-block-param"
-      data-test-id={`event-block-param-${props.path}-${props.param.id}`}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
-    >
+    <span className="eevent-block-param" data-test-id={`event-block-param-${props.path}-${props.param.id}`}>
       {props.param.label === undefined ? (
-        <span className="eevent-param-key" style={{ fontFamily: 'monospace', fontSize: 12 }}>
-          {props.param.id}
-        </span>
+        <span className="eevent-param-key">{props.param.id}</span>
       ) : (
-        <span className="eevent-param-label" style={{ fontSize: 12, opacity: 0.65 }}>
-          {props.param.label}
-        </span>
+        <span className="eevent-param-label">{props.param.label}</span>
       )}
-      {renderParamControl(props)}
+      <span className="eevent-param-control" style={{ width }}>
+        {renderParamControl(props)}
+      </span>
     </span>
   );
 }

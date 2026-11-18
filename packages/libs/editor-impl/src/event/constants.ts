@@ -66,6 +66,8 @@ export const EVENT_PARAM_WIDTH_MAX = 600;
  * BlockParamKind.EventRef: 120
  * BlockParamKind.EventRefList: 160
  * BlockParamKind.Json: 160
+ * BlockParamKind.Color: 96
+ * BlockParamKind.MultiSelect: 160
  */
 export const EVENT_PARAM_DEFAULT_WIDTH: Readonly<Record<BlockParamKind, number>> = Object.freeze({
   [BlockParamKind.Bool]: 40,
@@ -78,4 +80,6 @@ export const EVENT_PARAM_DEFAULT_WIDTH: Readonly<Record<BlockParamKind, number>>
   [BlockParamKind.EventRef]: 120,
   [BlockParamKind.EventRefList]: 160,
   [BlockParamKind.Json]: 160,
+  [BlockParamKind.Color]: 96,
+  [BlockParamKind.MultiSelect]: 160,
 });
