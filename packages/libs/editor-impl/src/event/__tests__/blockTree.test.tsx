@@ -113,7 +113,9 @@ describe('积木树渲染', () => {
 
   // 树容器横向内边距 8px，内联样式与插入线的深度偏移使用同一个内容原点
   it('树容器横向内边距与插入线基准一致', () => {
-    render(<BlockTree rows={flattenEventTree([textBlock('你好')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+    render(
+      <BlockTree rows={flattenEventTree([textBlock('你好')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />,
+    );
 
     expect(screen.getByTestId('event-block-tree').style.padding).toBe('8px');
   });

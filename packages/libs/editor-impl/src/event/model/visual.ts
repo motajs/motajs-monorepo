@@ -1,5 +1,4 @@
 import {
-  EventBlockPath,
   EventSlotKind,
   EventVisualNodeKind,
   IEventBlockNode,
