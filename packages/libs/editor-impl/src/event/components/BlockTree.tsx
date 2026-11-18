@@ -544,6 +544,28 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           onDragHandleKeyDown: handleDragHandleKeyDown,
         };
 
+  // 让位位移只算一遍：前序遍历（父行先于子行）把 resolveShift 的结果按路径记下，
+  // 祖先已经整块平移时子孙记 0 —— 父块的 transform 会带着整棵子树走，再叠加就会位移翻倍
+  const draggingPath: EventBlockPath | null = drag === undefined ? null : drag.fromPath;
+  const shiftOffsets: Map<EventBlockPath, number> = new Map();
+  const shiftedAncestors: Set<EventBlockPath> = new Set();
+
+  for (let index = 0; index < props.rows.length; index++) {
+    const row = props.rows[index];
+
+    if (row.parentPath !== null && shiftedAncestors.has(row.parentPath)) {
+      shiftOffsets.set(row.path, 0);
+      shiftedAncestors.add(row.path);
+      continue;
+    }
+
+    const shift = resolveShift(drag, index);
+
+    shiftOffsets.set(row.path, shift);
+
+    if (shift !== 0) shiftedAncestors.add(row.path);
+  }
+
   // 内部逻辑永远读 treeRef；外层要看同一元素时从 props.containerRef 再拿一次
   const setTreeRef = (node: HTMLDivElement | null): void => {
     treeRef.current = node;
@@ -619,7 +641,6 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
         <Fragment>
           {visual.roots.map((block): ReactElement => {
             const index = findRowIndex(props.rows, block.path);
-            const dragging = drag !== undefined && drag.fromPath === block.path;
 
             return (
               <BlockNode
@@ -629,9 +650,11 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
                 collapsedCount={countDescendants(props.rows, index)}
                 selected={props.selectedPath === block.path}
                 selectedPath={props.selectedPath ?? null}
-                dragging={dragging}
-                shiftOffset={resolveShift(drag, index)}
-                dragHintId={dragging ? DRAG_HINT_ID : undefined}
+                dragging={draggingPath === block.path}
+                shiftOffset={shiftOffsets.get(block.path) ?? 0}
+                shiftOffsets={shiftOffsets}
+                draggingPath={draggingPath}
+                dragHintId={DRAG_HINT_ID}
                 events={props.events}
                 optionsProvider={props.optionsProvider}
                 pendingInsertType={props.pendingInsertType ?? null}

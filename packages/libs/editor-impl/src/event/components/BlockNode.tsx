@@ -385,6 +385,11 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
                   collapsed={props.collapsed}
                   selected={props.selectedPath === block.path}
                   selectedPath={props.selectedPath ?? null}
+                  shiftOffset={props.shiftOffsets?.get(block.path) ?? 0}
+                  shiftOffsets={props.shiftOffsets}
+                  draggingPath={props.draggingPath ?? null}
+                  dragging={props.draggingPath === block.path}
+                  dragHintId={props.dragHintId}
                   events={props.events}
                   optionsProvider={props.optionsProvider}
                   pendingInsertType={props.pendingInsertType ?? null}
@@ -406,35 +411,44 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
         : null}
       {props.expanded && visual.values.length > 0 ? (
         <div className="eevent-block-values">
-          {visual.values.map((value): ReactElement =>
-            value.blocks.length > 0 ? (
-              <Fragment key={value.slotId}>
-                {value.blocks.map((block): ReactElement => (
-                  <BlockNode
-                    key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
-                    visual={block}
-                    expanded={props.collapsed?.has(block.path) !== true}
-                    collapsedCount={countBlocks([block]) - 1}
-                    selected={props.selectedPath === block.path}
-                    events={props.events}
-                    optionsProvider={props.optionsProvider}
-                    pendingInsertType={props.pendingInsertType ?? null}
-                    collapsed={props.collapsed}
-                    onParamChange={props.onParamChange}
-                    onSelectRow={props.onSelectRow}
-                    onToggleCollapse={props.onToggleCollapse}
-                    onValueChange={props.onValueChange}
-                    onPickPoint={props.onPickPoint}
-                    onPickAsset={props.onPickAsset}
-                    onOpenSearch={props.onOpenSearch}
-                    onInsertAt={props.onInsertAt}
-                    onDeleteBlock={props.onDeleteBlock}
-                    onDragHandlePointerDown={props.onDragHandlePointerDown}
-                    onDragHandleKeyDown={props.onDragHandleKeyDown}
-                  />
-                ))}
-              </Fragment>
-            ) : (
+          {visual.values.map((value): ReactElement => {
+            if (value.blocks.length > 0) {
+              return (
+                <Fragment key={value.slotId}>
+                  {value.blocks.map((block): ReactElement => (
+                    <BlockNode
+                      key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
+                      visual={block}
+                      expanded={props.collapsed?.has(block.path) !== true}
+                      collapsedCount={countBlocks([block]) - 1}
+                      selected={props.selectedPath === block.path}
+                      events={props.events}
+                      optionsProvider={props.optionsProvider}
+                      pendingInsertType={props.pendingInsertType ?? null}
+                      collapsed={props.collapsed}
+                      shiftOffset={props.shiftOffsets?.get(block.path) ?? 0}
+                      shiftOffsets={props.shiftOffsets}
+                      draggingPath={props.draggingPath ?? null}
+                      dragging={props.draggingPath === block.path}
+                      dragHintId={props.dragHintId}
+                      onParamChange={props.onParamChange}
+                      onSelectRow={props.onSelectRow}
+                      onToggleCollapse={props.onToggleCollapse}
+                      onValueChange={props.onValueChange}
+                      onPickPoint={props.onPickPoint}
+                      onPickAsset={props.onPickAsset}
+                      onOpenSearch={props.onOpenSearch}
+                      onInsertAt={props.onInsertAt}
+                      onDeleteBlock={props.onDeleteBlock}
+                      onDragHandlePointerDown={props.onDragHandlePointerDown}
+                      onDragHandleKeyDown={props.onDragHandleKeyDown}
+                    />
+                  ))}
+                </Fragment>
+              );
+            }
+
+            return (
               <ValueSlot
                 key={value.slotId}
                 path={path}
@@ -444,8 +458,8 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
                 onChange={props.onValueChange}
                 onOpenSearch={props.onOpenSearch}
               />
-            ),
-          )}
+            );
+          })}
         </div>
       ) : null}
     </div>

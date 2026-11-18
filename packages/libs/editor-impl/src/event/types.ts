@@ -1179,6 +1179,10 @@ export interface IBlockNodeProps {
   readonly dragging?: boolean;
   /** 让位位移像素：正数向下、负数向上 */
   readonly shiftOffset?: number;
+  /** 每一行的让位位移按行路径查表；根行与 body / 值槽里的嵌套行共用同一份让位算法结果 */
+  readonly shiftOffsets?: ReadonlyMap<EventBlockPath, number>;
+  /** 当前被拖动的行路径；递归下传，供 body / 值槽里的子块判断自己是否正被拖动 */
+  readonly draggingPath?: EventBlockPath | null;
   /** 拖动进行时该行 `aria-describedby` 指向的隐藏说明元素 id */
   readonly dragHintId?: string;
   /** 事件引用参数的候选事件列表 */
