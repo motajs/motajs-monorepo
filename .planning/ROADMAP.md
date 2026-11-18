@@ -945,7 +945,7 @@ Plans:
   2. Phase 6 的 UAT gap `G-06-1` 关闭；原 5 项 UAT 在新界面下重新验收通过。
   3. 三包测试、typecheck、四条结构门禁、lint、format 保持全绿。
 
-**Plans:** 10/10 plans executed
+**Plans:** 10/10 plans executed；另加 10 个 UAT 修复轮计划（06.1-11…06.1-20，已规划待执行）
 
 Plans:
 **Wave 1**
@@ -987,6 +987,45 @@ Plans:
 **Wave 10** *(blocked on Wave 9 completion)*
 
 - [x] 06.1-10-PLAN.md — 演示宿主补能力 + 阶段门禁收口
+
+**UAT 修复轮（2026-11-18，gap G-06.1-1…-9）**
+
+**Fix Wave 1**
+
+- [ ] 06.1-11-PLAN.md — 决策修订 + 接口与命名（R-01…R-06、有序版面流、单侧栏、Hex/RGB；决策卡点）
+
+**Fix Wave 2**
+
+- [ ] 06.1-12-PLAN.md — 单侧栏 + 活动栏两视图（G-1）
+
+**Fix Wave 3**
+
+- [ ] 06.1-13-PLAN.md — 块内有序版面流模型与注册表校验（G-3 a/b 模型层）
+- [ ] 06.1-19-PLAN.md — 再次打开当前事件先提示保存（G-7）
+
+**Fix Wave 4**
+
+- [ ] 06.1-14-PLAN.md — 流水线渲染：值槽并入参数行、子事件按声明定位（G-3 a/b 渲染层）
+
+**Fix Wave 5**
+
+- [ ] 06.1-15-PLAN.md — 删除让位动画与死代码（G-9）
+
+**Fix Wave 6**
+
+- [ ] 06.1-16-PLAN.md — 拖入积木列表即删除（G-8）
+
+**Fix Wave 7**
+
+- [ ] 06.1-17-PLAN.md — 一次性拖拽守卫，禁止重复插入（G-6）
+
+**Fix Wave 8**
+
+- [ ] 06.1-18-PLAN.md — 颜色格式与溢出、文本控件统一、24px 分组标题、深色参数标签（G-2/G-3c/G-4/G-5）
+
+**Fix Wave 9**
+
+- [ ] 06.1-20-PLAN.md — 阶段验证文档回写（VALIDATION / VERIFICATION / UAT / INTERFACE-NAME）
 
 ### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
 
