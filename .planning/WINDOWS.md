@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 17
+open_count: 18
 waived_count: 0
 fixed_count: 4
-total_count: 21
-last_updated: 2026-11-05T12:58:21.960Z
+total_count: 22
+last_updated: 2026-11-18T02:08:35.395Z
 ---
 
 # Broken Windows Ledger
@@ -36,6 +36,7 @@ last_updated: 2026-11-05T12:58:21.960Z
 | 19 | 04.1 | fixme | packages/apps/editor-dev/src/__tests__/devHostMap.test.tsx | 480 | Plan 36 默认打开帧数角标后，map-tile- 前缀选择器命中 map-tile-frames-N，devHostMap 端到端用例断言 NaN 失败；留待 04.1-31 收口修选择器 | open |  | 2026-10-26T12:48:36.009Z |  |
 | 20 | 04.2 | deviation | packages/libs/editor-impl/src/table/tablePanel.ts |  | ExternalChangeDialog 按执行器要求挂在 TablePanelView 根上（单一面板级 conflictStore），而 PLAN 任务文本写的是 TableColumn 逐栏挂载 | open |  | 2026-10-28T16:20:31.238Z |  |
 | 21 | quick | lint-warning | packages/libs/editor-impl/src/map/__tests__/mapView.rail.test.tsx | 3 | Pre-existing unused EditorCore import warning (out of scope for 261105-sqg; lint warning only) | open |  | 2026-11-05T12:58:21.960Z |  |
+| 22 | 06.1 | deviation | packages/libs/editor-impl/src/event/components/BlockTree.tsx |  | 嵌套行的让位位移未新增：resolveShift 只用根块 shiftOffset，扩展需改 BlockNode.tsx（不在本计划文件范围） | open |  | 2026-11-18T02:08:35.395Z |  |
 
 ````json
 [
@@ -289,6 +290,18 @@ last_updated: 2026-11-05T12:58:21.960Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-05T12:58:21.960Z",
+    "resolved_at": null
+  },
+  {
+    "id": 22,
+    "kind": "deviation",
+    "phase": "06.1",
+    "file": "packages/libs/editor-impl/src/event/components/BlockTree.tsx",
+    "line": null,
+    "description": "嵌套行的让位位移未新增：resolveShift 只用根块 shiftOffset，扩展需改 BlockNode.tsx（不在本计划文件范围）",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-18T02:08:35.395Z",
     "resolved_at": null
   }
 ]

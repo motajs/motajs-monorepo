@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 6
+current_plan: 7
 status: executing
-stopped_at: Completed 06.1-05-PLAN.md
-last_updated: "2026-11-17T15:04:58.810Z"
+stopped_at: Completed 06.1-06-PLAN.md
+last_updated: "2026-11-18T02:09:15.877Z"
 last_activity: 2026-11-17
 last_activity_desc: Phase 06.1 execution started
-state_head: abdb27ff1f0555116a1fa3b4565f25cde4fb07ec
+state_head: 5ae76623bf6a2e0309f51a29adc596bf861ad86b
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 286
-  completed_plans: 279
+  completed_plans: 280
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 6
+Current Plan: 7
 Total Plans in Phase: 10
-Status: Plan 01 完成（视觉契约与命名登记已确认），等待 Plan 02 简报后的用户批准
-Next step: 简报 06.1-02-PLAN.md（类型与常量契约增量）并等待用户批准
-Last activity: 2026-11-17 — 06.1-01 完成，决策卡点通过
+Status: Plan 06 完成（槽位化拖拽与面板回调链路接通），等待 Plan 07 简报后的用户批准
+Next step: 简报 06.1-07-PLAN.md（参数控件与异步多选）并等待用户批准
+Last activity: 2026-11-18 — 06.1-06 完成，src/event 324 条全绿
 
 Progress: [██████████] 96%
 
@@ -273,6 +273,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P03 | 10 min | 2 tasks | 3 files |
 | Phase 06.1 P04 | 36 | 3 tasks | 9 files |
 | Phase 06.1 P05 | 13 | 2 tasks | 5 files |
+| Phase 06.1 P06 | 131min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -738,6 +739,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 插入行复用旧 test id（event-block-add-child-{path}-{bodyId} / event-block-slot-root），把搜索用例的改动压到最小
 - [Phase 06.1]: 06.1-05: readRuleBody 只命中选择器后紧跟 { 的规则，保留 .eevent-block-row 作前缀干扰项；新增 .eevent-block* 规则统一追加在旧段之后
 - [Phase 06.1]: 06.1-05: hover / focus-visible / aria-selected 三条交互态等价迁移到 .eevent-block，不新增类名；子块横线由 body 标签行与子块自身 border-top 提供
+- [Phase 06.1]: 指针拖拽落点改为显式槽位（parentPath/bodyId/index/depth），第二个空 body else 因此可达
+- [Phase 06.1]: 槽位矩形与 pointerY 统一用容器内容坐标，插入线复用同一数值；滚动后不偏一个滚动量
 
 ### Pending Todos
 
@@ -784,7 +787,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-17T15:03:31.881Z
-Stopped at: Completed 06.1-05-PLAN.md
+Last session: 2026-11-18T02:09:14.321Z
+Stopped at: Completed 06.1-06-PLAN.md
 Resume file: None
 Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
