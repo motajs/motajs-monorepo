@@ -480,12 +480,29 @@ function AssetParam(props: IBlockParamProps): ReactElement {
 }
 
 /**
- * 颜色参数：颜色选择器，选中后写回十六进制字符串，清空写回空串
+ * 颜色参数：颜色选择器，拖动中只更新本地预览，松手后写回十六进制字符串
  * @param props 参数 props
  * @returns 颜色参数控件
  */
 function ColorParam(props: IBlockParamProps): ReactElement {
-  const value = typeof props.value === 'string' ? props.value : undefined;
+  const committed = typeof props.value === 'string' ? props.value : '';
+  const [preview, setPreview] = useState(committed);
+
+  useEffect((): void => {
+    setPreview(committed);
+  }, [committed]);
+
+  // 拖动过程中只刷新预览；onChangeComplete 才提交一次，避免一次取色写满撤销栈
+  const handleChange = (color: IColorValue): void => {
+    setPreview(resolveColorParamValue(color));
+  };
+
+  const handleChangeComplete = (color: IColorValue): void => {
+    const next = resolveColorParamValue(color);
+
+    setPreview(next);
+    if (next !== committed) props.onChange(next);
+  };
 
   return (
     <span className="eevent-param-color" data-test-id={`event-param-color-${props.path}-${props.param.id}`}>
@@ -493,9 +510,13 @@ function ColorParam(props: IBlockParamProps): ReactElement {
         size="small"
         allowClear
         showText
-        value={value}
-        onChange={(color): void => props.onChange(resolveColorParamValue(color))}
-        onClear={(): void => props.onChange('')}
+        value={preview}
+        onChange={handleChange}
+        onChangeComplete={handleChangeComplete}
+        onClear={(): void => {
+          setPreview('');
+          if (committed !== '') props.onChange('');
+        }}
       />
     </span>
   );

@@ -244,6 +244,58 @@ describe('颜色参数', () => {
 
     expect((control.textContent ?? '').toUpperCase()).toContain('#00FF00');
   });
+
+  // 取色拖动只更新本地预览，松手才写回一次（一次手势只产生一条撤销）
+  it('取色拖动过程只预览，松手写回一次', async () => {
+    const onChange = vi.fn();
+
+    render(
+      <BlockParam
+        path="0"
+        param={{ id: 'color', kind: BlockParamKind.Color, label: '颜色' }}
+        value="#00ff00"
+        onChange={onChange}
+      />,
+    );
+
+    const trigger = document.querySelector('.ant-color-picker-trigger');
+
+    expect(trigger).not.toBeNull();
+
+    fireEvent.click(trigger!);
+
+    const panel = await waitFor((): HTMLElement => {
+      const element = document.querySelector<HTMLElement>('.ant-color-picker-select');
+
+      expect(element).not.toBeNull();
+
+      return element!;
+    });
+
+    const realRect = HTMLElement.prototype.getBoundingClientRect;
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
+      if (this.classList.contains('ant-color-picker-select')) {
+        return { x: 0, y: 0, width: 100, height: 100, top: 0, left: 0, right: 100, bottom: 100, toJSON: () => ({}) };
+      }
+
+      if (this.closest('.ant-color-picker-select') !== null) {
+        return { x: 0, y: 0, width: 10, height: 10, top: 0, left: 0, right: 10, bottom: 10, toJSON: () => ({}) };
+      }
+
+      return realRect.call(this);
+    });
+
+    fireEvent.mouseDown(panel, { pageX: 20, pageY: 20 });
+    fireEvent.mouseMove(document, { pageX: 50, pageY: 50 });
+    fireEvent.mouseMove(document, { pageX: 60, pageY: 60 });
+
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.mouseUp(document);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('多选参数', () => {
