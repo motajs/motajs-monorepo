@@ -273,6 +273,35 @@ describe('指针拖动', () => {
     expect(row.style.opacity).toBe('0.4');
   });
 
+  // 非主键按下不进入拖动态（右键不抢上下文菜单）
+  it('右键按下不进入拖动态', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={vi.fn()}
+      />,
+    );
+
+    fireEvent.pointerDown(screen.getByTestId('event-block-drag-0'), {
+      clientY: 18,
+      clientX: 0,
+      pointerId: 1,
+      button: 2,
+    });
+
+    expect(screen.getByTestId('event-block-row-0').classList.contains('eevent-block-dragging')).toBe(false);
+  });
+
   // 拖到目标块的上边界出现插入线，让位行用 translateY；松手只上报一次 onMoveBlockTo
   it('拖动到目标位置松手上报一次并清掉视觉状态', () => {
     const rows = flattenEventTree(threeTextBlocks());

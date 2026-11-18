@@ -531,7 +531,7 @@
 }
 
 .eevent-block-param {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 0 8px;
@@ -831,12 +831,6 @@
 }
 
 /* ==================== 积木参数 ==================== */
-
-.eevent-block-param {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 
 .eevent-param-key {
   color: var(--editor-muted, #656d76);

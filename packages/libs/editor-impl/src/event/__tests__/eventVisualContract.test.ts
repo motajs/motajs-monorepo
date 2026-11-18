@@ -130,6 +130,14 @@ describe('事件编辑器视觉契约', () => {
     expect(/\.eevent-search-anchor\s*\{[^}]*display:\s*none/.test(eventCss)).toBe(false);
   });
 
+  // `.eevent-block-param` 只定义一次，避免后一条规则悄悄覆盖前一条
+  it('.eevent-block-param 只有一条规则且为 inline-flex', () => {
+    const ruleCount = eventCss.split('\n').filter((line): boolean => line.startsWith('.eevent-block-param {')).length;
+
+    expect(ruleCount).toBe(1);
+    expect(readRuleBody('.eevent-block-param')).toContain('display: inline-flex');
+  });
+
   // 参数输入框与失效态样式落地，颜色只走变量链
   it('参数输入框与失效态样式落地且颜色走变量', () => {
     const input = readRuleBody('.eevent-param-input');

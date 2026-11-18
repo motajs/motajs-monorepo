@@ -358,6 +358,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
    * @param path 被拖动子树的根路径
    */
   const handleDragHandlePointerDown = (event: PointerEvent<HTMLElement>, path: EventBlockPath): void => {
+    if (event.button !== 0) return;
     if (props.onMoveBlockTo === undefined) return;
 
     const container = treeRef.current;
@@ -551,8 +552,11 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     props.onMoveBlock(path, toIndex, toDepth);
 
     const movedIndex = movedRows.findIndex((candidate) => candidate.node === row.node);
+    const movedEntry = movedRows[movedIndex];
 
-    setAnnounce(`已移动到第 ${movedIndex + 1} 项，第 ${movedRows[movedIndex].depth + 1} 级`);
+    if (movedEntry === undefined) return;
+
+    setAnnounce(`已移动到第 ${movedIndex + 1} 项，第 ${movedEntry.depth + 1} 级`);
   };
 
   const visual = buildEventVisualTree(props.rows, props.schemas);
