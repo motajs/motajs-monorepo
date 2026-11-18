@@ -320,6 +320,34 @@ describe('多选参数', () => {
     });
   });
 
+  // provider 同步抛错时不击穿渲染，降级为空候选并禁用
+  it('provider 同步抛错时降级为禁用状态', async () => {
+    const load = vi.fn((): Promise<readonly IEventBlockParamOption[]> => {
+      throw new Error('sync boom');
+    });
+    const provider: IEventParamOptionsProvider = { load };
+
+    expect(() =>
+      render(
+        <BlockParam
+          path="0"
+          param={{ id: 'tags', kind: BlockParamKind.MultiSelect, label: '标签', optionsSource: 'demo' }}
+          value={[]}
+          onChange={vi.fn()}
+          optionsProvider={provider}
+        />,
+      ),
+    ).not.toThrow();
+
+    const control = screen.getByTestId('event-param-multiselect-0-tags');
+
+    await waitFor((): void => {
+      expect(control.getAttribute('title')).toContain('选项加载失败');
+    });
+
+    expect(control.querySelector('.ant-select')?.className).toContain('ant-select-disabled');
+  });
+
   // 卸载后到达的选项结果被丢弃，不产生状态更新告警
   it('卸载后到达的选项结果被丢弃', async () => {
     let settle: (value: readonly IEventBlockParamOption[]) => void = () => {};

@@ -527,9 +527,15 @@ function MultiSelectParam(props: IBlockParamProps): ReactElement {
       };
     }
 
-    provider
-      .load({ blockType: props.blockType ?? '', paramId: props.param.id, source, path: props.path })
-      .then((result): void => {
+    const run = async (): Promise<void> => {
+      try {
+        const result = await provider.load({
+          blockType: props.blockType ?? '',
+          paramId: props.param.id,
+          source,
+          path: props.path,
+        });
+
         if (cancelled) return;
 
         if (!isParamOptionList(result)) {
@@ -540,13 +546,15 @@ function MultiSelectParam(props: IBlockParamProps): ReactElement {
 
         setOptions(result);
         setFailed(false);
-      })
-      .catch((): void => {
+      } catch {
         if (cancelled) return;
 
         setOptions([]);
         setFailed(true);
-      });
+      }
+    };
+
+    void run();
 
     return (): void => {
       cancelled = true;
@@ -556,13 +564,13 @@ function MultiSelectParam(props: IBlockParamProps): ReactElement {
   return (
     <span
       data-test-id={`event-param-multiselect-${props.path}-${props.param.id}`}
-      title={unavailable ? '宿主未提供该参数的选项来源。' : undefined}
+      title={unavailable ? '宿主未提供该参数的选项来源。' : failed ? '选项加载失败。' : undefined}
     >
       <Select
         mode="multiple"
         size="small"
         allowClear
-        disabled={unavailable}
+        disabled={unavailable || failed}
         placeholder={failed ? '选项加载失败。' : undefined}
         style={{ width: '100%' }}
         value={value}
