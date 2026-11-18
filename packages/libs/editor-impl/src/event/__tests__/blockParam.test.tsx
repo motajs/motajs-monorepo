@@ -249,7 +249,7 @@ describe('颜色参数', () => {
   it('取色拖动过程只预览，松手写回一次', async () => {
     const onChange = vi.fn();
 
-    render(
+    const { baseElement } = render(
       <BlockParam
         path="0"
         param={{ id: 'color', kind: BlockParamKind.Color, label: '颜色' }}
@@ -258,14 +258,14 @@ describe('颜色参数', () => {
       />,
     );
 
-    const trigger = document.querySelector('.ant-color-picker-trigger');
+    const trigger = baseElement.querySelector('.ant-color-picker-trigger');
 
     expect(trigger).not.toBeNull();
 
     fireEvent.click(trigger!);
 
     const panel = await waitFor((): HTMLElement => {
-      const element = document.querySelector<HTMLElement>('.ant-color-picker-select');
+      const element = baseElement.querySelector<HTMLElement>('.ant-color-picker-select');
 
       expect(element).not.toBeNull();
 
@@ -287,12 +287,12 @@ describe('颜色参数', () => {
     });
 
     fireEvent.mouseDown(panel, { pageX: 20, pageY: 20 });
-    fireEvent.mouseMove(document, { pageX: 50, pageY: 50 });
-    fireEvent.mouseMove(document, { pageX: 60, pageY: 60 });
+    fireEvent.mouseMove(baseElement, { pageX: 50, pageY: 50 });
+    fireEvent.mouseMove(baseElement, { pageX: 60, pageY: 60 });
 
     expect(onChange).not.toHaveBeenCalled();
 
-    fireEvent.mouseUp(document);
+    fireEvent.mouseUp(baseElement);
 
     expect(onChange).toHaveBeenCalledTimes(1);
   });
