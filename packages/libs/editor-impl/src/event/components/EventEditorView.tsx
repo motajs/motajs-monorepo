@@ -125,6 +125,9 @@ function renderContent(state: IEventPanelViewState, props: IEventEditorViewProps
       onPickAsset={props.onPickAsset}
       onOpenSearch={props.onOpenSearch}
       onMoveBlock={props.onMoveBlock}
+      onMoveBlockTo={props.onMoveBlockTo}
+      onInsertAt={props.onInsertAt}
+      optionsProvider={props.optionsProvider}
       onDeleteBlock={props.onDeleteBlock}
     />
   );

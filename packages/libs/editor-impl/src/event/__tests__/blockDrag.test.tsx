@@ -25,6 +25,16 @@ interface IRowLayout {
   readonly height: number;
 }
 
+/** 测试里用的一条槽位布局：data-test-id 与上下沿 */
+interface ISlotLayout {
+  /** 槽位元素的 data-test-id */
+  readonly testId: string;
+  /** 槽位上沿（容器内容坐标） */
+  readonly top: number;
+  /** 槽位下沿（容器内容坐标） */
+  readonly bottom: number;
+}
+
 interface IRectLike {
   /** 左上角横坐标 */
   readonly x: number;
@@ -77,12 +87,15 @@ function makeDomRect(top: number, bottom: number): DOMRect {
 }
 
 /**
- * 按行布局给树容器与每行一个递增矩形；行首留 8px 内边距
+ * 按行布局给树容器、每行与槽位一个矩形；行首留 8px 内边距，容器的 scrollTop 从每个矩形上扣掉
  * @param layout 行路径与高度
+ * @param slots 槽位元素的 data-test-id 与上下沿；未列出的槽位贴在最后一行之后
  */
-function stubRects(layout: readonly IRowLayout[]): void {
+function stubRects(layout: readonly IRowLayout[], slots: readonly ISlotLayout[] = []): void {
   const indexByPath = new Map<string, number>(layout.map((row, index) => [row.path, index]));
   const tops: number[] = [];
+  const slotTops = new Map<string, number>();
+  const slotBottoms = new Map<string, number>();
   let cursor = 8;
 
   for (const row of layout) {
@@ -90,19 +103,37 @@ function stubRects(layout: readonly IRowLayout[]): void {
     cursor += row.height;
   }
 
-  const containerBottom = cursor + 8;
+  const rowsEnd = cursor;
+
+  for (const slot of slots) {
+    slotTops.set(slot.testId, slot.top);
+    slotBottoms.set(slot.testId, slot.bottom);
+  }
+
+  const containerBottom = Math.max(rowsEnd + 8, ...slots.map((slot) => slot.bottom + 8));
 
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
     const testId = this.getAttribute('data-test-id') ?? '';
 
     if (testId === 'event-block-tree') return makeDomRect(0, containerBottom);
 
+    const scrollTop = this.closest('.eevent-tree')?.scrollTop ?? 0;
     const match = /^event-block-row-(.+)$/.exec(testId);
 
     if (match !== null) {
       const index = indexByPath.get(match[1]);
 
-      if (index !== undefined) return makeDomRect(tops[index], tops[index] + layout[index].height);
+      if (index !== undefined) {
+        const top = tops[index] - scrollTop;
+
+        return makeDomRect(top, top + layout[index].height);
+      }
+    }
+
+    if (this.classList.contains('eevent-slot')) {
+      const top = (slotTops.get(testId) ?? rowsEnd) - scrollTop;
+
+      return makeDomRect(top, (slotBottoms.get(testId) ?? rowsEnd) - scrollTop);
     }
 
     return makeDomRect(0, 0);
@@ -224,7 +255,15 @@ describe('指针拖动', () => {
       { path: '1', height: 24 },
       { path: '2', height: 24 },
     ]);
-    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={vi.fn()} />);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={vi.fn()}
+      />,
+    );
 
     fireEvent.pointerDown(screen.getByTestId('event-block-drag-0'), { clientY: 18, clientX: 0, pointerId: 1 });
 
@@ -234,10 +273,11 @@ describe('指针拖动', () => {
     expect(row.style.opacity).toBe('0.4');
   });
 
-  // 拖到行下方出现插入线，让位行用 translateY；松手只上报一次 onMoveBlock
+  // 拖到目标块的上边界出现插入线，让位行用 translateY；松手只上报一次 onMoveBlockTo
   it('拖动到目标位置松手上报一次并清掉视觉状态', () => {
     const rows = flattenEventTree(threeTextBlocks());
     const onMoveBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
     const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
 
     stubRects([
@@ -245,7 +285,15 @@ describe('指针拖动', () => {
       { path: '1', height: 24 },
       { path: '2', height: 24 },
     ]);
-    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={onMoveBlock} />);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={onMoveBlock}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
 
     fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
     fireEvent.pointerMove(handle(), { clientY: 56, clientX: 0, pointerId: 1 });
@@ -255,8 +303,9 @@ describe('指针拖动', () => {
 
     fireEvent.pointerUp(handle(), { clientY: 56, clientX: 0, pointerId: 1 });
 
-    expect(onMoveBlock).toHaveBeenCalledTimes(1);
-    expect(onMoveBlock).toHaveBeenCalledWith('0', 2, 0);
+    expect(onMoveBlockTo).toHaveBeenCalledTimes(1);
+    expect(onMoveBlockTo).toHaveBeenCalledWith('0', { parentPath: null, bodyId: null, index: 2, depth: 0 });
+    expect(onMoveBlock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
     expect(screen.getByTestId('event-block-row-0').classList.contains('eevent-block-dragging')).toBe(false);
   });
@@ -268,6 +317,7 @@ describe('指针拖动', () => {
       textBlock('y'),
     ]);
     const onMoveBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
     const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
 
     stubRects([
@@ -275,7 +325,15 @@ describe('指针拖动', () => {
       { path: '0.0', height: 24 },
       { path: '1', height: 24 },
     ]);
-    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={onMoveBlock} />);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={onMoveBlock}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
 
     fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
     fireEvent.pointerMove(handle(), { clientY: 30, clientX: 24, pointerId: 1 });
@@ -285,40 +343,57 @@ describe('指针拖动', () => {
     fireEvent.pointerUp(handle(), { clientY: 30, clientX: 24, pointerId: 1 });
 
     expect(onMoveBlock).not.toHaveBeenCalled();
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
   });
 
   // 原地松手视为无变化，不写模型
   it('原地松手不写模型', () => {
     const rows = flattenEventTree(threeTextBlocks());
-    const onMoveBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
 
     stubRects([
       { path: '0', height: 24 },
       { path: '1', height: 24 },
       { path: '2', height: 24 },
     ]);
-    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={onMoveBlock} />);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
 
     const handle = screen.getByTestId('event-block-drag-0');
 
     fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
     fireEvent.pointerUp(handle, { clientY: 18, clientX: 0, pointerId: 1 });
 
-    expect(onMoveBlock).not.toHaveBeenCalled();
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
   });
 
-  // pointercancel 取消拖动，不写模型
+  // 指针被系统取消后松手不写模型
   it('pointercancel 取消拖动', () => {
     const rows = flattenEventTree(threeTextBlocks());
-    const onMoveBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
 
     stubRects([
       { path: '0', height: 24 },
       { path: '1', height: 24 },
       { path: '2', height: 24 },
     ]);
-    render(<BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={onMoveBlock} />);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
 
     const handle = screen.getByTestId('event-block-drag-0');
 
@@ -327,7 +402,106 @@ describe('指针拖动', () => {
     fireEvent.pointerCancel(screen.getByTestId('event-block-tree'), { pointerId: 1 });
     fireEvent.pointerUp(handle, { clientY: 56, clientX: 0, pointerId: 1 });
 
-    expect(onMoveBlock).not.toHaveBeenCalled();
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+  });
+
+  // 指针拖出容器上下边界后松手不写模型
+  it('拖出容器松手不写模型', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onMoveBlockTo = vi.fn();
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
+
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: -20, clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: -20, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+  });
+
+  // 拖动中按 Escape 取消，松手不写模型
+  it('Escape 取消拖动', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onMoveBlockTo = vi.fn();
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
+
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 56, clientX: 0, pointerId: 1 });
+    fireEvent.keyDown(screen.getByTestId('event-block-tree'), { key: 'Escape' });
+    fireEvent.pointerUp(handle, { clientY: 56, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+  });
+
+  // 滚动后指针位置与槽位矩形仍用同一个原点：内容坐标 [120, 144] 的槽位在 scrollTop=100 时命中
+  it('滚动后仍命中同一槽位', () => {
+    const rows = flattenEventTree([textBlock('A'), textBlock('B'), textBlock('C'), textBlock('D'), textBlock('E')]);
+    const onMoveBlockTo = vi.fn();
+
+    stubRects(
+      [
+        { path: '0', height: 24 },
+        { path: '1', height: 24 },
+        { path: '2', height: 24 },
+        { path: '3', height: 24 },
+        { path: '4', height: 24 },
+      ],
+      [{ testId: 'event-block-slot-root', top: 120, bottom: 144 }],
+    );
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
+
+    const tree = screen.getByTestId('event-block-tree');
+
+    Object.defineProperty(tree, 'scrollTop', { configurable: true, writable: true, value: 100 });
+
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 22, clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 22, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlockTo).toHaveBeenCalledTimes(1);
+    expect(onMoveBlockTo).toHaveBeenCalledWith('0', { parentPath: null, bodyId: null, index: 5, depth: 0 });
   });
 
   // 自动滚动在拖动时请求动画帧，卸载后取消
@@ -343,7 +517,13 @@ describe('指针拖动', () => {
     ]);
 
     const { unmount } = render(
-      <BlockTree rows={rows} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} onMoveBlock={vi.fn()} />,
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={vi.fn()}
+      />,
     );
     const handle = screen.getByTestId('event-block-drag-0');
 
@@ -557,10 +737,13 @@ describe('真实面板拖动', () => {
     const panel = created;
 
     await panel.initialize();
-    stubRects([
-      { path: '0', height: 24 },
-      { path: '1', height: 24 },
-    ]);
+    stubRects(
+      [
+        { path: '0', height: 24 },
+        { path: '1', height: 24 },
+      ],
+      [{ testId: 'event-block-add-child-1-body', top: 56, bottom: 80 }],
+    );
     render(createElement(panel.render()));
 
     const handle = screen.getByTestId('event-block-drag-0');
@@ -574,5 +757,60 @@ describe('真实面板拖动', () => {
 
     expect(countRows()).toBe(before);
     expect(screen.queryByTestId('event-block-row-0.0')).not.toBeNull();
+  });
+
+  // 拖进条件块第二个空 body（else）：整条回调链路下 else 也必须是可达落点
+  it('拖进第二个空 body 时块落在 else 下', async () => {
+    const registry = new BlockRegistry();
+
+    registry.registerPack({ id: 'test', version: 1, blocks: EVENT_TEST_SCHEMAS });
+
+    const initial = {
+      version: EVENT_NEUTRAL_VERSION,
+      trigger: 'on-enter',
+      blocks: [{ type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} }, textBlock('A')],
+    };
+    const port = createFakeEventSetPort([{ id: 'custom-3', trigger: 'on-enter', data: initial }]);
+    const type = createEventPanelType({ registry, eventSet: port, translator: createFakeTranslator() });
+    const created = type.create({
+      context: createFakeContext(),
+      instanceId: 'panel-3',
+      openParam: { target: { eventId: 'custom-3' } },
+    });
+
+    if (!(created instanceof EventPanel)) throw new Error('事件面板工厂未返回 EventPanel');
+
+    const panel = created;
+
+    await panel.initialize();
+    stubRects(
+      [
+        { path: '0', height: 24 },
+        { path: '1', height: 24 },
+      ],
+      [
+        { testId: 'event-block-add-child-0-then', top: 56, bottom: 80 },
+        { testId: 'event-block-add-child-0-else', top: 80, bottom: 104 },
+        { testId: 'event-block-slot-root', top: 104, bottom: 128 },
+      ],
+    );
+    render(createElement(panel.render()));
+
+    const handle = screen.getByTestId('event-block-drag-1');
+
+    fireEvent.pointerDown(handle, { clientY: 40, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 90, clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 90, clientX: 0, pointerId: 1 });
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('custom-3');
+    const parsed = JSON.parse(String(record?.data)) as { blocks: readonly IEventBlockNode[] };
+
+    expect(parsed.blocks).toHaveLength(1);
+    expect(parsed.blocks[0].bodies.else.map((block) => block.params.text)).toEqual(['A']);
+    expect(parsed.blocks[0].bodies.then).toHaveLength(0);
   });
 });

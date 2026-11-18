@@ -1,19 +1,37 @@
 import { Button } from 'antd';
 import { Fragment, KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
-import { EVENT_AUTO_SCROLL_EDGE, EVENT_AUTO_SCROLL_STEP, EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
-import { buildEventVisualTree, computeEventDropTarget, flattenEventTree, moveEventBlock } from '../model';
-import { EventBlockPath, EventSearchAnchorKind, IBlockTreeProps, IEventBlockNode, IEventFlattenedRow } from '../types';
+import { EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
+import {
+  buildEventVisualTree,
+  flattenEventTree,
+  isEventSlotTargetValid,
+  moveEventBlock,
+  moveEventBlockTo,
+  resolveAutoScrollDelta,
+  resolveEventSlotDropTarget,
+} from '../model';
+import {
+  EventBlockPath,
+  EventSearchAnchorKind,
+  IBlockTreeProps,
+  IEventBlockNode,
+  IEventFlattenedRow,
+  IEventSlotRect,
+  IEventSlotTarget,
+  IEventVisualBlock,
+  IEventVisualTree,
+} from '../types';
 import { BlockInsertRow } from './BlockInsertRow';
 import { BlockNode } from './BlockNode';
 
 // 积木树：唯一滚动容器，按视觉行模型递归渲染嵌套块容器；折叠集合只属于视图，不写模型、不进撤销。
-// 拖动几何全部交给纯函数 computeEventDropTarget；本组件只负责指针捕获、插入线、让位动画、自动滚动与键盘重排。
+// 拖动落点全部交给纯函数 resolveEventSlotDropTarget：本组件只负责测量槽位矩形、指针捕获、插入线、让位动画、自动滚动与键盘重排。
 
 /** 拖出树容器上下边界的容差（像素） */
 const DRAG_OUT_TOLERANCE = 2;
 
-/** 树容器顶部内边距（像素），插入线定位时补偿它 */
-const TREE_PADDING_TOP = 8;
+/** 块行元素的 data-test-id 前缀，用来从 DOM 反查路径 */
+const ROW_TEST_ID_PREFIX = 'event-block-row-';
 
 /** 拖动说明元素的稳定 id */
 const DRAG_HINT_ID = 'event-block-drag-hint';
@@ -31,18 +49,38 @@ interface IEventDragState {
   readonly rowHeights: readonly number[];
   /** 被拖动子树的总高度 */
   readonly subtreeHeight: number;
-  /** 第一行相对滚动内容顶部的偏移 */
-  readonly firstRowTop: number;
-  /** 当前目标插入下标 */
+  /** 拖动开始时测好的槽位矩形；坐标与 pointerY 同源（容器内容坐标） */
+  readonly rects: readonly IEventSlotRect[];
+  /** 当前命中的落点；未命中时为 null */
+  readonly target: IEventSlotTarget | null;
+  /** 让位动画用的压平行下标 */
   readonly insertIndex: number;
   /** 当前目标深度 */
   readonly insertDepth: number;
-  /** 当前插入线相对第一行顶部的累计位置 */
+  /** 插入线在容器内容坐标里的纵向位置 */
   readonly insertTop: number;
   /** 当前落点是否合法 */
   readonly valid: boolean;
   /** 指针已拖出树容器时为 true，松手不写模型 */
   readonly cancelled: boolean;
+}
+
+interface IVisualRowIndexEntry {
+  /** 该行对应的视觉块 */
+  readonly block: IEventVisualBlock;
+  /** 该行在压平行里的下标 */
+  readonly rowIndex: number;
+  /** 该行子树（含自身）的行数 */
+  readonly subtreeSize: number;
+}
+
+interface IEventDragTarget {
+  /** 命中的落点；未命中为 null */
+  readonly target: IEventSlotTarget | null;
+  /** 命中的槽位矩形；未命中为 undefined */
+  readonly rect: IEventSlotRect | undefined;
+  /** 落点是否合法 */
+  readonly valid: boolean;
 }
 
 interface IRowKeyCounter {
@@ -141,21 +179,166 @@ function measureRowHeights(container: HTMLElement, rows: readonly IEventFlattene
 }
 
 /**
- * 测量第一行相对滚动内容顶部的偏移
- * @param container 树滚动容器
- * @param rows 完整压平行
- * @returns 第一行顶部偏移；没有行或测不到时回退到默认内边距
+ * 给一段同一层的视觉块按压平顺序编号，并把每块的行号与子树行数记进索引
+ * @param blocks 同一层的视觉块
+ * @param startIndex 这一段第一个块的行下标
+ * @param indexes 路径到行号 / 子树行数的索引，就地写入
+ * @returns 这一段之后的下一个行下标
  */
-function resolveFirstRowTop(container: HTMLElement, rows: readonly IEventFlattenedRow[]): number {
-  const first = rows[0];
+function indexVisualBlocks(
+  blocks: readonly IEventVisualBlock[],
+  startIndex: number,
+  indexes: Map<EventBlockPath, IVisualRowIndexEntry>,
+): number {
+  let cursor = startIndex;
 
-  if (first === undefined) return TREE_PADDING_TOP;
+  for (const block of blocks) cursor = indexVisualBlock(block, cursor, indexes);
 
-  const element = container.querySelector<HTMLElement>(`[data-test-id="event-block-row-${first.path}"]`);
+  return cursor;
+}
 
-  if (element === null) return TREE_PADDING_TOP;
+/**
+ * 给单个视觉块编号，再递归编号它的 body 子块与值槽子块（顺序与压平行一致）
+ * @param block 视觉块
+ * @param startIndex 该块自己的行下标
+ * @param indexes 路径到行号 / 子树行数的索引，就地写入
+ * @returns 该块整棵子树之后的下一个行下标
+ */
+function indexVisualBlock(
+  block: IEventVisualBlock,
+  startIndex: number,
+  indexes: Map<EventBlockPath, IVisualRowIndexEntry>,
+): number {
+  let cursor = startIndex + 1;
 
-  return element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+  for (const body of block.bodies) cursor = indexVisualBlocks(body.blocks, cursor, indexes);
+  for (const value of block.values) cursor = indexVisualBlocks(value.blocks, cursor, indexes);
+
+  indexes.set(block.path, { block, rowIndex: startIndex, subtreeSize: cursor - startIndex });
+
+  return cursor;
+}
+
+/**
+ * 算一条槽位在压平行里的下标，只给让位动画用：body 槽取该 body 第 index 个子块的行号，
+ * 没有第 index 个子块时取最后一个子块的后一行，空 body 取父块子树结束的下一行
+ * @param target 槽位落点
+ * @param indexes 路径到行号 / 子树行数的索引
+ * @param rowCount 整棵树的压平行行数
+ * @returns 压平行下标
+ */
+function resolveSlotRowIndex(
+  target: IEventSlotTarget,
+  indexes: ReadonlyMap<EventBlockPath, IVisualRowIndexEntry>,
+  rowCount: number,
+): number {
+  if (target.parentPath === null) return rowCount;
+
+  const parent = indexes.get(target.parentPath);
+
+  if (parent === undefined) return rowCount;
+
+  const body = parent.block.bodies.find((candidate) => candidate.bodyId === target.bodyId);
+  if (body === undefined) return parent.rowIndex + parent.subtreeSize;
+
+  const child = body.blocks[target.index];
+
+  if (child !== undefined) {
+    const entry = indexes.get(child.path);
+
+    if (entry !== undefined) return entry.rowIndex;
+  }
+
+  const last = body.blocks[body.blocks.length - 1];
+
+  if (last !== undefined) {
+    const entry = indexes.get(last.path);
+
+    if (entry !== undefined) return entry.rowIndex + entry.subtreeSize;
+  }
+
+  return parent.rowIndex + parent.subtreeSize;
+}
+
+/**
+ * 收集容器里全部落点的矩形：每条 `.eevent-slot` 一条，每个块的「插到它之前」再一条。
+ * 所有 top / bottom 都换算成容器内容坐标（视口坐标减去容器上沿、加回 scrollTop），与 handlePointerMove 里的 pointerY 同一个原点
+ * @param container 树滚动容器
+ * @param visual 当前视觉行模型
+ * @returns 按 top 升序排列的槽位矩形
+ */
+function collectSlotRects(container: HTMLElement, visual: IEventVisualTree): readonly IEventSlotRect[] {
+  const containerRect = container.getBoundingClientRect();
+  const scrollTop = container.scrollTop;
+  const indexes = new Map<EventBlockPath, IVisualRowIndexEntry>();
+  let rowCount = 0;
+
+  for (const root of visual.roots) rowCount = indexVisualBlock(root, rowCount, indexes);
+
+  const rects: IEventSlotRect[] = [];
+
+  for (const element of container.querySelectorAll<HTMLElement>('.eevent-slot[data-insert-parent]')) {
+    const elementRect = element.getBoundingClientRect();
+    const target: IEventSlotTarget = {
+      parentPath: element.getAttribute('data-insert-parent') || null,
+      bodyId: element.getAttribute('data-insert-body') || null,
+      index: Number(element.getAttribute('data-insert-index') ?? ''),
+      depth: Number(element.getAttribute('data-insert-depth') ?? ''),
+    };
+
+    rects.push({
+      target,
+      top: elementRect.top - containerRect.top + scrollTop,
+      bottom: elementRect.bottom - containerRect.top + scrollTop,
+      rowIndex: resolveSlotRowIndex(target, indexes, rowCount),
+    });
+  }
+
+  for (const element of container.querySelectorAll<HTMLElement>('[data-test-id^="event-block-row-"]')) {
+    const path = (element.getAttribute('data-test-id') ?? '').slice(ROW_TEST_ID_PREFIX.length);
+    const entry = indexes.get(path);
+
+    if (entry === undefined) continue;
+
+    const top = element.getBoundingClientRect().top - containerRect.top + scrollTop;
+
+    rects.push({
+      target: {
+        parentPath: entry.block.parentPath,
+        bodyId: entry.block.bodyId,
+        index: entry.block.indexInParent,
+        depth: entry.block.depth,
+      },
+      top,
+      bottom: top,
+      rowIndex: entry.rowIndex,
+    });
+  }
+
+  return rects.sort((left, right) => left.top - right.top);
+}
+
+/**
+ * 按指针位置算出当前落点、命中的槽位矩形与合法性
+ * @param rects 拖动开始时测好的槽位矩形（容器内容坐标）
+ * @param pointerY 指针的容器内容坐标
+ * @param blocks 根块数组
+ * @param fromPath 被拖动子树的路径
+ * @returns 落点、矩形与合法性；没有命中任何矩形时落点为 null
+ */
+function resolveDragTarget(
+  rects: readonly IEventSlotRect[],
+  pointerY: number,
+  blocks: readonly IEventBlockNode[],
+  fromPath: EventBlockPath,
+): IEventDragTarget {
+  const target = resolveEventSlotDropTarget(rects, pointerY);
+
+  if (target === null) return { target: null, rect: undefined, valid: false };
+
+  const rect = rects.find((candidate) => candidate.target === target);
+
+  return { target, rect, valid: isEventSlotTargetValid(blocks, fromPath, target) };
 }
 
 /**
@@ -244,7 +427,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     });
   };
 
-  // 自动滚动帧：拖动期间每帧检查指针是否贴近上下边缘，贴近则滚动固定像素
+  // 自动滚动帧：拖动期间每帧检查指针是否贴近上下边缘，贴近则按纯函数给的增量滚动
   const runAutoScrollFrame = (): void => {
     autoScrollRef.current = undefined;
 
@@ -253,10 +436,9 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     if (!draggingRef.current || container === null) return;
 
     const rect = container.getBoundingClientRect();
-    const pointerY = pointerClientYRef.current;
+    const delta = resolveAutoScrollDelta(rect.top, rect.bottom, pointerClientYRef.current);
 
-    if (pointerY < rect.top + EVENT_AUTO_SCROLL_EDGE) container.scrollTop -= EVENT_AUTO_SCROLL_STEP;
-    else if (pointerY > rect.bottom - EVENT_AUTO_SCROLL_EDGE) container.scrollTop += EVENT_AUTO_SCROLL_STEP;
+    if (delta !== 0) container.scrollTop += delta;
 
     autoScrollRef.current = requestAnimationFrame(runAutoScrollFrame);
   };
@@ -288,12 +470,12 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   }, []);
 
   /**
-   * 从拖拽手柄按下指针：仅手柄可发起，捕获指针并记录起点几何
+   * 从拖拽手柄按下指针：仅手柄可发起，捕获指针并记录起点几何与全部槽位矩形
    * @param event 指针按下事件
    * @param path 被拖动子树的根路径
    */
   const handleDragHandlePointerDown = (event: PointerEvent<HTMLElement>, path: EventBlockPath): void => {
-    if (props.onMoveBlock === undefined) return;
+    if (props.onMoveBlockTo === undefined) return;
 
     const container = treeRef.current;
     const fromIndex = findRowIndex(props.rows, path);
@@ -302,10 +484,12 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
     const rowHeights = measureRowHeights(container, props.rows);
     const subtreeEnd = resolveSubtreeEnd(props.rows, fromIndex);
-    const firstRowTop = resolveFirstRowTop(container, props.rows);
+    const visual = buildEventVisualTree(props.rows, props.schemas);
+    const rects = collectSlotRects(container, visual);
+    const blocks = resolveRootBlocks(props.rows);
     const rect = container.getBoundingClientRect();
-    const pointerY = event.clientY - rect.top + container.scrollTop - firstRowTop;
-    const target = computeEventDropTarget(props.rows, rowHeights, pointerY, event.clientX, rect.left, path);
+    const pointerY = event.clientY - rect.top + container.scrollTop;
+    const hit = resolveDragTarget(rects, pointerY, blocks, path);
     let subtreeHeight = 0;
 
     for (let cursor = fromIndex; cursor < subtreeEnd; cursor++) subtreeHeight += rowHeights[cursor];
@@ -321,18 +505,19 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       rootDepth: props.rows[fromIndex].depth,
       rowHeights,
       subtreeHeight,
-      firstRowTop,
-      insertIndex: target.index,
-      insertDepth: target.depth,
-      insertTop: target.top,
-      valid: target.valid,
+      rects,
+      target: hit.target,
+      insertIndex: hit.rect?.rowIndex ?? fromIndex,
+      insertDepth: hit.target?.depth ?? props.rows[fromIndex].depth,
+      insertTop: hit.rect?.top ?? 0,
+      valid: hit.valid,
       cancelled: false,
     });
     startAutoScroll();
   };
 
   /**
-   * 拖动中：重算目标下标 / 深度 / 插入线位置；拖出容器则标记取消
+   * 拖动中：按同一原点换算指针位置，重算落点 / 让位下标 / 插入线位置；拖出容器则标记取消
    * @param event 指针移动事件
    */
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
@@ -353,43 +538,38 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       return;
     }
 
-    const pointerY = event.clientY - rect.top + container.scrollTop - drag.firstRowTop;
-    const target = computeEventDropTarget(
-      props.rows,
-      drag.rowHeights,
-      pointerY,
-      event.clientX,
-      rect.left,
-      drag.fromPath,
-    );
+    const pointerY = event.clientY - rect.top + container.scrollTop;
+    const hit = resolveDragTarget(drag.rects, pointerY, resolveRootBlocks(props.rows), drag.fromPath);
 
     setDrag({
       ...drag,
-      insertIndex: target.index,
-      insertDepth: target.depth,
-      insertTop: target.top,
-      valid: target.valid,
+      target: hit.target,
+      insertIndex: hit.rect?.rowIndex ?? drag.insertIndex,
+      insertDepth: hit.target?.depth ?? drag.insertDepth,
+      insertTop: hit.rect?.top ?? drag.insertTop,
+      valid: hit.valid,
     });
     startAutoScroll();
   };
 
-  // 松手：非法 / 原地不动 / 行数不守恒都不写模型，其余只上报一次 onMoveBlock
+  // 松手：取消 / 未命中 / 非法 / 原地不动都不写模型，其余只上报一次 onMoveBlockTo
   const handlePointerUp = (): void => {
     if (drag === undefined) return;
 
     stopAutoScroll();
     draggingRef.current = false;
+
+    const target = drag.target;
+
     setDrag(undefined);
 
-    if (drag.cancelled) return;
+    if (drag.cancelled || target === null || !drag.valid) return;
 
     const blocks = resolveRootBlocks(props.rows);
-    const moved = moveEventBlock(blocks, drag.fromPath, drag.insertIndex, drag.insertDepth);
 
-    if (moved === blocks) return;
-    if (flattenEventTree(moved).length !== props.rows.length) return;
+    if (moveEventBlockTo(blocks, drag.fromPath, target) === blocks) return;
 
-    props.onMoveBlock?.(drag.fromPath, drag.insertIndex, drag.insertDepth);
+    props.onMoveBlockTo?.(drag.fromPath, target);
   };
 
   // 指针被系统取消：清掉视觉状态，不写模型
@@ -494,7 +674,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
   const visual = buildEventVisualTree(props.rows, props.schemas);
   const pointerHandlers =
-    props.onMoveBlock === undefined
+    props.onMoveBlock === undefined && props.onMoveBlockTo === undefined
       ? undefined
       : {
           onDragHandlePointerDown: handleDragHandlePointerDown,
@@ -608,7 +788,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           />
         </Fragment>
       )}
-      {drag === undefined || drag.cancelled ? null : (
+      {drag === undefined || drag.cancelled || drag.target === null ? null : (
         <div
           className="eevent-block-insert"
           data-test-id="event-block-insert"
@@ -616,7 +796,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           style={{
             position: 'absolute',
             left: drag.insertDepth * EVENT_INDENT_STEP + 8,
-            top: drag.insertTop + drag.firstRowTop,
+            top: drag.insertTop,
             right: 8,
             height: 2,
             background: drag.valid ? 'var(--editor-accent, #1677ff)' : 'var(--editor-muted, #8f959e)',

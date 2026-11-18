@@ -16,6 +16,7 @@ import {
   groupEventSearchItems,
   insertEventBlock,
   moveEventBlock,
+  moveEventBlockTo,
   normalizeNeutralEvent,
   parseNeutralEvent,
   removeEventBlock,
@@ -42,6 +43,7 @@ import {
   IEventSearchAnchor,
   IEventSearchGroup,
   IEventSlot,
+  IEventSlotTarget,
   IEventTranslateDiagnostic,
   IEventTriggerUndoData,
   IEventUndoData,
@@ -353,6 +355,10 @@ export class EventPanel implements IEditorPanel {
         onMoveBlock: (fromPath: EventBlockPath, index: number, depth: number): void => {
           this.moveBlock(fromPath, index, depth);
         },
+        onMoveBlockTo: (fromPath: EventBlockPath, target: IEventSlotTarget): void => {
+          this.moveBlockTo(fromPath, target);
+        },
+        optionsProvider: this.capabilities.paramOptions,
         onDeleteBlock: (path: EventBlockPath): void => {
           this.deleteBlock(path);
         },
@@ -1251,6 +1257,43 @@ export class EventPanel implements IEditorPanel {
 
     const movedNode = findEventBlock(neutral.blocks, fromPath);
     const blocks = moveEventBlock(neutral.blocks, fromPath, toIndex, toDepth);
+
+    if (blocks === neutral.blocks) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const nextRows = flattenEventTree(next.blocks);
+
+    this.neutral = next;
+    this.publish({ rows: nextRows, trigger: next.trigger, dirty: this.isDirty() });
+
+    const selected = this.store.state.selectedPath;
+
+    if (
+      selected !== null &&
+      movedNode !== null &&
+      (selected === fromPath || selected.startsWith(`${fromPath}.`) || selected.startsWith(`${fromPath}#`))
+    ) {
+      const movedPath = nextRows.find((row) => row.node === movedNode)?.path ?? null;
+
+      if (movedPath === null) this.selectRow(null);
+      else this.selectRow(`${movedPath}${selected.slice(fromPath.length)}`);
+    }
+
+    this.recordEdit(EventUndoType.Move, neutral, next);
+  }
+
+  /**
+   * 把已有积木搬到显式槽位落点：产出新树并重算行与脏状态，非法落点与原地不动都不改模型
+   * @param fromPath 被移动子树的路径
+   * @param target 目标槽位
+   */
+  moveBlockTo(fromPath: EventBlockPath, target: IEventSlotTarget): void {
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+
+    const movedNode = findEventBlock(neutral.blocks, fromPath);
+    const blocks = moveEventBlockTo(neutral.blocks, fromPath, target);
 
     if (blocks === neutral.blocks) return;
 

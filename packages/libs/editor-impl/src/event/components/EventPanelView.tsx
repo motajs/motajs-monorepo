@@ -55,6 +55,9 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           onCloseSearch={props.onCloseSearch}
           onInsertBlock={props.onInsertBlock}
           onMoveBlock={props.onMoveBlock}
+          onMoveBlockTo={props.onMoveBlockTo}
+          onInsertAt={props.onInsertAt}
+          optionsProvider={props.optionsProvider}
           onDeleteBlock={props.onDeleteBlock}
           onSetTrigger={props.onSetTrigger}
           onResolveSwitch={props.onResolveSwitch}
