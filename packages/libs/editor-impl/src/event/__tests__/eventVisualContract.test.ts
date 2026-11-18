@@ -62,6 +62,11 @@ describe('事件编辑器视觉契约', () => {
     expect(readRuleBody('.eevent-block-tail')).toContain('display: flex');
   });
 
+  // 内容区横向内边距 8px：顶层块与插入线的左边界同一个原点
+  it('.eevent-tree 的内容区内边距为 8px 8px', () => {
+    expect(readRuleBody('.eevent-tree')).toMatch(/padding:\s*8px 8px/);
+  });
+
   // 子块缩进量等于拖拽吸附步长
   it('.eevent-block-body 的缩进等于 EVENT_INDENT_STEP', () => {
     expect(readRuleBody('.eevent-block-body')).toMatch(new RegExp(`margin-left:\\s*${EVENT_INDENT_STEP}px`));

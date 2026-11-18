@@ -609,7 +609,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
         flex: '1 1 auto',
         minHeight: 0,
         overflow: 'auto',
-        padding: '8px 0',
+        padding: '8px',
       }}
     >
       <span

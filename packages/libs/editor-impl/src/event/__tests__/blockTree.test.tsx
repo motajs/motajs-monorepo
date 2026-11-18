@@ -111,6 +111,13 @@ describe('积木树渲染', () => {
     expect(head!.querySelector('.eevent-block-params')).toBe(screen.getByTestId('event-block-params-0'));
   });
 
+  // 树容器横向内边距 8px，内联样式与插入线的深度偏移使用同一个内容原点
+  it('树容器横向内边距与插入线基准一致', () => {
+    render(<BlockTree rows={flattenEventTree([textBlock('你好')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    expect(screen.getByTestId('event-block-tree').style.padding).toBe('8px');
+  });
+
   // 折叠有子块的容器后子行离开 DOM，并显示已折叠数量；再次点击恢复
   it('折叠与展开切换子行并显示折叠数量', () => {
     const blocks: readonly IEventBlockNode[] = [
