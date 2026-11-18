@@ -409,6 +409,44 @@ describe('调色板插入', () => {
     });
   });
 
+  // 插入行可聚焦，Enter / Space 等价于点击：无待插入时开搜索，有待插入时落到该槽
+  it('插入行可用键盘 Enter / Space 激活', () => {
+    const onInsertAt = vi.fn();
+    const onOpenSearch = vi.fn();
+    const store = new Store<IEventPanelViewState>(createState([textBlock('A')]));
+
+    render(
+      <EventEditorView
+        store={store}
+        onSave={(): void => {}}
+        onParamChange={(): void => {}}
+        onSelectRow={(): void => {}}
+        onOpenSearch={onOpenSearch}
+        onInsertAt={onInsertAt}
+      />,
+    );
+
+    const slot = screen.getByTestId('event-block-slot-root');
+
+    expect(slot.getAttribute('role')).toBe('button');
+    expect(slot.getAttribute('tabindex')).toBe('0');
+
+    fireEvent.keyDown(slot, { key: 'Enter' });
+
+    expect(onOpenSearch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('event-palette-item-data.text'));
+    fireEvent.keyDown(screen.getByTestId('event-block-slot-root'), { key: ' ' });
+
+    expect(onInsertAt).toHaveBeenCalledTimes(1);
+    expect(onInsertAt).toHaveBeenCalledWith('data.text', {
+      parentPath: null,
+      bodyId: null,
+      index: 1,
+      depth: 0,
+    });
+  });
+
   // 进入待插入后点插入行，落点四字段原样交给面板
   it('点击插入行把待插入积木落到该槽位', () => {
     const onInsertAt = vi.fn();

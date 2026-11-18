@@ -39,8 +39,17 @@ export function BlockInsertRow(props: IBlockInsertRowProps): ReactElement {
       data-insert-body={slot.bodyId ?? ''}
       data-insert-index={String(slot.index)}
       data-insert-depth={String(slot.depth)}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
       aria-disabled={disabled ? 'true' : undefined}
       onClick={(event): void => {
+        event.stopPropagation();
+        handleClick();
+      }}
+      onKeyDown={(event): void => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+
+        event.preventDefault();
         event.stopPropagation();
         handleClick();
       }}
