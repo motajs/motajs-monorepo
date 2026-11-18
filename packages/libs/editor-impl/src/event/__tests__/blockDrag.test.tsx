@@ -3,7 +3,7 @@ import { act, cleanup, configure, fireEvent, render, screen } from '@testing-lib
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockTree } from '../components/BlockTree';
-import { EVENT_NEUTRAL_VERSION } from '../constants';
+import { EVENT_AUTO_SCROLL_STEP, EVENT_NEUTRAL_VERSION } from '../constants';
 import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
 import { canDropEventBlock, flattenEventTree } from '../model';
@@ -551,6 +551,74 @@ describe('指针拖动', () => {
 
     expect(onMoveBlockTo).toHaveBeenCalledTimes(1);
     expect(onMoveBlockTo).toHaveBeenCalledWith('0', { parentPath: null, bodyId: null, index: 5, depth: 0 });
+  });
+
+  // 自动滚动后按新的 scrollTop 重算落点：指针不动时内容滑过，插入线也跟着换槽位
+  it('树内自动滚动后重算落点', () => {
+    const frames: FrameRequestCallback[] = [];
+    const onMoveBlockTo = vi.fn();
+
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback): number => {
+      frames.push(callback);
+
+      return frames.length;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((): void => {});
+
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} },
+      textBlock('A'),
+      textBlock('B'),
+    ];
+
+    stubRects(
+      [
+        { path: '0', height: 24 },
+        { path: '1', height: 24 },
+        { path: '2', height: 24 },
+      ],
+      [
+        { testId: 'event-block-add-child-0-then', top: 60, bottom: 64 },
+        { testId: 'event-block-add-child-0-else', top: 70, bottom: 74 },
+        { testId: 'event-block-slot-root', top: 90, bottom: 94 },
+      ],
+    );
+    render(
+      <BlockTree
+        rows={flattenEventTree(blocks)}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
+
+    const tree = screen.getByTestId('event-block-tree');
+    let scrollTop = 0;
+
+    Object.defineProperty(tree, 'scrollTop', {
+      configurable: true,
+      get: (): number => scrollTop,
+      set: (value: number): void => {
+        scrollTop = value;
+      },
+    });
+
+    const handle = screen.getByTestId('event-block-drag-1');
+
+    fireEvent.pointerDown(handle, { clientY: 40, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 79, clientX: 0, pointerId: 1 });
+
+    act((): void => {
+      frames.shift()?.(0);
+    });
+
+    expect(scrollTop).toBe(EVENT_AUTO_SCROLL_STEP);
+
+    fireEvent.pointerUp(handle, { clientY: 79, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlockTo).toHaveBeenCalledTimes(1);
+    expect(onMoveBlockTo).toHaveBeenCalledWith('1', { parentPath: null, bodyId: null, index: 3, depth: 0 });
   });
 
   // 自动滚动在拖动时请求动画帧，卸载后取消

@@ -301,7 +301,27 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     const rect = container.getBoundingClientRect();
     const delta = resolveAutoScrollDelta(rect.top, rect.bottom, pointerClientYRef.current);
 
-    if (delta !== 0) container.scrollTop += delta;
+    if (delta !== 0) {
+      container.scrollTop += delta;
+
+      // 滚动后立刻用新的 scrollTop 重算落点，与调色板路径保持同一条口径
+      const pointerY = pointerClientYRef.current - rect.top + container.scrollTop;
+
+      setDrag((previous): IEventDragState | undefined => {
+        if (previous === undefined || previous.cancelled) return previous;
+
+        const hit = resolveDragTarget(previous.rects, pointerY, resolveRootBlocks(props.rows), previous.fromPath);
+
+        return {
+          ...previous,
+          target: hit.target,
+          insertIndex: hit.rect?.rowIndex ?? previous.insertIndex,
+          insertDepth: hit.target?.depth ?? previous.insertDepth,
+          insertTop: hit.rect?.top ?? previous.insertTop,
+          valid: hit.valid,
+        };
+      });
+    }
 
     autoScrollRef.current = requestAnimationFrame(runAutoScrollFrame);
   };
