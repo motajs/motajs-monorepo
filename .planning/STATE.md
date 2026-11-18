@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 8
+current_plan: 9
 status: executing
-stopped_at: Completed 06.1-07-PLAN.md
-last_updated: "2026-11-18T02:32:38.555Z"
+stopped_at: Completed 06.1-08-PLAN.md
+last_updated: "2026-11-18T02:51:42.746Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 06.1 execution started
-state_head: e8d9d73a8076738fb37351ba954aed0adfa89a67
+state_head: cc77cfbc550ba2a2886b2b9fbfeb06a9bba36a18
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 286
-  completed_plans: 280
+  completed_plans: 282
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 8
+Current Plan: 9
 Total Plans in Phase: 10
-Status: Plan 06 完成（槽位化拖拽与面板回调链路接通），等待 Plan 07 简报后的用户批准
-Next step: 简报 06.1-07-PLAN.md（参数控件与异步多选）并等待用户批准
-Last activity: 2026-11-18 — 06.1-06 完成，src/event 324 条全绿
+Status: Plan 08 完成（内置块 tone、参数样式与弹层锚点修复），等待 Plan 09 简报后的用户批准
+Next step: 简报 06.1-09-PLAN.md（左侧积木调色板与可复用渲染扩展）并等待用户批准
+Last activity: 2026-11-18 — 06.1-08 完成，src/event 351 条全绿
 
 Progress: [██████████] 96%
 
@@ -275,6 +275,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P05 | 13 | 2 tasks | 5 files |
 | Phase 06.1 P06 | 131min | 3 tasks | 9 files |
 | Phase 06.1 P07 | 25 min | 2 tasks | 10 files |
+| Phase 06.1 P08 | 12 min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -745,6 +746,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-07: 参数宽度只来自 schema 配置或 EVENT_PARAM_DEFAULT_WIDTH，并夹在 40..600，组件不接受 CSS 百分比 / fit-content
 - [Phase 06.1]: 06.1-07: resolveColorParamValue 从 BlockParam.tsx 导出，只为让颜色写回成为确定性单测（其余私有助手不外露）；react-refresh 因此给出一条 only-export-components 警告
 - [Phase 06.1]: 06.1-07: blockSearch.test.tsx 的文本参数用例一并改为常显输入框——计划只预期 blockTree 会破，但 src/event 全量验收要求它同步迁移
+- [Phase 06.1]: 两个弹层锚点保留成两条独立规则而不是合并选择器：readRuleBody 只认「选择器紧跟 {」，合并后 .eevent-code-anchor 后面是逗号，计划要求的新断言会读到空串
+- [Phase 06.1]: 值槽手写代码用只读 input 复用 .eevent-param-input，替代原 chip 按钮：既满足双击编辑、单击不打开，也让值槽首次有与参数区一致的输入框外观，且不新增 CSS 类名
 
 ### Pending Todos
 
@@ -791,7 +794,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-18T02:32:36.930Z
-Stopped at: Completed 06.1-07-PLAN.md
+Last session: 2026-11-18T02:51:41.054Z
+Stopped at: Completed 06.1-08-PLAN.md
 Resume file: None
-Next action: 进入 Phase 5（代码编辑）前先按流程讨论 / 规划
+Next action: 向用户汇报 06.1-08 完成情况并简报 06.1-09-PLAN.md，等待「可以执行」

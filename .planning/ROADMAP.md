@@ -945,7 +945,7 @@ Plans:
   2. Phase 6 的 UAT gap `G-06-1` 关闭；原 5 项 UAT 在新界面下重新验收通过。
   3. 三包测试、typecheck、四条结构门禁、lint、format 保持全绿。
 
-**Plans:** 6/10 plans executed
+**Plans:** 8/10 plans executed
 
 Plans:
 **Wave 1**
@@ -974,11 +974,11 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 06.1-07-PLAN.md — 参数控件与注册表（常显标签 / 固定宽度 / 双击 / 颜色 / 异步多选 / 底色白名单函数）
+- [x] 06.1-07-PLAN.md — 参数控件与注册表（常显标签 / 固定宽度 / 双击 / 颜色 / 异步多选 / 底色白名单函数）
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 06.1-08-PLAN.md — 底色与参数样式（内置块 tone / 自定义底色 / 值槽双击 / 参数 CSS / 弹层锚点修复）
+- [x] 06.1-08-PLAN.md — 底色与参数样式（内置块 tone / 自定义底色 / 值槽双击 / 参数 CSS / 弹层锚点修复）
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
@@ -1052,7 +1052,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 5. 代码编辑 | 13/13 | Complete    | 2026-11-12 |
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
 | 6. 事件编辑器 | 23/23 | In Progress|  |
-| 6.1. 事件编辑器视觉重做 (INSERTED) | 6/10 | In Progress|  |
+| 6.1. 事件编辑器视觉重做 (INSERTED) | 8/10 | In Progress|  |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 
