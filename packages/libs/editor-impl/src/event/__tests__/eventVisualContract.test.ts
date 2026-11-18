@@ -112,6 +112,25 @@ describe('事件编辑器视觉契约', () => {
     expect(eventCss).toContain('.eevent-block:focus-visible');
   });
 
+  // 弹层锚点不再 display:none，而是参与布局的零宽可见元素（UAT 第 5 条的根因）
+  it('弹层锚点参与布局而不是 display:none', () => {
+    expect(readRuleBody('.eevent-code-anchor')).toContain('display: inline-block');
+    expect(readRuleBody('.eevent-search-anchor')).toContain('display: inline-block');
+    expect(/\.eevent-code-anchor\s*\{[^}]*display:\s*none/.test(eventCss)).toBe(false);
+    expect(/\.eevent-search-anchor\s*\{[^}]*display:\s*none/.test(eventCss)).toBe(false);
+  });
+
+  // 参数输入框与失效态样式落地，颜色只走变量链
+  it('参数输入框与失效态样式落地且颜色走变量', () => {
+    const input = readRuleBody('.eevent-param-input');
+    const invalid = readRuleBody(".eevent-param-input[data-invalid='true']");
+
+    expect(input).toContain('width: 100%');
+    expect(input).toContain('var(--');
+    expect(invalid).toContain('border-color');
+    expect(invalid).toContain('var(--');
+  });
+
   // 无裸色值：任何含 #hex 的声明行都必须写成 var(…, #hex)
   it('没有直接写在声明里的裸色值', () => {
     const bareHexLines = eventCss

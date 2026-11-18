@@ -445,6 +445,8 @@
 }
 
 .eevent-param-control {
+  display: inline-flex;
+  align-items: center;
   min-width: 0;
 }
 
@@ -740,6 +742,34 @@
   line-height: 1.4;
 }
 
+/* 参数输入框统一内边框、内边距与高度；只读框给出可点击光标，失效值只换边框色 */
+
+.eevent-param-input {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  border-radius: 2px;
+  background: var(--eevent-param-bg, var(--editor-surface, #ffffff));
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.eevent-param-input[readonly] {
+  cursor: pointer;
+}
+
+.eevent-param-input[data-invalid='true'] {
+  border-color: var(--editor-destructive, #cf1322);
+}
+
+.eevent-param-color {
+  display: inline-flex;
+  align-items: center;
+}
+
 .eevent-chip {
   display: inline-flex;
   align-items: center;
@@ -868,8 +898,12 @@
   line-height: 1.4;
 }
 
+/* 零宽可见锚点：display: none 会让 antd 弹层退到屏幕角落（UAT 第 5 条），这里保留 22px 高度参与布局 */
+
 .eevent-code-anchor {
-  display: none;
+  display: inline-block;
+  width: 0;
+  height: 22px;
 }
 
 .eevent-search {
@@ -949,7 +983,9 @@
 }
 
 .eevent-search-anchor {
-  display: none;
+  display: inline-block;
+  width: 0;
+  height: 22px;
 }
 
 /* ==================== 中立结构 / 真实格式文本 ==================== */
