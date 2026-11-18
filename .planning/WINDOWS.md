@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 18
+open_count: 19
 waived_count: 0
 fixed_count: 4
-total_count: 22
-last_updated: 2026-11-18T02:08:35.395Z
+total_count: 23
+last_updated: 2026-11-18T07:30:00.489Z
 ---
 
 # Broken Windows Ledger
@@ -37,6 +37,7 @@ last_updated: 2026-11-18T02:08:35.395Z
 | 20 | 04.2 | deviation | packages/libs/editor-impl/src/table/tablePanel.ts |  | ExternalChangeDialog 按执行器要求挂在 TablePanelView 根上（单一面板级 conflictStore），而 PLAN 任务文本写的是 TableColumn 逐栏挂载 | open |  | 2026-10-28T16:20:31.238Z |  |
 | 21 | quick | lint-warning | packages/libs/editor-impl/src/map/__tests__/mapView.rail.test.tsx | 3 | Pre-existing unused EditorCore import warning (out of scope for 261105-sqg; lint warning only) | open |  | 2026-11-05T12:58:21.960Z |  |
 | 22 | 06.1 | deviation | packages/libs/editor-impl/src/event/components/BlockTree.tsx |  | 嵌套行的让位位移未新增：resolveShift 只用根块 shiftOffset，扩展需改 BlockNode.tsx（不在本计划文件范围） | open |  | 2026-11-18T02:08:35.395Z |  |
+| 23 | 06.1 | deviation | packages/libs/editor-impl/src/event/components/BlockPalette.tsx |  | Palette items omit the UI-SPEC section 9 tone colour swatch: the EventBlockTone to .eevent-tone-* mapping is private to BlockNode.tsx (outside plan 09 file list), so the swatch is deferred | open |  | 2026-11-18T07:30:00.489Z |  |
 
 ````json
 [
@@ -302,6 +303,18 @@ last_updated: 2026-11-18T02:08:35.395Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-18T02:08:35.395Z",
+    "resolved_at": null
+  },
+  {
+    "id": 23,
+    "kind": "deviation",
+    "phase": "06.1",
+    "file": "packages/libs/editor-impl/src/event/components/BlockPalette.tsx",
+    "line": null,
+    "description": "Palette items omit the UI-SPEC section 9 tone colour swatch: the EventBlockTone to .eevent-tone-* mapping is private to BlockNode.tsx (outside plan 09 file list), so the swatch is deferred",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-18T07:30:00.489Z",
     "resolved_at": null
   }
 ]
