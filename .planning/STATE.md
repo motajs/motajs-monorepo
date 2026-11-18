@@ -4,17 +4,17 @@ milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
 current_plan: 10
-status: executing
-stopped_at: Completed 06.1-09-PLAN.md
-last_updated: "2026-11-18T07:30:44.524Z"
+status: ready_for_verification
+stopped_at: Completed 06.1-10-PLAN.md
+last_updated: "2026-11-18T08:10:16.090Z"
 last_activity: 2026-11-18
 last_activity_desc: Phase 06.1 execution started
-state_head: 0d5d719c88f0376240c441ecf58ea1578686813d
+state_head: 9bbed979c46613269799e539538bfc565fc88126
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 286
-  completed_plans: 282
+  completed_plans: 284
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -277,6 +277,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P07 | 25 min | 2 tasks | 10 files |
 | Phase 06.1 P08 | 12 min | 2 tasks | 5 files |
 | Phase 06.1 P09 | 26m | 3 tasks | 9 files |
+| Phase 06.1 P10 | 40 min | 4 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -749,6 +750,9 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-07: blockSearch.test.tsx 的文本参数用例一并改为常显输入框——计划只预期 blockTree 会破，但 src/event 全量验收要求它同步迁移
 - [Phase 06.1]: 两个弹层锚点保留成两条独立规则而不是合并选择器：readRuleBody 只认「选择器紧跟 {」，合并后 .eevent-code-anchor 后面是逗号，计划要求的新断言会读到空串
 - [Phase 06.1]: 值槽手写代码用只读 input 复用 .eevent-param-input，替代原 chip 按钮：既满足双击编辑、单击不打开，也让值槽首次有与参数区一致的输入框外观，且不新增 CSS 类名
+- [Phase 06.1]: Plan 06.1-10: BlockNode 值槽三元改成 if / return——Prettier 与 @stylistic/multiline-ternary(always-multiline) 在 JSX 分支上互相循环修复，纯改换行拿不到 0 error
+- [Phase 06.1]: Plan 06.1-10: 让位位移只在 BlockTree 前序遍历算一次并按路径下发，祖先已平移时子孙记 0，父块与子行不再各让一次
+- [Phase 06.1]: Plan 06.1-10: 根 pnpm test / typecheck 仍有三个既有红包（React 锁文件版本不一致、遗留 @motajs/editor 自 02.1 不编译），06.1-VALIDATION 保持 draft / nyquist false，不提前置绿
 
 ### Pending Todos
 
@@ -795,7 +799,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-18T07:30:42.979Z
-Stopped at: Completed 06.1-09-PLAN.md
+Last session: 2026-11-18T08:09:56.346Z
+Stopped at: Completed 06.1-10-PLAN.md
 Resume file: None
-Next action: 向用户汇报 06.1-08 完成情况并简报 06.1-09-PLAN.md，等待「可以执行」
+Next action: 汇报 06.1-10 完成情况（阶段 10/10 计划执行完毕），等用户批准后进入 /gsd-verify-work 复验 Phase 6 原 5 项 UAT 并关闭 G-06-1
