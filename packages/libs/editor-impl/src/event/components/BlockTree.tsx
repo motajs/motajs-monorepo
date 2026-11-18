@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { Fragment, KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
+import { Fragment, KeyboardEvent, PointerEvent, ReactElement, Ref, useEffect, useRef, useState } from 'react';
 import { EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
 import {
   buildEventVisualTree,
@@ -18,20 +18,17 @@ import {
   IEventFlattenedRow,
   IEventSlotRect,
   IEventSlotTarget,
-  IEventVisualBlock,
-  IEventVisualTree,
 } from '../types';
 import { BlockInsertRow } from './BlockInsertRow';
 import { BlockNode } from './BlockNode';
+import { collectSlotRects } from './slotRects';
 
 // 积木树：唯一滚动容器，按视觉行模型递归渲染嵌套块容器；折叠集合只属于视图，不写模型、不进撤销。
 // 拖动落点全部交给纯函数 resolveEventSlotDropTarget：本组件只负责测量槽位矩形、指针捕获、插入线、让位动画、自动滚动与键盘重排。
+// 调色板拖拽时容器引用与外部插入线由外层传入（containerRef / externalInsert），树内拖拽逻辑保持不变。
 
 /** 拖出树容器上下边界的容差（像素） */
 const DRAG_OUT_TOLERANCE = 2;
-
-/** 块行元素的 data-test-id 前缀，用来从 DOM 反查路径 */
-const ROW_TEST_ID_PREFIX = 'event-block-row-';
 
 /** 拖动说明元素的稳定 id */
 const DRAG_HINT_ID = 'event-block-drag-hint';
@@ -63,15 +60,6 @@ interface IEventDragState {
   readonly valid: boolean;
   /** 指针已拖出树容器时为 true，松手不写模型 */
   readonly cancelled: boolean;
-}
-
-interface IVisualRowIndexEntry {
-  /** 该行对应的视觉块 */
-  readonly block: IEventVisualBlock;
-  /** 该行在压平行里的下标 */
-  readonly rowIndex: number;
-  /** 该行子树（含自身）的行数 */
-  readonly subtreeSize: number;
 }
 
 interface IEventDragTarget {
@@ -179,143 +167,18 @@ function measureRowHeights(container: HTMLElement, rows: readonly IEventFlattene
 }
 
 /**
- * 给一段同一层的视觉块按压平顺序编号，并把每块的行号与子树行数记进索引
- * @param blocks 同一层的视觉块
- * @param startIndex 这一段第一个块的行下标
- * @param indexes 路径到行号 / 子树行数的索引，就地写入
- * @returns 这一段之后的下一个行下标
+ * 把树容器元素同时交给外部 ref：对象 ref 写 current，回调 ref 直接调用
+ * @param ref 外层传进来的容器引用
+ * @param node 树滚动容器元素
  */
-function indexVisualBlocks(
-  blocks: readonly IEventVisualBlock[],
-  startIndex: number,
-  indexes: Map<EventBlockPath, IVisualRowIndexEntry>,
-): number {
-  let cursor = startIndex;
+function applyContainerRef(ref: Ref<HTMLDivElement>, node: HTMLDivElement | null): void {
+  if (typeof ref === 'function') {
+    ref(node);
 
-  for (const block of blocks) cursor = indexVisualBlock(block, cursor, indexes);
-
-  return cursor;
-}
-
-/**
- * 给单个视觉块编号，再递归编号它的 body 子块与值槽子块（顺序与压平行一致）
- * @param block 视觉块
- * @param startIndex 该块自己的行下标
- * @param indexes 路径到行号 / 子树行数的索引，就地写入
- * @returns 该块整棵子树之后的下一个行下标
- */
-function indexVisualBlock(
-  block: IEventVisualBlock,
-  startIndex: number,
-  indexes: Map<EventBlockPath, IVisualRowIndexEntry>,
-): number {
-  let cursor = startIndex + 1;
-
-  for (const body of block.bodies) cursor = indexVisualBlocks(body.blocks, cursor, indexes);
-  for (const value of block.values) cursor = indexVisualBlocks(value.blocks, cursor, indexes);
-
-  indexes.set(block.path, { block, rowIndex: startIndex, subtreeSize: cursor - startIndex });
-
-  return cursor;
-}
-
-/**
- * 算一条槽位在压平行里的下标，只给让位动画用：body 槽取该 body 第 index 个子块的行号，
- * 没有第 index 个子块时取最后一个子块的后一行，空 body 取父块子树结束的下一行
- * @param target 槽位落点
- * @param indexes 路径到行号 / 子树行数的索引
- * @param rowCount 整棵树的压平行行数
- * @returns 压平行下标
- */
-function resolveSlotRowIndex(
-  target: IEventSlotTarget,
-  indexes: ReadonlyMap<EventBlockPath, IVisualRowIndexEntry>,
-  rowCount: number,
-): number {
-  if (target.parentPath === null) return rowCount;
-
-  const parent = indexes.get(target.parentPath);
-
-  if (parent === undefined) return rowCount;
-
-  const body = parent.block.bodies.find((candidate) => candidate.bodyId === target.bodyId);
-  if (body === undefined) return parent.rowIndex + parent.subtreeSize;
-
-  const child = body.blocks[target.index];
-
-  if (child !== undefined) {
-    const entry = indexes.get(child.path);
-
-    if (entry !== undefined) return entry.rowIndex;
+    return;
   }
 
-  const last = body.blocks[body.blocks.length - 1];
-
-  if (last !== undefined) {
-    const entry = indexes.get(last.path);
-
-    if (entry !== undefined) return entry.rowIndex + entry.subtreeSize;
-  }
-
-  return parent.rowIndex + parent.subtreeSize;
-}
-
-/**
- * 收集容器里全部落点的矩形：每条 `.eevent-slot` 一条，每个块的「插到它之前」再一条。
- * 所有 top / bottom 都换算成容器内容坐标（视口坐标减去容器上沿、加回 scrollTop），与 handlePointerMove 里的 pointerY 同一个原点
- * @param container 树滚动容器
- * @param visual 当前视觉行模型
- * @returns 按 top 升序排列的槽位矩形
- */
-function collectSlotRects(container: HTMLElement, visual: IEventVisualTree): readonly IEventSlotRect[] {
-  const containerRect = container.getBoundingClientRect();
-  const scrollTop = container.scrollTop;
-  const indexes = new Map<EventBlockPath, IVisualRowIndexEntry>();
-  let rowCount = 0;
-
-  for (const root of visual.roots) rowCount = indexVisualBlock(root, rowCount, indexes);
-
-  const rects: IEventSlotRect[] = [];
-
-  for (const element of container.querySelectorAll<HTMLElement>('.eevent-slot[data-insert-parent]')) {
-    const elementRect = element.getBoundingClientRect();
-    const target: IEventSlotTarget = {
-      parentPath: element.getAttribute('data-insert-parent') || null,
-      bodyId: element.getAttribute('data-insert-body') || null,
-      index: Number(element.getAttribute('data-insert-index') ?? ''),
-      depth: Number(element.getAttribute('data-insert-depth') ?? ''),
-    };
-
-    rects.push({
-      target,
-      top: elementRect.top - containerRect.top + scrollTop,
-      bottom: elementRect.bottom - containerRect.top + scrollTop,
-      rowIndex: resolveSlotRowIndex(target, indexes, rowCount),
-    });
-  }
-
-  for (const element of container.querySelectorAll<HTMLElement>('[data-test-id^="event-block-row-"]')) {
-    const path = (element.getAttribute('data-test-id') ?? '').slice(ROW_TEST_ID_PREFIX.length);
-    const entry = indexes.get(path);
-
-    if (entry === undefined) continue;
-
-    const top = element.getBoundingClientRect().top - containerRect.top + scrollTop;
-
-    rects.push({
-      target: {
-        parentPath: entry.block.parentPath,
-        bodyId: entry.block.bodyId,
-        index: entry.block.indexInParent,
-        depth: entry.block.depth,
-      },
-      top,
-      bottom: top,
-      rowIndex: entry.rowIndex,
-    });
-  }
-
-  return rects.sort((left, right) => left.top - right.top);
+  if (ref !== null) ref.current = node;
 }
 
 /**
@@ -681,9 +544,16 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           onDragHandleKeyDown: handleDragHandleKeyDown,
         };
 
+  // 内部逻辑永远读 treeRef；外层要看同一元素时从 props.containerRef 再拿一次
+  const setTreeRef = (node: HTMLDivElement | null): void => {
+    treeRef.current = node;
+
+    if (props.containerRef !== undefined) applyContainerRef(props.containerRef, node);
+  };
+
   return (
     <div
-      ref={treeRef}
+      ref={setTreeRef}
       className="eevent-tree"
       data-test-id="event-block-tree"
       role="tree"
@@ -800,6 +670,22 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
             right: 8,
             height: 2,
             background: drag.valid ? 'var(--editor-accent, #1677ff)' : 'var(--editor-muted, #8f959e)',
+            pointerEvents: 'none',
+            transition: 'left 120ms ease-out, top 120ms ease-out',
+          }}
+        />
+      )}
+      {props.externalInsert === undefined || props.externalInsert === null ? null : (
+        <div
+          className="eevent-block-insert"
+          data-test-id="event-block-insert"
+          data-invalid={props.externalInsert.valid ? undefined : 'true'}
+          style={{
+            position: 'absolute',
+            left: props.externalInsert.depth * EVENT_INDENT_STEP + 8,
+            top: props.externalInsert.top,
+            right: 8,
+            height: 2,
             pointerEvents: 'none',
             transition: 'left 120ms ease-out, top 120ms ease-out',
           }}
