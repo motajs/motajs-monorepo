@@ -248,7 +248,7 @@ describe('开发宿主事件面板：端到端', () => {
     });
   });
 
-  // 内部事件：删除按钮禁用、触发器只读、正文可编辑
+  // 内部事件：删除按钮禁用、触发器只读、正文可编辑（常显输入框 Enter 提交 / Escape 还原）
   it('内部事件锁定删除与触发器，但正文可编辑', async () => {
     const host = await createEventHost();
 
@@ -261,16 +261,30 @@ describe('开发宿主事件面板：端到端', () => {
     expect(screen.getByTestId('event-trigger-readonly')).not.toBeNull();
     expect(screen.queryByTestId('event-trigger')).toBeNull();
 
-    const chip = screen.getByText('内部演示事件');
+    const param = screen.getByTestId('event-block-param-0-text');
+    const editor = within(param).getByRole<HTMLInputElement>('textbox');
+
+    expect(editor.value).toBe('内部演示事件');
 
     await act(async (): Promise<void> => {
-      fireEvent.click(chip);
+      fireEvent.change(editor, { target: { value: '内部演示事件（改）' } });
+      fireEvent.keyDown(editor, { key: 'Enter' });
     });
     await flush();
 
-    const editor = await screen.findByRole('textbox');
+    const committed = within(screen.getByTestId('event-block-param-0-text')).getByRole<HTMLInputElement>('textbox');
 
-    expect((editor as HTMLInputElement).value).toBe('内部演示事件');
+    expect(committed.value).toBe('内部演示事件（改）');
+
+    await act(async (): Promise<void> => {
+      fireEvent.change(committed, { target: { value: '不该写回' } });
+      fireEvent.keyDown(committed, { key: 'Escape' });
+    });
+    await flush();
+
+    expect(within(screen.getByTestId('event-block-param-0-text')).getByRole<HTMLInputElement>('textbox').value).toBe(
+      '内部演示事件（改）',
+    );
   });
 
   // 三视图：中立结构显示 JSON、应用到积木后树变化、真实格式只读且带复制按钮
@@ -299,7 +313,9 @@ describe('开发宿主事件面板：端到端', () => {
     await flush();
 
     await screen.findByTestId('event-block-tree');
-    expect(screen.getByTestId('event-block-param-3-text').textContent).toContain('你好呀');
+    expect(
+      within(screen.getByTestId('event-block-param-3-text')).getByRole<HTMLInputElement>('textbox').value,
+    ).toContain('你好呀');
 
     await act(async (): Promise<void> => {
       fireEvent.click(screen.getByText('真实格式'));
@@ -361,6 +377,23 @@ describe('开发宿主事件面板：端到端', () => {
 
     expect(copy.disabled).toBe(true);
     expect(copy.title).toBe('宿主未提供复制能力。');
+  });
+
+  // 演示音乐块的异步多选候选由宿主注入的 provider 一路透传到参数控件
+  it('演示音乐块的多选候选来自宿主注入的 provider', async () => {
+    const host = await createEventHost();
+
+    await openEventPanel(host.core, 'custom-2');
+    render(createElement(host.core.shellSystem.render()));
+
+    await screen.findByTestId('event-block-tree');
+
+    expect(screen.getByTestId('event-block-type-4').textContent).toContain('演示音乐');
+    expect(screen.getByTestId('event-param-multiselect-4-tracks')).not.toBeNull();
+
+    const option = await screen.findByText('bgm-1（标题曲）', undefined, { timeout: 5000 });
+
+    expect(option).not.toBeNull();
   });
 
   // 组合根装配了事件注册表、内置 / 演示 pack、事件面板类型与两个演示菜单
