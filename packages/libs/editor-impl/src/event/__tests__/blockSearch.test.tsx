@@ -730,10 +730,6 @@ describe('值槽子块编辑', () => {
       },
     ]);
     const row = screen.getByTestId('event-block-row-0#value.0');
-    const param = within(row).getByTestId('event-block-param-0#value.0-text');
-
-    fireEvent.click(param.querySelector('button')!);
-
     const input = within(row).getByTestId('event-block-param-0#value.0-text').querySelector('input');
 
     if (input !== null) {

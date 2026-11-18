@@ -3,6 +3,15 @@ import { BlockParamKind, IEventBlockParamSchema } from '../types';
 
 // 事件 id、触发器与参数值的可读校验：全部返回 { ok, reason }，不抛异常、不写模型。
 
+/** `#rgb` / `#rrggbb` 颜色字面量的形状 */
+const COLOR_HEX_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+/** `rgb(r, g, b)` 颜色字面量的形状，分量允许两侧空格 */
+const COLOR_RGB_PATTERN = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;
+
+/** `hsl(h, s%, l%)` 颜色字面量的形状，分量允许两侧空格 */
+const COLOR_HSL_PATTERN = /^hsl\(\s*(\d{1,3})\s*,\s*(\d{1,3})%\s*,\s*(\d{1,3})%\s*\)$/;
+
 export interface IEventValidationResult {
   /** 校验是否通过 */
   readonly ok: boolean;
@@ -77,6 +86,39 @@ export function validateEventTrigger(trigger: string): IEventValidationResult {
 }
 
 /**
+ * 判断 rgb / hsl 的命中的三个数值分量是否都不超过各自上界
+ * @param match 正则命中结果，捕获组依次是三个分量
+ * @param limits 三个分量的上界（含）
+ * @returns 全部落在范围内时为 true
+ */
+function isWithinColorRange(match: RegExpExecArray, limits: readonly number[]): boolean {
+  return limits.every((limit, index): boolean => Number(match[index + 1]) <= limit);
+}
+
+/**
+ * 底色白名单校验：只放行 `#rgb` / `#rrggbb` / `rgb()` / `hsl()` 三种形状，其余一律丢弃。
+ * 底色来自宿主或第三方 pack，最终会被写进内联样式与 CSS 变量；不做白名单就等于把任意字符串
+ * 塞进 style，`red; background:url(x)` 这类注入会直接生效，因此这里同时校验形状与数值范围。
+ * @param value 待校验的底色值
+ * @returns `trim` 后的合法颜色文本；非字符串或形状不合法时为 undefined
+ */
+export function sanitizeEventBlockColor(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+
+  const text = value.trim();
+
+  if (COLOR_HEX_PATTERN.test(text)) return text;
+
+  const rgb = COLOR_RGB_PATTERN.exec(text);
+  if (rgb !== null && isWithinColorRange(rgb, [255, 255, 255])) return text;
+
+  const hsl = COLOR_HSL_PATTERN.exec(text);
+  if (hsl !== null && isWithinColorRange(hsl, [360, 100, 100])) return text;
+
+  return undefined;
+}
+
+/**
  * 校验一个参数值是否符合 schema：类型匹配且不含非有限数
  * @param param 参数说明书
  * @param value 待校验的值
@@ -105,6 +147,7 @@ export function validateEventParamValue(param: IEventBlockParamSchema, value: un
     case BlockParamKind.Code:
     case BlockParamKind.Asset:
     case BlockParamKind.EventRef:
+    case BlockParamKind.Color:
       return typeof value === 'string' ? createValidationOk() : createValidationFailure('参数应为字符串');
     case BlockParamKind.Point:
       if (!isRecord(value) || typeof value.x !== 'number' || typeof value.y !== 'number') {
@@ -115,6 +158,12 @@ export function validateEventParamValue(param: IEventBlockParamSchema, value: un
     case BlockParamKind.EventRefList:
       if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
         return createValidationFailure('事件引用列表应为字符串数组');
+      }
+
+      return createValidationOk();
+    case BlockParamKind.MultiSelect:
+      if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
+        return createValidationFailure('多选参数应为字符串数组');
       }
 
       return createValidationOk();

@@ -45,7 +45,7 @@ function createErrorDiagnostic(init: IDiagnosticInit): IEventRegistryDiagnostic 
 /**
  * 判断参数 kind 是否为已登记的参数控件种类
  * @param kind 待判断的参数 kind
- * @returns 属于十种已知 kind 时为 true
+ * @returns 属于十二种已知 kind 时为 true
  */
 function isKnownParamKind(kind: BlockParamKind): boolean {
   switch (kind) {
@@ -59,6 +59,8 @@ function isKnownParamKind(kind: BlockParamKind): boolean {
     case BlockParamKind.EventRef:
     case BlockParamKind.EventRefList:
     case BlockParamKind.Json:
+    case BlockParamKind.Color:
+    case BlockParamKind.MultiSelect:
       return true;
     default:
       return false;

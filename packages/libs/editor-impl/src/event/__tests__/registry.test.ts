@@ -332,6 +332,62 @@ describe('BlockRegistry 非法入口', () => {
   });
 });
 
+describe('新参数种类', () => {
+  // 内置包在颜色与多选加入枚举后仍然整包注册成功
+  it('内置包仍然注册成功', () => {
+    const registry = new BlockRegistry();
+
+    const result = registry.registerPack(createBuiltinEventPack());
+
+    expect(result.ok).toBe(true);
+  });
+
+  // 含 Color 与 MultiSelect 参数的 pack 注册成功，两个新种类被注册表认识
+  it('含颜色与多选参数的 pack 注册成功', () => {
+    const registry = new BlockRegistry();
+    const pack: IEventBlockPack = {
+      id: 'pack-visual-params',
+      version: 1,
+      blocks: [
+        {
+          type: 'demo.style',
+          label: '样式',
+          params: [
+            { id: 'color', kind: BlockParamKind.Color, defaultValue: '#ff0000' },
+            { id: 'tags', kind: BlockParamKind.MultiSelect, defaultValue: [] },
+          ],
+        },
+      ],
+    };
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(true);
+    expect(result.registeredBlockTypes).toEqual(['demo.style']);
+  });
+
+  // 未知 kind 仍被 block.invalid-param-kind 阻断
+  it('未知 kind 返回 block.invalid-param-kind 诊断', () => {
+    const registry = new BlockRegistry();
+    const pack: IEventBlockPack = {
+      id: 'pack-unknown-kind-code',
+      version: 1,
+      blocks: [
+        {
+          type: 'invalid.kind',
+          label: '未知参数',
+          params: [{ id: 'mystery', kind: 99 as BlockParamKind }],
+        },
+      ],
+    };
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.some((item) => item.code === 'block.invalid-param-kind')).toBe(true);
+  });
+});
+
 describe('createBuiltinEventPack', () => {
   // 内置 pack 注册后 7 个 type 都能查到
   it('内置 pack 的 7 个 type 都能注册并查到', () => {
