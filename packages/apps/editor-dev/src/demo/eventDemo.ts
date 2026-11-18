@@ -3,10 +3,13 @@ import {
   BlockParamKind,
   EVENT_NEUTRAL_VERSION,
   EVENT_PANEL_TYPE_ID,
+  EventBlockTone,
   EventSlotKind,
   IBlockRegistry,
+  IEventBlockParamOption,
   IEventBlockSchema,
   IEventEditorCapabilities,
+  IEventParamOptionsProvider,
   IEventSetPort,
   IEventSetRecord,
   IEventTranslateResult,
@@ -92,7 +95,7 @@ function createDemoAuthorEvent(): INeutralEvent {
 }
 
 /**
- * 造演示参数事件 `custom-2`：演示开关 + 移动（坐标 + 数字）+ 播放素材（素材）
+ * 造演示参数事件 `custom-2`：演示开关 + 移动（坐标 + 数字）+ 播放素材（素材）+ 演示样式（颜色）+ 演示音乐（多选）
  * @returns 演示参数事件的中立结构
  */
 function createDemoParamEvent(): INeutralEvent {
@@ -103,6 +106,8 @@ function createDemoParamEvent(): INeutralEvent {
       { type: 'demo.toggle', params: { enabled: true }, bodies: {}, values: {} },
       { type: 'demo.moveTo', params: { target: { x: 3, y: 4 }, speed: 2 }, bodies: {}, values: {} },
       { type: 'demo.playAsset', params: { asset: 'bgm-1' }, bodies: {}, values: {} },
+      { type: 'demo.style', params: { color: '#e53935', opacity: 0.8 }, bodies: {}, values: {} },
+      { type: 'demo.sound', params: { tracks: ['bgm-1'] }, bodies: {}, values: {} },
     ],
   };
 }
@@ -145,7 +150,7 @@ function createDemoRecords(): readonly IEventSetRecord[] {
 }
 
 /**
- * 造演示领域块：布尔开关、坐标 + 数字移动、素材播放
+ * 造演示领域块：布尔开关、坐标 + 数字移动、素材播放、颜色 + 宽度、异步多选
  * @returns 演示 pack 的积木清单
  */
 export function createDemoBlocks(): readonly IEventBlockSchema[] {
@@ -154,12 +159,14 @@ export function createDemoBlocks(): readonly IEventBlockSchema[] {
       type: 'demo.toggle',
       label: '演示开关',
       category: '演示',
+      tone: EventBlockTone.Call,
       params: [{ id: 'enabled', kind: BlockParamKind.Bool, label: '启用', defaultValue: false }],
     },
     {
       type: 'demo.moveTo',
       label: '演示移动',
       category: '演示',
+      tone: EventBlockTone.Call,
       params: [
         { id: 'target', kind: BlockParamKind.Point, label: '目标' },
         { id: 'speed', kind: BlockParamKind.Number, label: '速度', defaultValue: 1 },
@@ -169,9 +176,51 @@ export function createDemoBlocks(): readonly IEventBlockSchema[] {
       type: 'demo.playAsset',
       label: '演示播放素材',
       category: '演示',
+      tone: EventBlockTone.Call,
       params: [{ id: 'asset', kind: BlockParamKind.Asset, label: '素材', defaultValue: '' }],
     },
+    {
+      type: 'demo.style',
+      label: '演示样式',
+      category: '演示',
+      tone: EventBlockTone.Call,
+      params: [
+        { id: 'color', kind: BlockParamKind.Color, label: '颜色', defaultValue: '#e53935' },
+        { id: 'opacity', kind: BlockParamKind.Number, label: '透明度', defaultValue: 0.8, width: 72 },
+      ],
+    },
+    {
+      type: 'demo.sound',
+      label: '演示音乐',
+      category: '演示',
+      tone: EventBlockTone.Call,
+      params: [
+        { id: 'tracks', kind: BlockParamKind.MultiSelect, label: '曲目', optionsSource: 'demo.music', width: 240 },
+      ],
+    },
   ];
+}
+
+/**
+ * 造演示用的异步选项 provider：只认来源 id `demo.music`，其它来源给空清单
+ * @returns 可注入事件编辑能力包的选项 provider
+ */
+export function createDemoParamOptions(): IEventParamOptionsProvider {
+  return {
+    load(request): Promise<readonly IEventBlockParamOption[]> {
+      if (request.source !== 'demo.music') return Promise.resolve([]);
+
+      return new Promise((resolve): void => {
+        setTimeout((): void => {
+          resolve([
+            { value: 'bgm-1', label: 'bgm-1（标题曲）' },
+            { value: 'bgm-2', label: 'bgm-2（战斗曲）' },
+            { value: 'bgm-3', label: 'bgm-3（结局曲）' },
+          ]);
+        }, 100);
+      });
+    },
+  };
 }
 
 /**
@@ -289,7 +338,7 @@ function createDemoAssetPickerOpener(): IAssetPickerOpener {
 }
 
 /**
- * 组装演示的事件编辑能力包：注册表、事件集端口、转译器、演示触发器清单与三项注入能力
+ * 组装演示的事件编辑能力包：注册表、事件集端口、转译器、演示触发器清单与四项注入能力
  * @param registry 已注册内置包与演示包的积木注册表
  * @param port 演示内存事件集端口
  * @returns 可交给 createEventPanelType 的能力包
@@ -306,6 +355,7 @@ export function createEventDemoCapabilities(registry: IBlockRegistry, port: IEve
     copy: createDemoCopyCapability(),
     pointSelect: createDemoPointSelectOpener(),
     assetPicker: createDemoAssetPickerOpener(),
+    paramOptions: createDemoParamOptions(),
   };
 }
 
