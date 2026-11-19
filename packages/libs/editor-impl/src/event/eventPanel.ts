@@ -826,15 +826,17 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 打开一个事件：同 id 时不强制则先看脏状态——干净直接返回、脏时走切换三态；随后读端口、转译、规范化成功后发布树与基线，任一失败只进通知行，不写模型
+   * 打开一个事件：同 id、不强制且不在错误态时先看脏状态——干净直接返回、脏时走切换三态；随后读端口、转译、规范化成功后发布树与基线，任一失败只进通知行，不写模型
    * @param id 要打开的事件 id
    * @param force 是否绕过「同 id 且干净就返回」的短路；正文读取失败后的重试传 true
    * @returns 打开完成的 Promise
    */
   private async loadEvent(id: string, force: boolean): Promise<void> {
     const reopening = id === this.currentEventId;
+    // 错误态下 currentEventId 仍是上次成功读到的 id：此时同 id 点击是「重试」，不能被短路吞掉
+    const failed = this.store.state.status === EventPanelStatus.Error;
 
-    if (reopening && !force && !this.isDirty()) return;
+    if (reopening && !force && !failed && !this.isDirty()) return;
 
     if (this.isDirty()) {
       const choice = await this.requestSwitchChoice();

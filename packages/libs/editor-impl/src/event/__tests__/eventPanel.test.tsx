@@ -448,6 +448,47 @@ describe('正文读取失败重试', () => {
     expect(harness.panel['store'].state.status).toBe(EventPanelStatus.Ready);
     expect(screen.queryByTestId('event-error')).toBeNull();
   });
+  // 错误态下再点列表里的同一事件是「重试」：必须重读，不被同 id 短路挡住
+  it('读取失败后在列表里再点同一事件会重读并回到就绪态', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('data.variable', 'name', '')])],
+    });
+    const originalRead = harness.port.read.bind(harness.port);
+    let reads = 0;
+
+    harness.port.read = (id: string): Promise<IEventSetRecord | null> => {
+      reads += 1;
+
+      // 第 2 次读（放弃改动后的重读）失败，模拟磁盘 / 端口报错；其余读取照常成功
+      if (reads !== 2) return originalRead(id);
+
+      return Promise.reject(new Error('磁盘读取失败'));
+    };
+
+    await start(harness);
+    harness.panel.setParam('0', 'name', 'hero');
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+    });
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-switch-discard'));
+    });
+
+    expect(reads).toBe(2);
+    expect(harness.panel['store'].state.status).toBe(EventPanelStatus.Error);
+    expect(screen.queryByTestId('event-error')).not.toBeNull();
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+    });
+
+    expect(reads).toBe(3);
+    expect(harness.panel['store'].state.status).toBe(EventPanelStatus.Ready);
+    expect(screen.queryByTestId('event-error')).toBeNull();
+    expect(screen.queryByTestId('event-block-tree')).not.toBeNull();
+  });
 });
 
 /** 事件集端口上的读写计数 */
