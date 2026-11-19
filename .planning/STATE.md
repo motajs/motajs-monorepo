@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 15
-status: Plan 15 完成（相邻行让位动画与只服务它的测量 / 索引 / 常量全删，拖动只剩插入线、40% 透明与自动滚动），等待下一个计划的简报与批准
-stopped_at: Completed 06.1-15-PLAN.md
-last_updated: "2026-11-19T07:45:00.000Z"
+current_plan: 16
+status: Plan 16 完成（树内拖到积木列表一侧松手即删除整棵子树且可撤销，调色板拖到同一侧不插入，斜着拖出仍只取消），等待下一个计划的简报与批准
+stopped_at: Completed 06.1-16-PLAN.md
+last_updated: "2026-11-19T07:59:24.200Z"
 last_activity: 2026-11-19
-last_activity_desc: 06.1-15 完成，event 全区 20 文件 / 405 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
-state_head: bf67bf1e
+last_activity_desc: 06.1-16 完成，event 全区 20 文件 / 408 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
+state_head: f40f1d3485668ce0cd33fcb89622771e8396413c
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 296
-  completed_plans: 290
+  completed_plans: 291
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 15
+Current Plan: 16
 Total Plans in Phase: 20
-Status: Plan 15 完成（相邻行让位动画与只服务它的测量 / 索引 / 常量全删，拖动只剩插入线、40% 透明与自动滚动），等待下一个计划的简报与批准
-Next step: 汇报 06.1-15 执行结果，并按顺序简报下一个未完成计划（06.1-16 ~ 06.1-18 仍未执行，或 06.1-20），等用户批准后执行
-Last activity: 2026-11-19 — 06.1-15 完成，event 全区 20 文件 / 405 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
+Status: Plan 16 完成（树内拖到积木列表一侧松手即删除整棵子树且可撤销，调色板拖到同一侧不插入，斜着拖出仍只取消），等待下一个计划的简报与批准
+Next step: 汇报 06.1-16 执行结果，并按顺序简报下一个未完成计划（06.1-17 ~ 06.1-18 仍未执行，或 06.1-20），等用户批准后执行
+Last activity: 2026-11-19 — 06.1-16 完成，event 全区 20 文件 / 408 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
 
 Progress: [██████░░░░] 55%
 
@@ -283,6 +283,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P13 | 35 min | 3 tasks | 8 files |
 | Phase 06.1 P19 | 20 min | 3 tasks | 3 files |
 | Phase 06.1 P14 | 15min | 3 tasks | 4 files |
+| Phase 06.1 P16 | 15 | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -774,6 +775,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-14: 表头只装首个子事件之前的参数 / 值槽行，其余进 .eevent-block-flow——D-02 与 D-08 由切分点结构保证，不靠测量
 - [Phase 06.1]: 06.1-15: 让位动画整段删除而不是改为 0 位移：measureRowHeights / resolveShift / rowIndex 索引链从此不存在于拖动路径
 - [Phase 06.1]: 06.1-15: slotRects 的 block-row 遍历保留（它产出「插到某块之前」的落点），只把行号索引换成路径→视觉块查找表
+- [Phase 06.1]: 删除区只判「指针横坐标严格小于树容器左边界」，且取消优先于删除；删除复用既有 onDeleteBlock
+- [Phase 06.1]: resolveEventSlotDropTarget 保持 Y-only，调色板侧的横坐标过滤全部留在调用方
 
 ### Pending Todos
 
@@ -824,7 +827,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-19T07:45:00.000Z
-Stopped at: Completed 06.1-15-PLAN.md
+Last session: 2026-11-19T07:59:07.657Z
+Stopped at: Completed 06.1-16-PLAN.md
 Resume file: None
-Next action: 汇报 06.1-15 完成情况并简报 06.1-16-PLAN.md（拖入积木列表即删除），等用户批准后执行 Plan 16
+Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
