@@ -883,10 +883,6 @@
   opacity: 0.4;
 }
 
-.eevent-block-shifting {
-  transition: transform 120ms ease-out;
-}
-
 .eevent-block-unknown {
   border-left: 2px solid var(--eevent-unknown-border, var(--editor-warning, #d46b08));
 }
@@ -1291,8 +1287,7 @@
 @media (prefers-reduced-motion: reduce) {
   .eevent-block,
   .eevent-block-row,
-  .eevent-block-insert,
-  .eevent-block-shifting {
+  .eevent-block-insert {
     transition: none;
   }
 }

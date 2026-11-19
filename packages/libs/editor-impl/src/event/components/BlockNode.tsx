@@ -1,5 +1,4 @@
 import { CSSProperties, Fragment, ReactElement, useRef, useState } from 'react';
-import { EVENT_DRAG_TRANSITION_MS } from '../constants';
 import {
   EventBlockPath,
   EventBlockTone,
@@ -228,13 +227,11 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
   const node = visual.node;
   const path = visual.path;
   const schema = visual.schema;
-  const shift = props.shiftOffset ?? 0;
   const keyMapRef = useRef<WeakMap<object, string>>(new WeakMap<object, string>());
   const keyCounterRef = useRef<IRowKeyCounter>({ next: 0 });
   const blockClasses = ['eevent-block'];
 
   if (props.dragging === true) blockClasses.push('eevent-block-dragging');
-  if (shift !== 0) blockClasses.push('eevent-block-shifting');
   if (schema === null) blockClasses.push('eevent-block-unknown');
 
   const tone = schema === null ? EventBlockTone.Neutral : (schema.tone ?? EventBlockTone.Neutral);
@@ -249,8 +246,6 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
   const unknownSummary = schema === null ? JSON.stringify(node.params) : '';
   const motionStyle = {
     opacity: props.dragging === true ? 0.4 : undefined,
-    transform: shift === 0 ? undefined : `translateY(${shift}px)`,
-    transition: `transform ${EVENT_DRAG_TRANSITION_MS}ms ease-out`,
   };
   const blockStyle: CSSProperties = { position: 'relative', ...motionStyle };
 
@@ -304,8 +299,6 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
               collapsed={props.collapsed}
               selected={props.selectedPath === block.path}
               selectedPath={props.selectedPath ?? null}
-              shiftOffset={props.shiftOffsets?.get(block.path) ?? 0}
-              shiftOffsets={props.shiftOffsets}
               draggingPath={props.draggingPath ?? null}
               dragging={props.draggingPath === block.path}
               dragHintId={props.dragHintId}
@@ -413,8 +406,6 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
             optionsProvider={props.optionsProvider}
             pendingInsertType={props.pendingInsertType ?? null}
             collapsed={props.collapsed}
-            shiftOffset={props.shiftOffsets?.get(block.path) ?? 0}
-            shiftOffsets={props.shiftOffsets}
             draggingPath={props.draggingPath ?? null}
             dragging={props.draggingPath === block.path}
             dragHintId={props.dragHintId}

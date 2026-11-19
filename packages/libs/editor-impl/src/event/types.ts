@@ -320,8 +320,6 @@ export interface IEventSlotRect {
   readonly top: number;
   /** 落点相对树滚动容器内容坐标的下沿 */
   readonly bottom: number;
-  /** 该落点在压平行里的下标；内容区顶端的落点用 rows.length */
-  readonly rowIndex: number;
 }
 
 export interface IEventBlockParamOption {
@@ -1290,10 +1288,6 @@ export interface IBlockNodeProps {
   readonly selectedPath?: EventBlockPath | null;
   /** 该块是否正在被拖动 */
   readonly dragging?: boolean;
-  /** 让位位移像素：正数向下、负数向上 */
-  readonly shiftOffset?: number;
-  /** 每一行的让位位移按行路径查表；根行与 body / 值槽里的嵌套行共用同一份让位算法结果 */
-  readonly shiftOffsets?: ReadonlyMap<EventBlockPath, number>;
   /** 当前被拖动的行路径；递归下传，供 body / 值槽里的子块判断自己是否正被拖动 */
   readonly draggingPath?: EventBlockPath | null;
   /** 拖动进行时该行 `aria-describedby` 指向的隐藏说明元素 id */

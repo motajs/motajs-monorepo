@@ -18,9 +18,6 @@ export const EVENT_INDENT_STEP = 24;
 /** 积木行最小高度（像素） */
 export const EVENT_ROW_MIN_HEIGHT = 24;
 
-/** 拖拽让位动画时长（毫秒） */
-export const EVENT_DRAG_TRANSITION_MS = 120;
-
 /** 自动滚动的上下感应边缘宽度（像素） */
 export const EVENT_AUTO_SCROLL_EDGE = 24;
 

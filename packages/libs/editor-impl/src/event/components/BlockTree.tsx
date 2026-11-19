@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { Fragment, KeyboardEvent, PointerEvent, ReactElement, Ref, useEffect, useRef, useState } from 'react';
-import { EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
+import { EVENT_INDENT_STEP } from '../constants';
 import {
   buildEventVisualTree,
   flattenEventTree,
@@ -24,7 +24,7 @@ import { BlockNode } from './BlockNode';
 import { collectSlotRects } from './slotRects';
 
 // 积木树：唯一滚动容器，按视觉行模型递归渲染嵌套块容器；折叠集合只属于视图，不写模型、不进撤销。
-// 拖动落点全部交给纯函数 resolveEventSlotDropTarget：本组件只负责测量槽位矩形、指针捕获、插入线、让位动画、自动滚动与键盘重排。
+// 拖动落点全部交给纯函数 resolveEventSlotDropTarget：本组件只负责测量槽位矩形、指针捕获、插入线、自动滚动与键盘重排。
 // 调色板拖拽时容器引用与外部插入线由外层传入（containerRef / externalInsert），树内拖拽逻辑保持不变。
 
 /** 拖出树容器上下边界的容差（像素） */
@@ -36,22 +36,10 @@ const DRAG_HINT_ID = 'event-block-drag-hint';
 interface IEventDragState {
   /** 被拖动子树的根路径 */
   readonly fromPath: EventBlockPath;
-  /** 被拖动子树根行在完整 rows 里的下标 */
-  readonly fromIndex: number;
-  /** 被拖动子树之后第一条不在子树内的行下标 */
-  readonly subtreeEnd: number;
-  /** 被拖动子树根行的深度 */
-  readonly rootDepth: number;
-  /** 拖动开始时每行的实测高度 */
-  readonly rowHeights: readonly number[];
-  /** 被拖动子树的总高度 */
-  readonly subtreeHeight: number;
   /** 拖动开始时测好的槽位矩形；坐标与 pointerY 同源（容器内容坐标） */
   readonly rects: readonly IEventSlotRect[];
   /** 当前命中的落点；未命中时为 null */
   readonly target: IEventSlotTarget | null;
-  /** 让位动画用的压平行下标 */
-  readonly insertIndex: number;
   /** 当前目标深度 */
   readonly insertDepth: number;
   /** 插入线在容器内容坐标里的纵向位置 */
@@ -152,21 +140,6 @@ function getStableRowKey(keys: WeakMap<object, string>, counter: IRowKeyCounter,
 }
 
 /**
- * 按 data-test-id 测量每行实际高度；缺失或无效时回退到最小行高
- * @param container 树滚动容器
- * @param rows 完整压平行
- * @returns 每行高度数组
- */
-function measureRowHeights(container: HTMLElement, rows: readonly IEventFlattenedRow[]): readonly number[] {
-  return rows.map((row): number => {
-    const element = container.querySelector<HTMLElement>(`[data-test-id="event-block-row-${row.path}"]`);
-    const height = element?.getBoundingClientRect().height ?? 0;
-
-    return Number.isFinite(height) && height > 0 ? height : EVENT_ROW_MIN_HEIGHT;
-  });
-}
-
-/**
  * 把树容器元素同时交给外部 ref：对象 ref 写 current，回调 ref 直接调用
  * @param ref 外层传进来的容器引用
  * @param node 树滚动容器元素
@@ -202,24 +175,6 @@ function resolveDragTarget(
   const rect = rects.find((candidate) => candidate.target === target);
 
   return { target, rect, valid: isEventSlotTargetValid(blocks, fromPath, target) };
-}
-
-/**
- * 计算某行在拖动中的让位位移
- * @param drag 当前拖动状态；未拖动时为 undefined
- * @param index 该行在完整 rows 里的下标
- * @returns 让位位移像素；0 表示不位移
- */
-function resolveShift(drag: IEventDragState | undefined, index: number): number {
-  if (drag === undefined || drag.cancelled || !drag.valid) return 0;
-  if (index >= drag.fromIndex && index < drag.subtreeEnd) return 0;
-  if (drag.insertIndex < drag.fromIndex && index >= drag.insertIndex && index < drag.fromIndex)
-    return drag.subtreeHeight;
-  if (drag.insertIndex > drag.subtreeEnd && index >= drag.subtreeEnd && index < drag.insertIndex) {
-    return -drag.subtreeHeight;
-  }
-
-  return 0;
 }
 
 /**
@@ -315,7 +270,6 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
         return {
           ...previous,
           target: hit.target,
-          insertIndex: hit.rect?.rowIndex ?? previous.insertIndex,
           insertDepth: hit.target?.depth ?? previous.insertDepth,
           insertTop: hit.rect?.top ?? previous.insertTop,
           valid: hit.valid,
@@ -366,17 +320,12 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
     if (container === null || fromIndex < 0) return;
 
-    const rowHeights = measureRowHeights(container, props.rows);
-    const subtreeEnd = resolveSubtreeEnd(props.rows, fromIndex);
     const visual = buildEventVisualTree(props.rows, props.schemas);
     const rects = collectSlotRects(container, visual);
     const blocks = resolveRootBlocks(props.rows);
     const rect = container.getBoundingClientRect();
     const pointerY = event.clientY - rect.top + container.scrollTop;
     const hit = resolveDragTarget(rects, pointerY, blocks, path);
-    let subtreeHeight = 0;
-
-    for (let cursor = fromIndex; cursor < subtreeEnd; cursor++) subtreeHeight += rowHeights[cursor];
 
     if (typeof event.pointerId === 'number') container.setPointerCapture?.(event.pointerId);
 
@@ -384,14 +333,8 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     pointerClientYRef.current = event.clientY;
     setDrag({
       fromPath: path,
-      fromIndex,
-      subtreeEnd,
-      rootDepth: props.rows[fromIndex].depth,
-      rowHeights,
-      subtreeHeight,
       rects,
       target: hit.target,
-      insertIndex: hit.rect?.rowIndex ?? fromIndex,
       insertDepth: hit.target?.depth ?? props.rows[fromIndex].depth,
       insertTop: hit.rect?.top ?? 0,
       valid: hit.valid,
@@ -428,7 +371,6 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     setDrag({
       ...drag,
       target: hit.target,
-      insertIndex: hit.rect?.rowIndex ?? drag.insertIndex,
       insertDepth: hit.target?.depth ?? drag.insertDepth,
       insertTop: hit.rect?.top ?? drag.insertTop,
       valid: hit.valid,
@@ -568,27 +510,8 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           onDragHandleKeyDown: handleDragHandleKeyDown,
         };
 
-  // 让位位移只算一遍：前序遍历（父行先于子行）把 resolveShift 的结果按路径记下，
-  // 祖先已经整块平移时子孙记 0 —— 父块的 transform 会带着整棵子树走，再叠加就会位移翻倍
+  // 被拖行的路径只算一遍：递归下传给每一个块，子块据此判断自己是否正被拖动（40% 透明度靠它）
   const draggingPath: EventBlockPath | null = drag === undefined ? null : drag.fromPath;
-  const shiftOffsets: Map<EventBlockPath, number> = new Map();
-  const shiftedAncestors: Set<EventBlockPath> = new Set();
-
-  for (let index = 0; index < props.rows.length; index++) {
-    const row = props.rows[index];
-
-    if (row.parentPath !== null && shiftedAncestors.has(row.parentPath)) {
-      shiftOffsets.set(row.path, 0);
-      shiftedAncestors.add(row.path);
-      continue;
-    }
-
-    const shift = resolveShift(drag, index);
-
-    shiftOffsets.set(row.path, shift);
-
-    if (shift !== 0) shiftedAncestors.add(row.path);
-  }
 
   // 内部逻辑永远读 treeRef；外层要看同一元素时从 props.containerRef 再拿一次
   const setTreeRef = (node: HTMLDivElement | null): void => {
@@ -675,8 +598,6 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
                 selected={props.selectedPath === block.path}
                 selectedPath={props.selectedPath ?? null}
                 dragging={draggingPath === block.path}
-                shiftOffset={shiftOffsets.get(block.path) ?? 0}
-                shiftOffsets={shiftOffsets}
                 draggingPath={draggingPath}
                 dragHintId={DRAG_HINT_ID}
                 events={props.events}

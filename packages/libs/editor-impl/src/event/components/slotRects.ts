@@ -6,95 +6,18 @@ import { EventBlockPath, IEventSlotRect, IEventSlotTarget, IEventVisualBlock, IE
 /** 块行元素的 data-test-id 前缀，用来从 DOM 反查路径 */
 const ROW_TEST_ID_PREFIX = 'event-block-row-';
 
-interface IVisualRowIndexEntry {
-  /** 该行对应的视觉块 */
-  readonly block: IEventVisualBlock;
-  /** 该行在压平行里的下标 */
-  readonly rowIndex: number;
-  /** 该行子树（含自身）的行数 */
-  readonly subtreeSize: number;
-}
-
 /**
- * 给一段同一层的视觉块按压平顺序编号，并把每块的行号与子树行数记进索引
+ * 按前序把每个视觉块按路径登记进查找表，供「插到某块之前」的落点回填父行 / body / 同级下标
  * @param blocks 同一层的视觉块
- * @param startIndex 这一段第一个块的行下标
- * @param indexes 路径到行号 / 子树行数的索引，就地写入
- * @returns 这一段之后的下一个行下标
+ * @param lookup 路径到视觉块的查找表，就地写入
  */
-function indexVisualBlocks(
-  blocks: readonly IEventVisualBlock[],
-  startIndex: number,
-  indexes: Map<EventBlockPath, IVisualRowIndexEntry>,
-): number {
-  let cursor = startIndex;
+function indexVisualBlocks(blocks: readonly IEventVisualBlock[], lookup: Map<EventBlockPath, IEventVisualBlock>): void {
+  for (const block of blocks) {
+    lookup.set(block.path, block);
 
-  for (const block of blocks) cursor = indexVisualBlock(block, cursor, indexes);
-
-  return cursor;
-}
-
-/**
- * 给单个视觉块编号，再递归编号它的 body 子块与值槽子块（顺序与压平行一致）
- * @param block 视觉块
- * @param startIndex 该块自己的行下标
- * @param indexes 路径到行号 / 子树行数的索引，就地写入
- * @returns 该块整棵子树之后的下一个行下标
- */
-function indexVisualBlock(
-  block: IEventVisualBlock,
-  startIndex: number,
-  indexes: Map<EventBlockPath, IVisualRowIndexEntry>,
-): number {
-  let cursor = startIndex + 1;
-
-  for (const body of block.bodies) cursor = indexVisualBlocks(body.blocks, cursor, indexes);
-  for (const value of block.values) cursor = indexVisualBlocks(value.blocks, cursor, indexes);
-
-  indexes.set(block.path, { block, rowIndex: startIndex, subtreeSize: cursor - startIndex });
-
-  return cursor;
-}
-
-/**
- * 算一条槽位在压平行里的下标，只给让位动画用：body 槽取该 body 第 index 个子块的行号，
- * 没有第 index 个子块时取最后一个子块的后一行，空 body 取父块子树结束的下一行
- * @param target 槽位落点
- * @param indexes 路径到行号 / 子树行数的索引
- * @param rowCount 整棵树的压平行行数
- * @returns 压平行下标
- */
-function resolveSlotRowIndex(
-  target: IEventSlotTarget,
-  indexes: ReadonlyMap<EventBlockPath, IVisualRowIndexEntry>,
-  rowCount: number,
-): number {
-  if (target.parentPath === null) return rowCount;
-
-  const parent = indexes.get(target.parentPath);
-
-  if (parent === undefined) return rowCount;
-
-  const body = parent.block.bodies.find((candidate) => candidate.bodyId === target.bodyId);
-  if (body === undefined) return parent.rowIndex + parent.subtreeSize;
-
-  const child = body.blocks[target.index];
-
-  if (child !== undefined) {
-    const entry = indexes.get(child.path);
-
-    if (entry !== undefined) return entry.rowIndex;
+    for (const body of block.bodies) indexVisualBlocks(body.blocks, lookup);
+    for (const value of block.values) indexVisualBlocks(value.blocks, lookup);
   }
-
-  const last = body.blocks[body.blocks.length - 1];
-
-  if (last !== undefined) {
-    const entry = indexes.get(last.path);
-
-    if (entry !== undefined) return entry.rowIndex + entry.subtreeSize;
-  }
-
-  return parent.rowIndex + parent.subtreeSize;
 }
 
 /**
@@ -108,12 +31,10 @@ function resolveSlotRowIndex(
 export function collectSlotRects(container: HTMLElement, visual: IEventVisualTree): readonly IEventSlotRect[] {
   const containerRect = container.getBoundingClientRect();
   const scrollTop = container.scrollTop;
-  const indexes = new Map<EventBlockPath, IVisualRowIndexEntry>();
-  let rowCount = 0;
-
-  for (const root of visual.roots) rowCount = indexVisualBlock(root, rowCount, indexes);
-
+  const lookup = new Map<EventBlockPath, IEventVisualBlock>();
   const rects: IEventSlotRect[] = [];
+
+  indexVisualBlocks(visual.roots, lookup);
 
   for (const element of container.querySelectorAll<HTMLElement>('.eevent-slot[data-insert-parent]')) {
     const elementRect = element.getBoundingClientRect();
@@ -128,28 +49,21 @@ export function collectSlotRects(container: HTMLElement, visual: IEventVisualTre
       target,
       top: elementRect.top - containerRect.top + scrollTop,
       bottom: elementRect.bottom - containerRect.top + scrollTop,
-      rowIndex: resolveSlotRowIndex(target, indexes, rowCount),
     });
   }
 
   for (const element of container.querySelectorAll<HTMLElement>('[data-test-id^="event-block-row-"]')) {
     const path = (element.getAttribute('data-test-id') ?? '').slice(ROW_TEST_ID_PREFIX.length);
-    const entry = indexes.get(path);
+    const block = lookup.get(path);
 
-    if (entry === undefined) continue;
+    if (block === undefined) continue;
 
     const top = element.getBoundingClientRect().top - containerRect.top + scrollTop;
 
     rects.push({
-      target: {
-        parentPath: entry.block.parentPath,
-        bodyId: entry.block.bodyId,
-        index: entry.block.indexInParent,
-        depth: entry.block.depth,
-      },
+      target: { parentPath: block.parentPath, bodyId: block.bodyId, index: block.indexInParent, depth: block.depth },
       top,
       bottom: top,
-      rowIndex: entry.rowIndex,
     });
   }
 
