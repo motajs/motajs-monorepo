@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 16
-status: Plan 16 完成（树内拖到积木列表一侧松手即删除整棵子树且可撤销，调色板拖到同一侧不插入，斜着拖出仍只取消），等待下一个计划的简报与批准
-stopped_at: Completed 06.1-16-PLAN.md
-last_updated: "2026-11-19T07:59:24.200Z"
+current_plan: 17
+status: Plan 17 完成（拖拽插入后浏览器补发的那一次 click 被吞掉，真正的单击与键盘行为不变），等待下一个计划的简报与批准
+stopped_at: Completed 06.1-17-PLAN.md
+last_updated: "2026-11-19T08:12:15.596Z"
 last_activity: 2026-11-19
-last_activity_desc: 06.1-16 完成，event 全区 20 文件 / 408 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
-state_head: f40f1d3485668ce0cd33fcb89622771e8396413c
+last_activity_desc: 06.1-17 完成，event 全区 20 文件 / 410 例全绿，typecheck exit 0；eslint 仍有 4 条既有 error（已登记 deferred-items）
+state_head: 79a45da6f3d808503de836ca377ee49b283e1801
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 296
-  completed_plans: 291
+  completed_plans: 292
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 16
+Current Plan: 17
 Total Plans in Phase: 20
-Status: Plan 16 完成（树内拖到积木列表一侧松手即删除整棵子树且可撤销，调色板拖到同一侧不插入，斜着拖出仍只取消），等待下一个计划的简报与批准
-Next step: 汇报 06.1-16 执行结果，并按顺序简报下一个未完成计划（06.1-17 ~ 06.1-18 仍未执行，或 06.1-20），等用户批准后执行
-Last activity: 2026-11-19 — 06.1-16 完成，event 全区 20 文件 / 408 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
+Status: Plan 17 完成（拖拽插入后浏览器补发的那一次 click 被吞掉，真正的单击与键盘行为不变），等待下一个计划的简报与批准
+Next step: 汇报 06.1-17 执行结果，并按顺序简报下一个未完成计划（06.1-18 仍未执行，或 06.1-20），等用户批准后执行
+Last activity: 2026-11-19 — 06.1-17 完成，event 全区 20 文件 / 410 例全绿，typecheck exit 0；eslint 仍有 4 条既有 error（已登记 deferred-items）
 
 Progress: [██████░░░░] 55%
 
@@ -284,6 +284,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P19 | 20 min | 3 tasks | 3 files |
 | Phase 06.1 P14 | 15min | 3 tasks | 4 files |
 | Phase 06.1 P16 | 15 | 3 tasks | 4 files |
+| Phase 06.1 P17 | 12min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -777,6 +778,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-15: slotRects 的 block-row 遍历保留（它产出「插到某块之前」的落点），只把行号索引换成路径→视觉块查找表
 - [Phase 06.1]: 删除区只判「指针横坐标严格小于树容器左边界」，且取消优先于删除；删除复用既有 onDeleteBlock
 - [Phase 06.1]: resolveEventSlotDropTarget 保持 Y-only，调色板侧的横坐标过滤全部留在调用方
+- [Phase 06.1]: 手势守卫放在 EventEditorView 内两个私有 ref（draggedInGestureRef / suppressPickRef）：不加 props、不动 types.ts、不在 EventPanel 侧去重
+- [Phase 06.1]: 布防写在 pointerup 的所有提前返回之前，取消（Escape / pointercancel）同时清掉两个标记——保证「吞一次就结束」且一次取消不会吞掉下一次真实点击
 
 ### Pending Todos
 
@@ -827,7 +830,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-19T07:59:07.657Z
-Stopped at: Completed 06.1-16-PLAN.md
+Last session: 2026-11-19T08:12:13.945Z
+Stopped at: Completed 06.1-17-PLAN.md
 Resume file: None
 Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
