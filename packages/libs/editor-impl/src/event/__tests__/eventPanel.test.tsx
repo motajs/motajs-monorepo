@@ -420,6 +420,134 @@ describe('正文读取失败重试', () => {
   });
 });
 
+/** 事件集端口上的读写计数 */
+interface IEventSetCallCounters {
+  /** 正文读盘次数 */
+  reads: number;
+  /** 写回次数 */
+  writes: number;
+}
+
+/**
+ * 给事件集端口的 read / write 各包一层计数，用于断言重开当前事件到底读没读盘、写没写回
+ * @param port 内存事件集端口
+ * @returns 随读写自增的计数器
+ */
+function countEventSetCalls(port: IFakeEventSetPort): IEventSetCallCounters {
+  const counters: IEventSetCallCounters = { reads: 0, writes: 0 };
+  const read = port.read.bind(port);
+  const write = port.write.bind(port);
+
+  port.read = (id: string): Promise<IEventSetRecord | null> => {
+    counters.reads += 1;
+
+    return read(id);
+  };
+  port.write = (record: IEventSetRecord): Promise<void> => {
+    counters.writes += 1;
+
+    return write(record);
+  };
+
+  return counters;
+}
+
+describe('再次打开当前事件', () => {
+  // 没有改动时再点当前事件：不弹窗、不重读、状态不变
+  it('没有改动时再次点击当前事件不重读', async () => {
+    const harness = createHarness({ records: [createRecord('custom-1', 'on-enter')] });
+    const counters = countEventSetCalls(harness.port);
+
+    await start(harness);
+
+    expect(counters.reads).toBe(1);
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+    });
+
+    expect(counters.reads).toBe(1);
+    expect(screen.queryByTestId('event-switch-dialog')).toBeNull();
+    expect(harness.panel['store'].state.switchDialog.open).toBe(false);
+    expect(harness.panel['store'].state.dirty).toBe(false);
+  });
+
+  // 有改动时先弹三态；取消后不重读，树与脏状态保持原样
+  it('有改动时先弹三态、取消后一切不变', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('data.variable', 'name', '')])],
+    });
+    const counters = countEventSetCalls(harness.port);
+
+    await start(harness);
+    harness.panel.setParam('0', 'name', 'hero');
+
+    expect(harness.panel['store'].state.dirty).toBe(true);
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+    });
+
+    expect(screen.queryByTestId('event-switch-dialog')).not.toBeNull();
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-switch-cancel'));
+    });
+
+    expect(counters.reads).toBe(1);
+    expect(harness.panel['store'].state.dirty).toBe(true);
+    expect(harness.panel['store'].state.rows[0]?.node.params.name).toBe('hero');
+    expect(screen.queryByTestId('event-switch-dialog')).toBeNull();
+  });
+
+  // 放弃后按磁盘内容重读一次，脏状态归零，改动消失
+  it('放弃后重读且脏状态归零', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('data.variable', 'name', '')])],
+    });
+    const counters = countEventSetCalls(harness.port);
+
+    await start(harness);
+    harness.panel.setParam('0', 'name', 'hero');
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+    });
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-switch-discard'));
+    });
+
+    expect(counters.reads).toBe(2);
+    expect(harness.panel['store'].state.dirty).toBe(false);
+    expect(harness.panel['store'].state.rows[0]?.node.params.name).toBe('');
+  });
+
+  // 保存后先写回一次再重读一次，脏状态归零
+  it('保存后先写回再重读', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('data.variable', 'name', '')])],
+    });
+    const counters = countEventSetCalls(harness.port);
+
+    await start(harness);
+    harness.panel.setParam('0', 'name', 'hero');
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+    });
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-switch-save'));
+    });
+
+    expect(counters.writes).toBe(1);
+    expect(counters.reads).toBe(2);
+    expect(harness.panel['store'].state.dirty).toBe(false);
+    expect(harness.panel['store'].state.rows[0]?.node.params.name).toBe('hero');
+  });
+});
+
 /**
  * 只渲染侧栏组件（默认事件列表视图），用于观察四态
  * @param status 列表读取态
