@@ -207,9 +207,20 @@ function resolveBlockFlow(
   for (const value of values) valueById.set(value.slotId, value);
 
   const lines: IEventVisualFlowLine[] = [];
+  // 版面来自 pack，是不可信结构：非对象项直接跳过，同一 (kind, id) 只编译一格，
+  // 否则 null 项会在这里抛错打掉整棵树，重复项会让同一个参数 / 值槽以同一个 key 渲染两次。
+  const seen = new Set<string>();
   let cells: IEventVisualFlowCell[] = [];
 
   for (const item of items) {
+    if (item === null || typeof item !== 'object') continue;
+
+    const itemKey = `${item.kind}:${item.id}`;
+
+    if (seen.has(itemKey)) continue;
+
+    seen.add(itemKey);
+
     if (item.kind === EventLayoutItemKind.Body) {
       const body = bodyById.get(item.id);
 

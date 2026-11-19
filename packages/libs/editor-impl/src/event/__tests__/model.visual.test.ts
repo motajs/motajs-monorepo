@@ -3,6 +3,7 @@ import {
   EventLayoutItemKind,
   EventSlotKind,
   IEventBlockNode,
+  IEventBlockLayoutItem,
   IEventBlockParamSchema,
   IEventBlockSchema,
   IEventVisualBlock,
@@ -263,6 +264,46 @@ describe('buildEventVisualTree', () => {
 
     expect(flow.length).toBe(1);
     expect(flow[0].cells.map((cell) => cell.param?.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('layout 含 null / undefined 项时不抛错，其余项照常编译', () => {
+    const rawLayout: unknown[] = [null, { kind: EventLayoutItemKind.Param, id: 'a' }, undefined];
+    const untrustedSchemas: readonly IEventBlockSchema[] = [
+      {
+        type: 'demo.params',
+        label: '参数块',
+        params: [{ id: 'a', kind: BlockParamKind.Text, label: '甲' }],
+        layout: rawLayout as readonly IEventBlockLayoutItem[],
+      },
+    ];
+    const node: IEventBlockNode = { type: 'demo.params', params: { a: '1' }, bodies: {}, values: {} };
+    const flow = buildEventVisualTree(flattenEventTree([node]), untrustedSchemas).roots[0].flow;
+
+    expect(flow.length).toBe(1);
+    expect(flow[0].cells.map((cell) => cell.param?.id)).toEqual(['a']);
+  });
+
+  it('重复的版面项只编译一格，不重复渲染同一个参数', () => {
+    const duplicateSchemas: readonly IEventBlockSchema[] = [
+      {
+        type: 'demo.params',
+        label: '参数块',
+        params: [
+          { id: 'a', kind: BlockParamKind.Text, label: '甲' },
+          { id: 'b', kind: BlockParamKind.Text, label: '乙' },
+        ],
+        layout: [
+          { kind: EventLayoutItemKind.Param, id: 'a' },
+          { kind: EventLayoutItemKind.Param, id: 'a' },
+          { kind: EventLayoutItemKind.Param, id: 'b' },
+        ],
+      },
+    ];
+    const node: IEventBlockNode = { type: 'demo.params', params: { a: '1', b: '2' }, bodies: {}, values: {} };
+    const flow = buildEventVisualTree(flattenEventTree([node]), duplicateSchemas).roots[0].flow;
+
+    expect(flow.length).toBe(1);
+    expect(flow[0].cells.map((cell) => cell.param?.id)).toEqual(['a', 'b']);
   });
 
   it('内置条件块的第一行是条件值槽，那么 / 否则 依次是后续行', () => {
