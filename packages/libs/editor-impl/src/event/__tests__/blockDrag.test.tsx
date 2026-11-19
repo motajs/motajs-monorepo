@@ -302,8 +302,8 @@ describe('指针拖动', () => {
     expect(screen.getByTestId('event-block-row-0').classList.contains('eevent-block-dragging')).toBe(false);
   });
 
-  // 拖到目标块的上边界出现插入线，让位行用 translateY；松手只上报一次 onMoveBlockTo
-  it('拖动到目标位置松手上报一次并清掉视觉状态', () => {
+  // 拖到目标块的上边界出现插入线；松手只上报一次 onMoveBlockTo 并撤掉插入线
+  it('拖动到目标位置松手只上报一次并撤掉插入线', () => {
     const rows = flattenEventTree(threeTextBlocks());
     const onMoveBlock = vi.fn();
     const onMoveBlockTo = vi.fn();
@@ -328,7 +328,6 @@ describe('指针拖动', () => {
     fireEvent.pointerMove(handle(), { clientY: 56, clientX: 0, pointerId: 1 });
 
     expect(screen.getByTestId('event-block-insert')).not.toBeNull();
-    expect(screen.getByTestId('event-block-row-1').classList.contains('eevent-block-shifting')).toBe(true);
 
     fireEvent.pointerUp(handle(), { clientY: 56, clientX: 0, pointerId: 1 });
 
@@ -339,8 +338,8 @@ describe('指针拖动', () => {
     expect(screen.getByTestId('event-block-row-0').classList.contains('eevent-block-dragging')).toBe(false);
   });
 
-  // body 内的子块拖动时兄弟行让位、被拖行变淡，父块不被自己的子块位移带跑
-  it('嵌套行拖动时兄弟行让位且父块不叠加位移', () => {
+  // body 内的子块拖动时只有被拖行变淡，落点仍由槽位矩形给出
+  it('嵌套行拖动时只有被拖行变淡、落点正确', () => {
     const rows = flattenEventTree([loopBlock([textBlock('A'), textBlock('B'), textBlock('C')])]);
     const onMoveBlock = vi.fn();
     const onMoveBlockTo = vi.fn();
@@ -365,27 +364,55 @@ describe('指针拖动', () => {
     fireEvent.pointerDown(handle(), { clientY: 40, clientX: 0, pointerId: 1 });
     fireEvent.pointerMove(handle(), { clientY: 84, clientX: 0, pointerId: 1 });
 
-    const sibling = screen.getByTestId('event-block-row-0.1');
-
-    expect(sibling.classList.contains('eevent-block-shifting')).toBe(true);
-    expect(sibling.style.transform).toBe('translateY(-24px)');
-    expect(screen.getByTestId('event-block-row-0.2').classList.contains('eevent-block-shifting')).toBe(false);
-
-    const root = screen.getByTestId('event-block-row-0');
-
-    expect(root.classList.contains('eevent-block-shifting')).toBe(false);
-    expect(root.style.transform).toBe('');
-
     const dragged = screen.getByTestId('event-block-row-0.0');
 
     expect(dragged.classList.contains('eevent-block-dragging')).toBe(true);
     expect(dragged.style.opacity).toBe('0.4');
+
+    const root = screen.getByTestId('event-block-row-0');
+
+    expect(root.style.transform).toBe('');
 
     fireEvent.pointerUp(handle(), { clientY: 84, clientX: 0, pointerId: 1 });
 
     expect(onMoveBlockTo).toHaveBeenCalledTimes(1);
     expect(onMoveBlockTo).toHaveBeenCalledWith('0.0', { parentPath: '0', bodyId: 'body', index: 2, depth: 1 });
     expect(onMoveBlock).not.toHaveBeenCalled();
+  });
+
+  // G-06.1-9 回归锁：拖动 0.0 越过 0.1 时相邻行完全不动，只有插入线跟随指针
+  it('拖动中相邻行不位移', () => {
+    const rows = flattenEventTree([loopBlock([textBlock('A'), textBlock('B'), textBlock('C')])]);
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0.0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '0.0', height: 24 },
+      { path: '0.1', height: 24 },
+      { path: '0.2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={vi.fn()}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 40, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 84, clientX: 0, pointerId: 1 });
+
+    const sibling = screen.getByTestId('event-block-row-0.1');
+
+    expect(sibling.style.transform).toBe('');
+    expect(sibling.style.transition).toBe('');
+
+    const root = screen.getByTestId('event-block-row-0');
+
+    expect(root.style.transform).toBe('');
+    expect(screen.getByTestId('event-block-insert')).not.toBeNull();
   });
 
   // 非法落点：插入线变 Muted（data-invalid），松手不写模型

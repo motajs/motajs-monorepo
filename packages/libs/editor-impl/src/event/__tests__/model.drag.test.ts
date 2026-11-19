@@ -19,8 +19,6 @@ interface ISlotRectSpec {
   readonly top: number;
   /** 矩形下沿（容器内容坐标） */
   readonly bottom: number;
-  /** 该落点在压平行里的下标 */
-  readonly rowIndex: number;
 }
 
 /**
@@ -33,7 +31,6 @@ function slotRect(spec: ISlotRectSpec): IEventSlotRect {
     target: { parentPath: spec.parentPath, bodyId: spec.bodyId, index: spec.index, depth: spec.depth },
     top: spec.top,
     bottom: spec.bottom,
-    rowIndex: spec.rowIndex,
   };
 }
 
@@ -43,9 +40,9 @@ function slotRect(spec: ISlotRectSpec): IEventSlotRect {
  */
 function threeRootSlots(): readonly IEventSlotRect[] {
   return [
-    slotRect({ parentPath: null, bodyId: null, index: 0, depth: 0, top: 0, bottom: 8, rowIndex: 0 }),
-    slotRect({ parentPath: null, bodyId: null, index: 1, depth: 0, top: 40, bottom: 48, rowIndex: 1 }),
-    slotRect({ parentPath: null, bodyId: null, index: 2, depth: 0, top: 80, bottom: 88, rowIndex: 2 }),
+    slotRect({ parentPath: null, bodyId: null, index: 0, depth: 0, top: 0, bottom: 8 }),
+    slotRect({ parentPath: null, bodyId: null, index: 1, depth: 0, top: 40, bottom: 48 }),
+    slotRect({ parentPath: null, bodyId: null, index: 2, depth: 0, top: 80, bottom: 88 }),
   ];
 }
 
