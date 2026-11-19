@@ -1,6 +1,6 @@
 import { useStore } from '@tanstack/react-store';
 import { Button, Segmented, Spin } from 'antd';
-import { KeyboardEvent, PointerEvent, ReactElement, useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, PointerEvent, ReactElement, ReactNode, useEffect, useRef, useState } from 'react';
 import { BlockPalette } from './BlockPalette';
 import { BlockSearchPopover } from './BlockSearchPopover';
 import { BlockTree } from './BlockTree';
@@ -416,6 +416,23 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     onDragItemPointerDown: handlePaletteItemPointerDown,
   };
 
+  let sidebar: ReactNode = null;
+
+  if (props.renderSidebar === undefined) {
+    if (state.viewMode === EventViewMode.Blocks) {
+      sidebar = (
+        <BlockPalette
+          schemas={schemas}
+          pendingType={pendingType}
+          onPick={handlePalettePick}
+          onDragItemPointerDown={handlePaletteItemPointerDown}
+        />
+      );
+    }
+  } else {
+    sidebar = props.renderSidebar(sidebarExtras);
+  }
+
   return (
     <div
       className="eevent-main"
@@ -433,18 +450,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
         overflow: 'hidden',
       }}
     >
-      {props.renderSidebar === undefined ? (
-        state.viewMode === EventViewMode.Blocks ? (
-          <BlockPalette
-            schemas={schemas}
-            pendingType={pendingType}
-            onPick={handlePalettePick}
-            onDragItemPointerDown={handlePaletteItemPointerDown}
-          />
-        ) : null
-      ) : (
-        props.renderSidebar(sidebarExtras)
-      )}
+      {sidebar}
       <div
         className="eevent-editor-column"
         data-test-id="event-editor-column"

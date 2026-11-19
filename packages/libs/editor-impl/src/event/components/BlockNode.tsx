@@ -127,60 +127,68 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
     setOpen(true);
   };
 
+  let valueBody: ReactElement;
+
+  if (isBlocks && blockCount > 0) {
+    valueBody = <span className="eevent-block-value-cell-summary">包含 {blockCount} 块</span>;
+  } else if (code === null) {
+    valueBody = (
+      <Fragment>
+        <button
+          type="button"
+          className="eevent-value-choose"
+          disabled={disabled}
+          title={disabled ? '搜索能力尚未接入。' : undefined}
+          onClick={(): void =>
+            props.onOpenSearch?.({
+              kind: EventSearchAnchorKind.ValueSlot,
+              targetPath: props.path,
+              slotId: props.slotId,
+            })
+          }
+        >
+          选择积木
+        </button>
+        <button type="button" className="eevent-value-code" onClick={(): void => setOpen(true)}>
+          手写代码
+        </button>
+      </Fragment>
+    );
+  } else {
+    valueBody = (
+      <Fragment>
+        <span className="eevent-value-brace" aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 13 }}>
+          {'{ }'}
+        </span>
+        <input
+          type="text"
+          readOnly
+          className="eevent-param-input"
+          title={code}
+          value={head}
+          placeholder={head === '' ? '空代码' : undefined}
+          style={{ maxWidth: 160, minWidth: 0 }}
+          onDoubleClick={openEditor}
+          onKeyDown={(event): void => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+
+            event.preventDefault();
+            openEditor();
+          }}
+        />
+        <span className="eevent-chip eevent-chip-code-tag" style={{ fontSize: 12, opacity: 0.65 }}>
+          代码
+        </span>
+      </Fragment>
+    );
+  }
+
   const content = (
     <Fragment>
       <span className="eevent-value-label" style={{ fontSize: 12, opacity: 0.65 }}>
         {props.label}：
       </span>
-      {isBlocks && blockCount > 0 ? (
-        <span className="eevent-block-value-cell-summary">包含 {blockCount} 块</span>
-      ) : code === null ? (
-        <Fragment>
-          <button
-            type="button"
-            className="eevent-value-choose"
-            disabled={disabled}
-            title={disabled ? '搜索能力尚未接入。' : undefined}
-            onClick={(): void =>
-              props.onOpenSearch?.({
-                kind: EventSearchAnchorKind.ValueSlot,
-                targetPath: props.path,
-                slotId: props.slotId,
-              })
-            }
-          >
-            选择积木
-          </button>
-          <button type="button" className="eevent-value-code" onClick={(): void => setOpen(true)}>
-            手写代码
-          </button>
-        </Fragment>
-      ) : (
-        <Fragment>
-          <span className="eevent-value-brace" aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 13 }}>
-            {'{ }'}
-          </span>
-          <input
-            type="text"
-            readOnly
-            className="eevent-param-input"
-            title={code}
-            value={head}
-            placeholder={head === '' ? '空代码' : undefined}
-            style={{ maxWidth: 160, minWidth: 0 }}
-            onDoubleClick={openEditor}
-            onKeyDown={(event): void => {
-              if (event.key !== 'Enter' && event.key !== ' ') return;
-
-              event.preventDefault();
-              openEditor();
-            }}
-          />
-          <span className="eevent-chip eevent-chip-code-tag" style={{ fontSize: 12, opacity: 0.65 }}>
-            代码
-          </span>
-        </Fragment>
-      )}
+      {valueBody}
     </Fragment>
   );
 
