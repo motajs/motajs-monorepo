@@ -26,6 +26,8 @@ import { collectSlotRects } from './slotRects';
 // 积木树：唯一滚动容器，按视觉行模型递归渲染嵌套块容器；折叠集合只属于视图，不写模型、不进撤销。
 // 拖动落点全部交给纯函数 resolveEventSlotDropTarget：本组件只负责测量槽位矩形、指针捕获、插入线、自动滚动与键盘重排。
 // 调色板拖拽时容器引用与外部插入线由外层传入（containerRef / externalInsert），树内拖拽逻辑保持不变。
+// 删除区＝指针横坐标严格小于树容器左边界（积木列表那一侧），松手即删掉整棵子树；取消优先于删除，
+// 且判定只用矩形几何，不查 DOM 命中。
 
 /** 拖出树容器上下边界的容差（像素） */
 const DRAG_OUT_TOLERANCE = 2;
@@ -378,18 +380,30 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     startAutoScroll();
   };
 
-  // 松手：取消 / 未命中 / 非法 / 原地不动都不写模型，其余只上报一次 onMoveBlockTo
-  const handlePointerUp = (): void => {
+  // 松手：先判取消（指针已拖出上下边界）、再判删除（指针在树左边界之外）、最后才是普通落点。
+  // 取消与删除互斥且取消优先：一旦移出上下边界，斜着拖出去的落点也不会被误判成删除。
+  // 删除只走既有的 props.onDeleteBlock（EventPanel.deleteBlock 会登记可撤销的删除），不另开写模型路径。
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>): void => {
     if (drag === undefined) return;
+
+    const tree = treeRef.current;
+    const treeRect = tree === null ? null : tree.getBoundingClientRect();
+    const target = drag.target;
 
     stopAutoScroll();
     draggingRef.current = false;
 
-    const target = drag.target;
-
     setDrag(undefined);
 
-    if (drag.cancelled || target === null || !drag.valid) return;
+    if (drag.cancelled) return;
+
+    if (treeRect !== null && event.clientX < treeRect.left) {
+      props.onDeleteBlock?.(drag.fromPath);
+
+      return;
+    }
+
+    if (target === null || !drag.valid) return;
 
     const blocks = resolveRootBlocks(props.rows);
 
