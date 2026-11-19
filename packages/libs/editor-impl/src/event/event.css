@@ -583,6 +583,40 @@
   border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
 }
 
+/* 行内值槽格：与参数格同一节奏（左竖线），可收缩、不撑破参数区 */
+
+.eevent-block-value-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px;
+  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+}
+
+.eevent-block-value-cell .eevent-param-input {
+  min-width: 0;
+  width: 100%;
+}
+
+.eevent-block-value-cell-summary {
+  font-size: 12px;
+  color: var(--editor-muted, #656d76);
+  white-space: nowrap;
+}
+
+/* 表头之后的流水线容器：子事件独占整行，续接参数行与子块一起缩进（D-08 的 24px 不变） */
+
+.eevent-block-flow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.eevent-block-flow > .eevent-block-params {
+  margin-left: 24px;
+}
+
 .eevent-param-label {
   font-size: 12px;
   opacity: 0.65;
