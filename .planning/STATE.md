@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 17
+current_plan: 18
 status: Plan 17 完成（拖拽插入后浏览器补发的那一次 click 被吞掉，真正的单击与键盘行为不变），等待下一个计划的简报与批准
-stopped_at: Completed 06.1-17-PLAN.md
-last_updated: "2026-11-19T08:12:15.596Z"
+stopped_at: Completed 06.1-18-PLAN.md
+last_updated: "2026-11-19T08:38:49.142Z"
 last_activity: 2026-11-19
 last_activity_desc: 06.1-17 完成，event 全区 20 文件 / 410 例全绿，typecheck exit 0；eslint 仍有 4 条既有 error（已登记 deferred-items）
-state_head: 79a45da6f3d808503de836ca377ee49b283e1801
+state_head: f176d3d479a09cb2ef71696995b988205122362d
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 296
-  completed_plans: 292
+  completed_plans: 293
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 17
+Current Plan: 18
 Total Plans in Phase: 20
 Status: Plan 17 完成（拖拽插入后浏览器补发的那一次 click 被吞掉，真正的单击与键盘行为不变），等待下一个计划的简报与批准
 Next step: 汇报 06.1-17 执行结果，并按顺序简报下一个未完成计划（06.1-18 仍未执行，或 06.1-20），等用户批准后执行
@@ -285,6 +285,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P14 | 15min | 3 tasks | 4 files |
 | Phase 06.1 P16 | 15 | 3 tasks | 4 files |
 | Phase 06.1 P17 | 12min | 3 tasks | 3 files |
+| Phase 06.1 P18 | 26min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -780,6 +781,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: resolveEventSlotDropTarget 保持 Y-only，调色板侧的横坐标过滤全部留在调用方
 - [Phase 06.1]: 手势守卫放在 EventEditorView 内两个私有 ref（draggedInGestureRef / suppressPickRef）：不加 props、不动 types.ts、不在 EventPanel 侧去重
 - [Phase 06.1]: 布防写在 pointerup 的所有提前返回之前，取消（Escape / pointercancel）同时清掉两个标记——保证「吞一次就结束」且一次取消不会吞掉下一次真实点击
+- [Phase 06.1]: 颜色格式用两档 Segmented + 受控 format，disabledFormat 只负责挡住 antd 自带的 HSB 切换器；切换只改显示不写模型
+- [Phase 06.1]: Text 与 Code 共用 EditTextChip；弹层确认始终写一次，只有 inline 提交做「与上次相同不写」的去重
 
 ### Pending Todos
 
@@ -830,7 +833,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-19T08:12:13.945Z
-Stopped at: Completed 06.1-17-PLAN.md
+Last session: 2026-11-19T08:38:47.122Z
+Stopped at: Completed 06.1-18-PLAN.md
 Resume file: None
 Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
