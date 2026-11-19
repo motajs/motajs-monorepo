@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 19
-status: Plan 19 完成（再次点击当前事件先问保存；取消不重读、放弃 / 保存后才重读；撤销屏障与重试绕过口都有回归用例），等待下一个计划的简报与批准
-stopped_at: Completed 06.1-19-PLAN.md
-last_updated: "2026-11-19T07:03:57.259Z"
+current_plan: 14
+status: Plan 14 完成（条件值槽回到类型格同一行，子事件按 schema 声明定位，续接参数行与值槽去重都有回归锁），等待下一个计划的简报与批准
+stopped_at: Completed 06.1-14-PLAN.md
+last_updated: "2026-11-19T07:26:08.547Z"
 last_activity: 2026-11-19
-last_activity_desc: 06.1-19 完成，event 全区 20 文件 / 395 例全绿，typecheck 与 coreModuleState 均 exit 0
-state_head: acc118ea727561f99029cc6511f8be4097d3016c
+last_activity_desc: 06.1-14 完成，event 全区 20 文件 / 404 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
+state_head: 93c7bf6decfda265d60c3ca970b8ff2af0644745
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 296
-  completed_plans: 287
+  completed_plans: 289
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 19
+Current Plan: 14
 Total Plans in Phase: 20
-Status: Plan 19 完成（再次点击当前事件先问保存；取消不重读、放弃 / 保存后才重读；撤销屏障与重试绕过口都有回归用例），等待下一个计划的简报与批准
-Next step: 汇报 06.1-19 执行结果，并按顺序简报下一个未完成计划（06.1-14 ~ 06.1-18 仍未执行，或 06.1-20），等用户批准后执行
-Last activity: 2026-11-19 — 06.1-19 完成，event 全区 20 文件 / 395 例全绿，typecheck 与 coreModuleState 均 exit 0
+Status: Plan 14 完成（条件值槽回到类型格同一行，子事件按 schema 声明定位，续接参数行与值槽去重都有回归锁），等待下一个计划的简报与批准
+Next step: 汇报 06.1-14 执行结果，并按顺序简报下一个未完成计划（06.1-15 ~ 06.1-18 仍未执行，或 06.1-20），等用户批准后执行
+Last activity: 2026-11-19 — 06.1-14 完成，event 全区 20 文件 / 404 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
 
 Progress: [██████░░░░] 55%
 
@@ -282,6 +282,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P12 | 40 | 3 tasks | 14 files |
 | Phase 06.1 P13 | 35 min | 3 tasks | 8 files |
 | Phase 06.1 P19 | 20 min | 3 tasks | 3 files |
+| Phase 06.1 P14 | 15min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -770,6 +771,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 本计划只在 BlockNode 做编译级迁移：参数格从 flow 读，值槽仍走原区域，搬运值槽进参数行留给 Plan 14
 - [Phase 06.1]: 同 id 重开复用既有三态弹窗，干净时直接返回：用户要的是不丢未保存内容，不是每次点击都重读
 - [Phase 06.1]: 撤销屏障触发条件从「切换事件」放宽为「替换已有树」，让同 id 重读也留下边界，旧树无法被撤销复原
+- [Phase 06.1]: 06.1-14: 表头只装首个子事件之前的参数 / 值槽行，其余进 .eevent-block-flow——D-02 与 D-08 由切分点结构保证，不靠测量
 
 ### Pending Todos
 
