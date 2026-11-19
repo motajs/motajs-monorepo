@@ -418,6 +418,36 @@ describe('正文读取失败重试', () => {
     expect(screen.queryByTestId('event-error')).toBeNull();
     expect(screen.queryByTestId('event-block-tree')).not.toBeNull();
   });
+
+  // 错误态点重试会强制重读：不被「同 id 就返回」的短路挡住
+  it('读取失败后重试会强制重读', async () => {
+    const harness = createHarness({ records: [createRecord('custom-1', 'on-enter')] });
+    const originalRead = harness.port.read.bind(harness.port);
+    let failed = false;
+    let reads = 0;
+
+    harness.port.read = (id: string): Promise<IEventSetRecord | null> => {
+      reads += 1;
+
+      if (failed) return originalRead(id);
+
+      failed = true;
+      return Promise.reject(new Error('磁盘读取失败'));
+    };
+
+    await start(harness);
+
+    expect(reads).toBe(1);
+    expect(harness.panel['store'].state.status).toBe(EventPanelStatus.Error);
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-retry'));
+    });
+
+    expect(reads).toBe(2);
+    expect(harness.panel['store'].state.status).toBe(EventPanelStatus.Ready);
+    expect(screen.queryByTestId('event-error')).toBeNull();
+  });
 });
 
 /** 事件集端口上的读写计数 */

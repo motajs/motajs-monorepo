@@ -1,4 +1,4 @@
-import { IEditorPanel, IEditorPanelContext, IUndoContext, UndoSystem } from '@motajs/editor-core';
+import { IEditorPanel, IEditorPanelContext, IUndoContext, PanelCloseChoice, UndoSystem } from '@motajs/editor-core';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EVENT_NEUTRAL_VERSION } from '../constants';
@@ -385,6 +385,27 @@ describe('屏障与跨事件守卫', () => {
     expect(before).toEqual([]);
     expect(await system.undo()).toBe(false);
     expect(textValues(panel)).toEqual(before);
+  });
+
+  // 同 id 放弃重读后，被丢弃的旧树不能被撤销复原
+  it('同 id 放弃重读后旧树不能被撤销复原', async () => {
+    const { panel, system } = await createHarness([createRecord('event-a', [variableBlock('')])]);
+
+    panel.setParam('0', 'name', 'edited');
+
+    expect(currentRows(panel)[0].node.params.name).toBe('edited');
+
+    const reopening = panel.openEvent('event-a');
+
+    await panel.resolveSwitch(PanelCloseChoice.Discard);
+    await reopening;
+
+    expect(currentRows(panel)[0].node.params.name).toBe('');
+    expect(panel['store'].state.dirty).toBe(false);
+
+    expect(await system.undo()).toBe(false);
+    expect(currentRows(panel)[0].node.params.name).toBe('');
+    expect(panel['store'].state.dirty).toBe(false);
   });
 
   // 把 A 事件的旧撤销上下文套到 B 事件时被 id 守卫跳过
