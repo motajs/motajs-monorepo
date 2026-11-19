@@ -1,12 +1,16 @@
 import {
+  EventLayoutItemKind,
   EventSlotKind,
   EventVisualNodeKind,
+  IEventBlockLayoutItem,
   IEventBlockNode,
   IEventBlockParamSchema,
   IEventBlockSchema,
   IEventFlattenedRow,
   IEventVisualBlock,
   IEventVisualBody,
+  IEventVisualFlowCell,
+  IEventVisualFlowLine,
   IEventVisualTree,
   IEventVisualValueSlot,
 } from '../types';
@@ -65,11 +69,9 @@ function collectBlock(
   const schema = context.schemaByType.get(node.type) ?? null;
   const bodies: IEventVisualBody[] = [];
   const values: IEventVisualValueSlot[] = [];
-  let paramRows: readonly (readonly IEventBlockParamSchema[])[] = [];
+  let flow: readonly IEventVisualFlowLine[] = [];
 
   if (schema !== null) {
-    if (schema.params !== undefined) paramRows = splitEventParamRows(schema.params);
-
     if (schema.bodies !== undefined) {
       for (const bodySchema of schema.bodies) {
         const bodyBlocks = collectBlocks(node.bodies[bodySchema.id] ?? [], context, bodySchema.id);
@@ -106,6 +108,8 @@ function collectBlock(
         });
       }
     }
+
+    flow = resolveBlockFlow(schema, bodies, values);
   }
 
   return {
@@ -117,10 +121,129 @@ function collectBlock(
     indexInParent: row.indexInParent,
     node,
     schema,
-    paramRows,
+    flow,
     values,
     bodies,
   };
+}
+
+/**
+ * 取 schema 的版面项清单：有 layout 就用它并补齐漏列项，没有就按参数 → 子事件 → 值槽合成
+ * @param schema 该块的 schema
+ * @returns 版面项清单；漏列的参数 / 子事件 / 值槽按旧顺序追加在末尾
+ */
+function resolveLayoutItems(schema: IEventBlockSchema): readonly IEventBlockLayoutItem[] {
+  const layout = schema.layout;
+  const items: IEventBlockLayoutItem[] = [];
+
+  if (layout === undefined || !Array.isArray(layout)) {
+    if (Array.isArray(schema.params)) {
+      for (const param of schema.params) items.push({ kind: EventLayoutItemKind.Param, id: param.id });
+    }
+    if (Array.isArray(schema.bodies)) {
+      for (const body of schema.bodies) items.push({ kind: EventLayoutItemKind.Body, id: body.id });
+    }
+    if (Array.isArray(schema.values)) {
+      for (const value of schema.values) items.push({ kind: EventLayoutItemKind.Value, id: value.id });
+    }
+
+    return items;
+  }
+
+  for (const item of layout) items.push(item);
+
+  const listedParams = new Set<string>();
+  const listedBodies = new Set<string>();
+  const listedValues = new Set<string>();
+
+  for (const item of items) {
+    if (item === null || typeof item !== 'object') continue;
+
+    if (item.kind === EventLayoutItemKind.Param) listedParams.add(item.id);
+    else if (item.kind === EventLayoutItemKind.Body) listedBodies.add(item.id);
+    else if (item.kind === EventLayoutItemKind.Value) listedValues.add(item.id);
+  }
+
+  if (Array.isArray(schema.params)) {
+    for (const param of schema.params) {
+      if (!listedParams.has(param.id)) items.push({ kind: EventLayoutItemKind.Param, id: param.id });
+    }
+  }
+  if (Array.isArray(schema.bodies)) {
+    for (const body of schema.bodies) {
+      if (!listedBodies.has(body.id)) items.push({ kind: EventLayoutItemKind.Body, id: body.id });
+    }
+  }
+  if (Array.isArray(schema.values)) {
+    for (const value of schema.values) {
+      if (!listedValues.has(value.id)) items.push({ kind: EventLayoutItemKind.Value, id: value.id });
+    }
+  }
+
+  return items;
+}
+
+/**
+ * 把版面项编译成块内流水线：参数 / 值槽横向成格，子事件独占一行
+ * @param schema 该块的 schema
+ * @param bodies 已收集好的子事件区，按 schema 声明顺序
+ * @param values 已收集好的值槽，按 schema 声明顺序
+ * @returns 流水线行；取不到对应 body / 值槽 / 参数的项被跳过
+ */
+function resolveBlockFlow(
+  schema: IEventBlockSchema,
+  bodies: readonly IEventVisualBody[],
+  values: readonly IEventVisualValueSlot[],
+): readonly IEventVisualFlowLine[] {
+  const items = resolveLayoutItems(schema);
+  const paramById = new Map<string, IEventBlockParamSchema>();
+  const bodyById = new Map<string, IEventVisualBody>();
+  const valueById = new Map<string, IEventVisualValueSlot>();
+
+  if (Array.isArray(schema.params)) {
+    for (const param of schema.params) paramById.set(param.id, param);
+  }
+  for (const body of bodies) bodyById.set(body.bodyId, body);
+  for (const value of values) valueById.set(value.slotId, value);
+
+  const lines: IEventVisualFlowLine[] = [];
+  let cells: IEventVisualFlowCell[] = [];
+
+  for (const item of items) {
+    if (item.kind === EventLayoutItemKind.Body) {
+      const body = bodyById.get(item.id);
+
+      if (body === undefined) continue;
+      if (cells.length > 0) {
+        lines.push({ cells });
+        cells = [];
+      }
+      lines.push({ cells: [], body });
+      continue;
+    }
+
+    if (item.kind === EventLayoutItemKind.Value) {
+      const value = valueById.get(item.id);
+
+      if (value === undefined) continue;
+      cells.push({ kind: EventLayoutItemKind.Value, slotId: value.slotId, label: value.label });
+      continue;
+    }
+
+    const param = paramById.get(item.id);
+
+    if (param === undefined) continue;
+    if (param.breakBefore === true && cells.length > 0) {
+      lines.push({ cells });
+      cells = [];
+    }
+    if (param.breakBefore === true) cells.push({ kind: EventLayoutItemKind.Param, param, breakBefore: true });
+    else cells.push({ kind: EventLayoutItemKind.Param, param });
+  }
+
+  if (cells.length > 0) lines.push({ cells });
+
+  return lines;
 }
 
 /**

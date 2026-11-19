@@ -1,5 +1,6 @@
 import {
   BlockParamKind,
+  EventLayoutItemKind,
   EventSlotKind,
   IEventBlockNode,
   IEventBlockParamSchema,
@@ -36,6 +37,42 @@ const BREAK_FIRST_PARAM_SCHEMAS: readonly IEventBlockSchema[] = [
     params: [
       { id: 'a', kind: BlockParamKind.Text, label: '甲', breakBefore: true },
       { id: 'b', kind: BlockParamKind.Text, label: '乙' },
+    ],
+  },
+];
+
+/** 条件块：子事件排在值槽之前 */
+const LAYOUT_BODY_FIRST_SCHEMAS: readonly IEventBlockSchema[] = [
+  {
+    type: 'control.if',
+    label: '条件',
+    bodies: [
+      { id: 'then', label: '那么' },
+      { id: 'else', label: '否则' },
+    ],
+    values: [{ id: 'condition', label: '条件' }],
+    layout: [
+      { kind: EventLayoutItemKind.Body, id: 'then' },
+      { kind: EventLayoutItemKind.Body, id: 'else' },
+      { kind: EventLayoutItemKind.Value, id: 'condition' },
+    ],
+  },
+];
+
+/** 同上条件块：值槽排在子事件之前 */
+const LAYOUT_VALUE_FIRST_SCHEMAS: readonly IEventBlockSchema[] = [
+  {
+    type: 'control.if',
+    label: '条件',
+    bodies: [
+      { id: 'then', label: '那么' },
+      { id: 'else', label: '否则' },
+    ],
+    values: [{ id: 'condition', label: '条件' }],
+    layout: [
+      { kind: EventLayoutItemKind.Value, id: 'condition' },
+      { kind: EventLayoutItemKind.Body, id: 'then' },
+      { kind: EventLayoutItemKind.Body, id: 'else' },
     ],
   },
 ];
@@ -174,22 +211,58 @@ describe('buildEventVisualTree', () => {
   it('第二个参数带 breakBefore 时切成两行，行内顺序与 schema 一致', () => {
     const node: IEventBlockNode = { type: 'demo.params', params: { a: '1', b: '2', c: '3' }, bodies: {}, values: {} };
     const tree = buildEventVisualTree(flattenEventTree([node]), BREAK_PARAM_SCHEMAS);
-    const paramRows = tree.roots[0].paramRows;
+    const flow = tree.roots[0].flow;
 
-    expect(paramRows.length).toBe(2);
-    expect(paramRows[0].length).toBe(1);
-    expect(paramRows[0][0].id).toBe('a');
-    expect(paramRows[1].length).toBe(2);
-    expect(paramRows[1].map((param) => param.id)).toEqual(['b', 'c']);
+    expect(flow.length).toBe(2);
+    expect(flow[0].cells.length).toBe(1);
+    expect(flow[0].cells[0].param?.id).toBe('a');
+    expect(flow[1].cells.map((cell) => cell.param?.id)).toEqual(['b', 'c']);
   });
 
   it('首个参数带 breakBefore 时不产生空行', () => {
     const node: IEventBlockNode = { type: 'demo.params', params: { a: '1', b: '2' }, bodies: {}, values: {} };
     const tree = buildEventVisualTree(flattenEventTree([node]), BREAK_FIRST_PARAM_SCHEMAS);
-    const paramRows = tree.roots[0].paramRows;
+    const flow = tree.roots[0].flow;
 
-    expect(paramRows.length).toBe(1);
-    expect(paramRows[0].map((param) => param.id)).toEqual(['a', 'b']);
+    expect(flow.length).toBe(1);
+    expect(flow[0].cells.map((cell) => cell.param?.id)).toEqual(['a', 'b']);
+  });
+
+  it('换 layout 只改视觉行顺序，中立树的行路径完全不变', () => {
+    const node = ifBlock([textBlock('a')], [textBlock('b')]);
+    const rows = flattenEventTree([node]);
+    const bodyFirst = buildEventVisualTree(rows, LAYOUT_BODY_FIRST_SCHEMAS).roots[0];
+    const valueFirst = buildEventVisualTree(rows, LAYOUT_VALUE_FIRST_SCHEMAS).roots[0];
+
+    expect(bodyFirst.flow[0].body?.bodyId).toBe('then');
+    expect(bodyFirst.flow[2].cells.map((cell) => cell.slotId)).toEqual(['condition']);
+    expect(valueFirst.flow[0].cells.map((cell) => cell.slotId)).toEqual(['condition']);
+    expect(valueFirst.flow[1].body?.bodyId).toBe('then');
+    expect(valueFirst.flow[2].body?.bodyId).toBe('else');
+    expect(flattenEventTree([node]).map((row) => row.path)).toEqual(rows.map((row) => row.path));
+  });
+
+  it('layout 漏列一个参数时仍追加到流水线末尾，不被静默丢弃', () => {
+    const incompleteSchemas: readonly IEventBlockSchema[] = [
+      {
+        type: 'demo.params',
+        label: '参数块',
+        params: [
+          { id: 'a', kind: BlockParamKind.Text, label: '甲' },
+          { id: 'b', kind: BlockParamKind.Text, label: '乙' },
+          { id: 'c', kind: BlockParamKind.Text, label: '丙' },
+        ],
+        layout: [
+          { kind: EventLayoutItemKind.Param, id: 'a' },
+          { kind: EventLayoutItemKind.Param, id: 'c' },
+        ],
+      },
+    ];
+    const node: IEventBlockNode = { type: 'demo.params', params: { a: '1', b: '2', c: '3' }, bodies: {}, values: {} };
+    const flow = buildEventVisualTree(flattenEventTree([node]), incompleteSchemas).roots[0].flow;
+
+    expect(flow.length).toBe(1);
+    expect(flow[0].cells.map((cell) => cell.param?.id)).toEqual(['a', 'c', 'b']);
   });
 
   it('未注册类型的块按叶子处理，且它的整段子树不会吞掉后面的兄弟块', () => {
@@ -205,7 +278,7 @@ describe('buildEventVisualTree', () => {
 
     expect(tree.roots.length).toBe(2);
     expect(block.schema).toBeNull();
-    expect(block.paramRows.length).toBe(0);
+    expect(block.flow.length).toBe(0);
     expect(block.bodies.length).toBe(0);
     expect(block.values.length).toBe(0);
     expect(tree.roots[1].path).toBe('1');

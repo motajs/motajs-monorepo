@@ -6,6 +6,7 @@ import {
   EventSearchAnchorKind,
   EventSlotKind,
   IBlockNodeProps,
+  IEventBlockParamSchema,
   IEventSearchAnchor,
   IEventSlot,
   IEventVisualBlock,
@@ -278,24 +279,31 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
           {schema === null ? `未知积木：${node.type}` : schema.label}
         </div>
         <div className="eevent-block-params" data-test-id={`event-block-params-${path}`}>
-          {visual.paramRows.map((paramRow, rowIndex): ReactElement => (
-            <div className="eevent-block-param-row" key={`param-row-${rowIndex}`}>
-              {paramRow.map((param): ReactElement => (
-                <BlockParam
-                  key={param.id}
-                  path={path}
-                  param={param}
-                  value={node.params[param.id]}
-                  onChange={(value): void => props.onParamChange(path, param.id, value)}
-                  onPickPoint={props.onPickPoint}
-                  onPickAsset={props.onPickAsset}
-                  events={props.events}
-                  blockType={node.type}
-                  optionsProvider={props.optionsProvider}
-                />
-              ))}
-            </div>
-          ))}
+          {visual.flow.map((line, lineIndex): ReactElement | null => {
+            const params: IEventBlockParamSchema[] = [];
+
+            for (const cell of line.cells) if (cell.param !== undefined) params.push(cell.param);
+            if (params.length === 0) return null;
+
+            return (
+              <div className="eevent-block-param-row" key={`param-row-${lineIndex}`}>
+                {params.map((param): ReactElement => (
+                  <BlockParam
+                    key={param.id}
+                    path={path}
+                    param={param}
+                    value={node.params[param.id]}
+                    onChange={(value): void => props.onParamChange(path, param.id, value)}
+                    onPickPoint={props.onPickPoint}
+                    onPickAsset={props.onPickAsset}
+                    events={props.events}
+                    blockType={node.type}
+                    optionsProvider={props.optionsProvider}
+                  />
+                ))}
+              </div>
+            );
+          })}
         </div>
         <div className="eevent-block-tail">
           {schema === null ? (
