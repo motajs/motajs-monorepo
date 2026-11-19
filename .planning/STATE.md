@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 10
-status: ready_for_verification
-stopped_at: Completed 06.1-10-PLAN.md
-last_updated: "2026-11-18T08:10:16.090Z"
-last_activity: 2026-11-18
-last_activity_desc: Phase 06.1 execution started
-state_head: 9bbed979c46613269799e539538bfc565fc88126
+current_plan: 11
+status: executing
+stopped_at: Completed 06.1-11-PLAN.md
+last_updated: "2026-11-19T06:17:46.478Z"
+last_activity: 2026-11-19
+last_activity_desc: Plan 11 done - UAT decisions + interface names approved
+state_head: 3aac6f50011d012192ceddf68a18a0fba0ab6917
 progress:
   total_phases: 15
   completed_phases: 3
-  total_plans: 286
-  completed_plans: 284
+  total_plans: 296
+  completed_plans: 285
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,13 +32,13 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 10
-Total Plans in Phase: 10
-Status: Plan 09 完成（左侧积木调色板、共享槽位测量与调色板拖拽控制器），等待 Plan 10 简报后的用户批准
-Next step: 简报 06.1-10-PLAN.md 并等待用户批准
-Last activity: 2026-11-18 — 06.1-09 完成，src/event 364 条全绿
+Current Plan: 11
+Total Plans in Phase: 20
+Status: Plan 11 完成（决策修订 + 接口与命名登记，用户已批准 R-01…R-06 与 Plan 12…19 全部新名字），等待 Plan 12 简报后的用户批准
+Next step: 简报 06.1-12-PLAN.md 并等待用户批准
+Last activity: 2026-11-19 — 06.1-11 完成，两条文档门禁（decision docs ok / interface names ok）全绿
 
-Progress: [██████████] 96%
+Progress: [██████░░░░] 55%
 
 ### 04.4.1-18 收口结果（2026-11-09，Plan 18 完成）
 
@@ -278,6 +278,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P08 | 12 min | 2 tasks | 5 files |
 | Phase 06.1 P09 | 26m | 3 tasks | 9 files |
 | Phase 06.1 P10 | 40 min | 4 tasks | 7 files |
+| Phase 06.1 P11 | 28 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -753,6 +754,11 @@ Recent decisions affecting current work:
 - [Phase 06.1]: Plan 06.1-10: BlockNode 值槽三元改成 if / return——Prettier 与 @stylistic/multiline-ternary(always-multiline) 在 JSX 分支上互相循环修复，纯改换行拿不到 0 error
 - [Phase 06.1]: Plan 06.1-10: 让位位移只在 BlockTree 前序遍历算一次并按路径下发，祖先已平移时子孙记 0，父块与子行不再各让一次
 - [Phase 06.1]: Plan 06.1-10: 根 pnpm test / typecheck 仍有三个既有红包（React 锁文件版本不一致、遗留 @motajs/editor 自 02.1 不编译），06.1-VALIDATION 保持 draft / nyquist false，不提前置绿
+- [Phase 06.1]: Q-5 两列并排作废：改为单一侧栏（40px 活动栏 + 220px 视图区），事件列表与积木调色板互斥切换
+- [Phase 06.1]: D-11 复用让位动画作废：拖拽只留插入线、被拖行 40% 透明、贴边自动滚动，相邻行不位移
+- [Phase 06.1]: 块内顺序改由 schema 有序清单 layout 决定，缺省回退旧顺序，既有 pack 零改动
+- [Phase 06.1]: 取色器只保留 Hex / RGB 并禁用透明度；写回仍是十六进制字符串
+- [Phase 06.1]: CodeChip / TextParam 合并为 EditTextChip，Text 与 Code 共用一个控件
 
 ### Pending Todos
 
@@ -803,7 +809,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-18T08:09:56.346Z
-Stopped at: Completed 06.1-10-PLAN.md
+Last session: 2026-11-19T06:16:00.506Z
+Stopped at: Completed 06.1-11-PLAN.md
 Resume file: None
-Next action: 汇报 06.1-10 完成情况（阶段 10/10 计划执行完毕），等用户批准后进入 /gsd-verify-work 复验 Phase 6 原 5 项 UAT 并关闭 G-06-1
+Next action: 汇报 06.1-11 完成情况并简报 06.1-12-PLAN.md（单侧栏 + 活动栏），等用户批准后执行 Plan 12
