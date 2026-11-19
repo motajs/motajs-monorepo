@@ -126,6 +126,15 @@ export const enum EventVisualNodeKind {
   ValueSlot,
 }
 
+export const enum EventLayoutItemKind {
+  /** 一个标量参数 */
+  Param,
+  /** 一个具名子事件区 */
+  Body,
+  /** 一个值槽 */
+  Value,
+}
+
 /**
  * 行路径字符串：从根到某个节点的段链，段之间用 `.` 分隔。
  * 数字段表示在「合并 body 序列」（父节点的全部具名子块按 schema 顺序拼成的一条序列）或值槽数组里的下标。
@@ -234,6 +243,26 @@ export interface IEventVisualValueSlot {
   readonly blocks: readonly IEventVisualBlock[];
 }
 
+export interface IEventVisualFlowCell {
+  /** 格子种类：参数格或值槽格 */
+  readonly kind: EventLayoutItemKind.Param | EventLayoutItemKind.Value;
+  /** 参数说明书；`Param` 格存在 */
+  readonly param?: IEventBlockParamSchema;
+  /** 值槽 id；`Value` 格存在 */
+  readonly slotId?: string;
+  /** 值槽显示文案；`Value` 格存在 */
+  readonly label?: string;
+  /** 该格是否另起一行；`Param` 格透传参数的 breakBefore */
+  readonly breakBefore?: boolean;
+}
+
+export interface IEventVisualFlowLine {
+  /** 该行的横向格；子事件行是空数组 */
+  readonly cells: readonly IEventVisualFlowCell[];
+  /** 子事件行携带的 body；参数 / 值槽行没有 */
+  readonly body?: IEventVisualBody;
+}
+
 export interface IEventVisualBlock {
   /** 节点判别键：积木块 */
   readonly kind: EventVisualNodeKind.Block;
@@ -251,8 +280,8 @@ export interface IEventVisualBlock {
   readonly node: IEventBlockNode;
   /** 该块的 schema；未注册时为 null */
   readonly schema: IEventBlockSchema | null;
-  /** 按 breakBefore 切好的参数行 */
-  readonly paramRows: readonly (readonly IEventBlockParamSchema[])[];
+  /** 按 schema 的 layout 编译出的块内流水线 */
+  readonly flow: readonly IEventVisualFlowLine[];
   /** 该块的值槽 */
   readonly values: readonly IEventVisualValueSlot[];
   /** 该块的具名子块区 */
@@ -355,6 +384,15 @@ export interface IEventBlockValueSchema {
   readonly label?: string;
 }
 
+export interface IEventBlockLayoutItem {
+  /** 版面项种类：参数 / 子事件区 / 值槽 */
+  readonly kind: EventLayoutItemKind;
+  /** 对应 params / bodies / values 里的 id */
+  readonly id: string;
+  /** 该参数另起一行，只影响视觉、不进数据；仅 `Param` 有意义 */
+  readonly breakBefore?: boolean;
+}
+
 export interface IEventBlockSchema {
   /** 积木类型 id，作为 `IEventBlockNode.type` 的值 */
   readonly type: string;
@@ -370,6 +408,8 @@ export interface IEventBlockSchema {
   readonly bodies?: readonly IEventBlockBodySchema[];
   /** 具名值槽清单 */
   readonly values?: readonly IEventBlockValueSchema[];
+  /** 块内版面顺序；缺省时按参数行 → 子事件 → 值槽的旧顺序 */
+  readonly layout?: readonly IEventBlockLayoutItem[];
   /** 块底色色板；缺省按 Neutral */
   readonly tone?: EventBlockTone;
   /** 自定义底色；宿主或 pack 给的颜色字面量，落地时按白名单校验 */

@@ -1,6 +1,7 @@
 import { EVENT_MAX_BLOCKS } from '../constants';
 import {
   BlockParamKind,
+  EventLayoutItemKind,
   IBlockRegistry,
   IEventBlockPack,
   IEventBlockSchema,
@@ -61,6 +62,22 @@ function isKnownParamKind(kind: BlockParamKind): boolean {
     case BlockParamKind.Json:
     case BlockParamKind.Color:
     case BlockParamKind.MultiSelect:
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * 判断版面项 kind 是否为已登记的三种之一
+ * @param kind 待判断的版面项 kind
+ * @returns 属于参数 / 子事件区 / 值槽时为 true
+ */
+function isKnownLayoutItemKind(kind: EventLayoutItemKind): boolean {
+  switch (kind) {
+    case EventLayoutItemKind.Param:
+    case EventLayoutItemKind.Body:
+    case EventLayoutItemKind.Value:
       return true;
     default:
       return false;
@@ -152,6 +169,156 @@ export class BlockRegistry implements IBlockRegistry {
           );
         }
       }
+    }
+  }
+
+  /**
+   * 校验块内版面声明：形状、引用存在性、重复项与完整性；漏列任何既有项都阻断注册
+   * @param packId 所属 pack id
+   * @param blockType 所属积木类型 id
+   * @param schema 待校验的积木
+   * @param diagnostics 诊断收集数组
+   */
+  private validateLayout(
+    packId: string,
+    blockType: string,
+    schema: IEventBlockSchema,
+    diagnostics: IEventRegistryDiagnostic[],
+  ): void {
+    const layout = schema.layout;
+    if (layout === undefined) return;
+    if (!Array.isArray(layout)) {
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.invalid-layout',
+          message: `积木 ${blockType} 的 layout 必须是数组`,
+          packId,
+          blockType,
+        }),
+      );
+      return;
+    }
+
+    const paramIds = new Set<string>();
+    if (Array.isArray(schema.params)) for (const param of schema.params) paramIds.add(param.id);
+    const bodyIds = new Set<string>();
+    if (Array.isArray(schema.bodies)) for (const body of schema.bodies) bodyIds.add(body.id);
+    const valueIds = new Set<string>();
+    if (Array.isArray(schema.values)) for (const value of schema.values) valueIds.add(value.id);
+
+    const listedParamIds = new Set<string>();
+    const listedBodyIds = new Set<string>();
+    const listedValueIds = new Set<string>();
+    const seenKeys = new Set<string>();
+
+    for (const item of layout) {
+      if (!item || typeof item.id !== 'string' || item.id.length === 0 || !isKnownLayoutItemKind(item.kind)) {
+        diagnostics.push(
+          createErrorDiagnostic({
+            code: 'block.invalid-layout',
+            message: `积木 ${blockType} 的 layout 存在空 id 或未知种类的项`,
+            packId,
+            blockType,
+          }),
+        );
+        continue;
+      }
+
+      const key = `${item.kind}:${item.id}`;
+      if (seenKeys.has(key)) {
+        diagnostics.push(
+          createErrorDiagnostic({
+            code: 'block.duplicate-layout-item',
+            message: `积木 ${blockType} 的 layout 项 ${item.id} 重复`,
+            packId,
+            blockType,
+            input: item.id,
+          }),
+        );
+        continue;
+      }
+      seenKeys.add(key);
+
+      if (item.kind === EventLayoutItemKind.Param) {
+        if (!paramIds.has(item.id)) {
+          diagnostics.push(
+            createErrorDiagnostic({
+              code: 'block.unknown-layout-item',
+              message: `积木 ${blockType} 的 layout 引用了不存在的参数 ${item.id}`,
+              packId,
+              blockType,
+              input: item.id,
+            }),
+          );
+          continue;
+        }
+        listedParamIds.add(item.id);
+      } else if (item.kind === EventLayoutItemKind.Body) {
+        if (!bodyIds.has(item.id)) {
+          diagnostics.push(
+            createErrorDiagnostic({
+              code: 'block.unknown-layout-item',
+              message: `积木 ${blockType} 的 layout 引用了不存在的子事件 ${item.id}`,
+              packId,
+              blockType,
+              input: item.id,
+            }),
+          );
+          continue;
+        }
+        listedBodyIds.add(item.id);
+      } else {
+        if (!valueIds.has(item.id)) {
+          diagnostics.push(
+            createErrorDiagnostic({
+              code: 'block.unknown-layout-item',
+              message: `积木 ${blockType} 的 layout 引用了不存在的值槽 ${item.id}`,
+              packId,
+              blockType,
+              input: item.id,
+            }),
+          );
+          continue;
+        }
+        listedValueIds.add(item.id);
+      }
+    }
+
+    for (const id of paramIds) {
+      if (listedParamIds.has(id)) continue;
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.incomplete-layout',
+          message: `积木 ${blockType} 的 layout 漏列参数 ${id}`,
+          packId,
+          blockType,
+          input: id,
+        }),
+      );
+    }
+    for (const id of bodyIds) {
+      if (listedBodyIds.has(id)) continue;
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.incomplete-layout',
+          message: `积木 ${blockType} 的 layout 漏列子事件 ${id}`,
+          packId,
+          blockType,
+          input: id,
+        }),
+      );
+    }
+    for (const id of valueIds) {
+      if (listedValueIds.has(id)) continue;
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.incomplete-layout',
+          message: `积木 ${blockType} 的 layout 漏列值槽 ${id}`,
+          packId,
+          blockType,
+          input: id,
+        }),
+      );
     }
   }
 
@@ -305,6 +472,7 @@ export class BlockRegistry implements IBlockRegistry {
     }
 
     this.validateParams(packId, type, schema, diagnostics);
+    this.validateLayout(packId, type, schema, diagnostics);
     this.validateSlots(packId, type, schema, diagnostics);
   }
 
