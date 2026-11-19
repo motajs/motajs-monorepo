@@ -993,24 +993,6 @@
 
 /* ==================== 值槽 ==================== */
 
-.eevent-value-slot {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-left: 8px;
-}
-
-.eevent-value-slot-blocks {
-  display: flex;
-  flex-direction: column;
-}
-
-.eevent-value-slot-empty {
-  border: 1px dashed var(--editor-border, #d0d7de);
-  border-radius: 4px;
-  padding: 4px 8px;
-}
-
 .eevent-value-brace {
   color: var(--editor-muted, #656d76);
   font-family: 'SFMono-Regular', Consolas, monospace;

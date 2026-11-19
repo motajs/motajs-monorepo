@@ -53,8 +53,6 @@ interface IValueSlotProps {
   readonly label: string;
   /** 当前值槽内容；未声明时为 undefined */
   readonly slot: IEventSlot | undefined;
-  /** 作为参数行里的行内一格渲染；缺省时按块末尾的值槽区渲染 */
-  readonly inline?: boolean;
   /** 提交值槽 */
   readonly onChange?: SlotChangeHandler;
   /** 打开积木搜索 */
@@ -101,6 +99,7 @@ function countBlocks(blocks: readonly IEventVisualBlock[]): number {
 
 /**
  * 渲染一个手写 JS 或空值槽：代码只读输入框双击开弹层，空槽给出「选择积木 / 手写代码」两个入口
+ * 值槽在所有 renderer 里都是参数区里的行内一格（视觉流把每个值槽编译成 cell），所以这里没有第二种渲染形状
  * @param props 值槽入参
  * @returns 值槽元素
  */
@@ -110,17 +109,8 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
   const code = slot !== undefined && slot.kind === EventSlotKind.Code ? slot.code : null;
   const blockCount = slot !== undefined && slot.kind === EventSlotKind.Blocks ? slot.blocks.length : 0;
   const isBlocks = slot !== undefined && slot.kind === EventSlotKind.Blocks;
-  const inline = props.inline === true;
   const head = code === null ? '' : code.split('\n')[0];
   const disabled = props.onOpenSearch === undefined;
-  const className = inline
-    ? 'eevent-block-value-cell'
-    : code === null
-      ? 'eevent-value-slot eevent-value-slot-empty'
-      : 'eevent-value-slot eevent-value-slot-code';
-  const containerStyle: CSSProperties | undefined = inline
-    ? undefined
-    : { display: 'flex', alignItems: 'center', gap: 4 };
 
   // 双击或键盘 Enter / Space 打开弹层；单击不打开，与参数区的手写代码习惯保持一致
   const openEditor = (): void => {
@@ -204,24 +194,11 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
     />
   );
 
-  if (inline) {
-    return (
-      <span
-        className={className}
-        data-test-id={`event-block-value-${props.path}-${props.slotId}`}
-        style={containerStyle}
-      >
-        {content}
-        {popover}
-      </span>
-    );
-  }
-
   return (
-    <div className={className} data-test-id={`event-block-value-${props.path}-${props.slotId}`} style={containerStyle}>
+    <span className="eevent-block-value-cell" data-test-id={`event-block-value-${props.path}-${props.slotId}`}>
       {content}
       {popover}
-    </div>
+    </span>
   );
 }
 
@@ -383,7 +360,6 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
                   slot={value?.slot}
                   onChange={props.onValueChange}
                   onOpenSearch={props.onOpenSearch}
-                  inline
                 />
               );
             })}
@@ -541,7 +517,6 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
                     slot={value?.slot}
                     onChange={props.onValueChange}
                     onOpenSearch={props.onOpenSearch}
-                    inline
                   />
                 );
               })}
