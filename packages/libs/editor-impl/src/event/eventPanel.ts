@@ -826,14 +826,17 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 打开一个事件：脏时先走切换三态；读端口、转译、规范化成功后发布树与基线；任一失败只进通知行，不写模型
+   * 打开一个事件：同 id 时不强制则先看脏状态——干净直接返回、脏时走切换三态；随后读端口、转译、规范化成功后发布树与基线，任一失败只进通知行，不写模型
    * @param id 要打开的事件 id
+   * @param force 是否绕过「同 id 且干净就返回」的短路；正文读取失败后的重试传 true
    * @returns 打开完成的 Promise
    */
-  async openEvent(id: string): Promise<void> {
-    const switching = id !== this.currentEventId;
+  private async loadEvent(id: string, force: boolean): Promise<void> {
+    const reopening = id === this.currentEventId;
 
-    if (switching && this.isDirty()) {
+    if (reopening && !force && !this.isDirty()) return;
+
+    if (this.isDirty()) {
       const choice = await this.requestSwitchChoice();
 
       if (choice === PanelCloseChoice.Cancel) return;
@@ -858,7 +861,7 @@ export class EventPanel implements IEditorPanel {
 
       const neutral = normalizeNeutralEvent(result.value);
 
-      if (switching) this.registerBarrier(id);
+      if (this.currentEventId !== undefined) this.registerBarrier(id);
 
       this.currentEventId = id;
       this.neutral = neutral;
@@ -882,6 +885,15 @@ export class EventPanel implements IEditorPanel {
       this.publish({ notice: `事件读取失败：${toErrorMessage(error)}。请稍后重试，或选择其他事件。` });
       this.setStatus(EventPanelStatus.Error);
     }
+  }
+
+  /**
+   * 打开一个事件；再次点击当前事件时与切换事件共用 `EventPanel.loadEvent` 的脏检查
+   * @param id 要打开的事件 id
+   * @returns 打开完成的 Promise
+   */
+  async openEvent(id: string): Promise<void> {
+    return this.loadEvent(id, false);
   }
 
   /**
@@ -981,7 +993,7 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 正文读取失败后重试：先重开当前事件，没有当前事件时重开列表第一条，仍无事件则保持空态
+   * 正文读取失败后重试：强制重读，必须绕过「同 id 短路」，否则错误态点重试不会有任何反应；没有当前事件时重开列表第一条，仍无事件则保持空态
    * @returns 重试完成的 Promise
    */
   async retryLoad(): Promise<void> {
@@ -994,7 +1006,7 @@ export class EventPanel implements IEditorPanel {
       return;
     }
 
-    await this.openEvent(id);
+    await this.loadEvent(id, true);
   }
 
   /**
