@@ -3,7 +3,7 @@ import { ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockTree } from '../components/BlockTree';
 import { flattenEventTree, removeEventBlock } from '../model';
-import { BlockParamKind, EventSlotKind, IEventBlockNode, IEventBlockSchema } from '../types';
+import { BlockParamKind, EventLayoutItemKind, EventSlotKind, IEventBlockNode, IEventBlockSchema } from '../types';
 import { EVENT_TEST_SCHEMAS } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -512,5 +512,123 @@ describe('嵌套块结构断言', () => {
     render(<BlockTree rows={flattenEventTree(blocks)} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
 
     expect(screen.getByTestId('event-block-type-0').textContent?.startsWith('未知积木：')).toBe(true);
+  });
+});
+
+describe('有序流水线渲染', () => {
+  // 条件的值槽与类型格同处一个表头，并落在第一条参数行里
+  it('条件值槽与类型格同行', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    const header = screen.getByTestId('event-block-row-0').querySelector<HTMLElement>('.eevent-block-head');
+    const params = screen.getByTestId('event-block-params-0');
+    const value = screen.getByTestId('event-block-value-0-condition');
+    const type = screen.getByTestId('event-block-type-0');
+    const row = params.querySelector<HTMLElement>('.eevent-block-param-row');
+
+    expect(header).not.toBeNull();
+    expect(params.contains(value)).toBe(true);
+    expect(value.closest('.eevent-block-head')).toBe(header);
+    expect(type.closest('.eevent-block-head')).toBe(header);
+    expect(row).not.toBeNull();
+    expect(row!.contains(value)).toBe(true);
+  });
+
+  // 子事件按 layout 的声明顺序独占整行，且都在 .eevent-block-flow 里
+  it('子事件顺序跟随 layout', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('甲')], [textBlock('乙')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    const flow = screen.getByTestId('event-block-row-0').querySelector<HTMLElement>('.eevent-block-flow');
+    const thenBody = screen.getByTestId('event-block-body-0-then');
+    const elseBody = screen.getByTestId('event-block-body-0-else');
+
+    expect(flow).not.toBeNull();
+    expect(flow!.contains(thenBody)).toBe(true);
+    expect(flow!.contains(elseBody)).toBe(true);
+    expect(screen.getByTestId('event-block-params-0').contains(thenBody)).toBe(false);
+
+    const bodies = Array.from(flow!.querySelectorAll('[data-test-id^="event-block-body-"]'));
+
+    expect(bodies.indexOf(thenBody)).toBeLessThan(bodies.indexOf(elseBody));
+  });
+
+  // D-02 回归锁：参数容器里没有任何子块，子事件只可能挂在流水线容器下
+  it('子事件不进参数容器、类型格不覆盖子块', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([ifBlock([textBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+      />,
+    );
+
+    const params = screen.getByTestId('event-block-params-0');
+    const thenBody = screen.getByTestId('event-block-body-0-then');
+
+    expect(params.querySelectorAll('[data-test-id^="event-block-body-"]')).toHaveLength(0);
+    expect(thenBody.parentElement?.className).toContain('eevent-block-flow');
+  });
+
+  // 首个 Body 之后的参数另起续接容器，与子事件一起排在表头之后；顺序是 a → then → b
+  it('续接参数行与子事件一起排在表头之后', () => {
+    const schema: IEventBlockSchema = {
+      type: 'demo.flow',
+      label: '流水',
+      params: [
+        { id: 'a', kind: BlockParamKind.Text, label: '甲', defaultValue: '' },
+        { id: 'b', kind: BlockParamKind.Text, label: '乙', defaultValue: '' },
+      ],
+      bodies: [{ id: 'then', label: '那么' }],
+      layout: [
+        { kind: EventLayoutItemKind.Param, id: 'a' },
+        { kind: EventLayoutItemKind.Body, id: 'then' },
+        { kind: EventLayoutItemKind.Param, id: 'b' },
+      ],
+    };
+    const block: IEventBlockNode = {
+      type: 'demo.flow',
+      params: { a: '甲值', b: '乙值' },
+      bodies: { then: [] },
+      values: {},
+    };
+
+    render(<BlockTree rows={flattenEventTree([block])} schemas={[schema]} onParamChange={vi.fn()} />);
+
+    const header = screen.getByTestId('event-block-params-0');
+    const after = screen.getByTestId('event-block-params-after-0');
+    const flow = screen.getByTestId('event-block-row-0').querySelector<HTMLElement>('.eevent-block-flow');
+    const body = screen.getByTestId('event-block-body-0-then');
+
+    expect(within(header).getByTestId('event-block-param-0-a')).not.toBeNull();
+    expect(within(header).queryByTestId('event-block-param-0-b')).toBeNull();
+    expect(within(after).getByTestId('event-block-param-0-b')).not.toBeNull();
+    expect(flow).not.toBeNull();
+    expect(flow!.contains(after)).toBe(true);
+    expect(flow!.contains(body)).toBe(true);
+
+    const children = Array.from(flow!.children);
+
+    expect(children.indexOf(body)).toBeLessThan(children.indexOf(after));
+  });
+
+  // 同一个值槽只渲染一次：进了参数行的值槽不再在值槽区重复出现
+  it('值槽不进参数行时不重复', () => {
+    render(
+      <BlockTree rows={flattenEventTree([returnBlock('你好')])} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />,
+    );
+
+    expect(screen.getAllByTestId('event-block-value-0-value')).toHaveLength(1);
   });
 });

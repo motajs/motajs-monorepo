@@ -594,11 +594,6 @@
   border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
 }
 
-.eevent-block-value-cell .eevent-param-input {
-  min-width: 0;
-  width: 100%;
-}
-
 .eevent-block-value-cell-summary {
   font-size: 12px;
   color: var(--editor-muted, #656d76);
@@ -933,6 +928,13 @@
   color: inherit;
   font-family: inherit;
   font-size: 13px;
+}
+
+/* 行内值槽格里的输入框跟随格子收缩，避免撑破参数区 */
+
+.eevent-block-value-cell .eevent-param-input {
+  min-width: 0;
+  width: 100%;
 }
 
 .eevent-param-input[readonly] {

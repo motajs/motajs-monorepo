@@ -187,4 +187,33 @@ describe('事件编辑器视觉契约', () => {
     expect(body).not.toContain('min-width');
     expect(body).not.toContain('max-width');
   });
+
+  // 行内值槽格：与参数格同一条左竖线，且可收缩不撑破参数区
+  it('.eevent-block-value-cell 有左竖线且可收缩', () => {
+    const body = readRuleBody('.eevent-block-value-cell');
+
+    expect(body).toContain('border-left');
+    expect(body).toContain('min-width: 0');
+  });
+
+  // 流水线里的参数行与续接参数容器都不画横向分隔线
+  it('参数行与续接参数容器都不画横向分隔线', () => {
+    expect(readRuleBody('.eevent-block-param-row')).not.toContain('border-top');
+    expect(readRuleBody('.eevent-block-flow > .eevent-block-params')).not.toContain('border-top');
+  });
+
+  // D-08 回归锁：24px 子块缩进仍在，且没有任何含 .eevent-block-body 的规则把它清零
+  it('.eevent-block-body 的 24px 缩进不会被任何规则清零', () => {
+    expect(readRuleBody('.eevent-block-body')).toMatch(new RegExp(`margin-left:\\s*${EVENT_INDENT_STEP}px`));
+
+    const bodyRules = eventCss.split('}').filter((rule): boolean => rule.includes('.eevent-block-body'));
+
+    expect(bodyRules.filter((rule): boolean => /margin-left:\s*0(?![.\d])/.test(rule))).toEqual([]);
+  });
+
+  // D-02 的结构前提：参数容器与子块区永远不出现在同一个选择器里
+  it('没有任何选择器同时包含参数容器与子块区', () => {
+    expect(/\.eevent-block-params[^{]*\.eevent-block-body/.test(eventCss)).toBe(false);
+    expect(/\.eevent-block-body[^{]*\.eevent-block-params/.test(eventCss)).toBe(false);
+  });
 });

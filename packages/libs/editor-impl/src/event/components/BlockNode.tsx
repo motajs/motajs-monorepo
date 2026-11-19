@@ -133,7 +133,7 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
       <span className="eevent-value-label" style={{ fontSize: 12, opacity: 0.65 }}>
         {props.label}：
       </span>
-      {isBlocks ? (
+      {isBlocks && blockCount > 0 ? (
         <span className="eevent-block-value-cell-summary">包含 {blockCount} 块</span>
       ) : code === null ? (
         <Fragment>
