@@ -3,13 +3,15 @@ import { EVENT_DRAG_TRANSITION_MS } from '../constants';
 import {
   EventBlockPath,
   EventBlockTone,
+  EventLayoutItemKind,
   EventSearchAnchorKind,
   EventSlotKind,
   IBlockNodeProps,
-  IEventBlockParamSchema,
   IEventSearchAnchor,
   IEventSlot,
   IEventVisualBlock,
+  IEventVisualFlowLine,
+  IEventVisualValueSlot,
 } from '../types';
 import { sanitizeEventBlockColor } from '../model/validation';
 import { BlockBody } from './BlockBody';
@@ -52,6 +54,8 @@ interface IValueSlotProps {
   readonly label: string;
   /** 当前值槽内容；未声明时为 undefined */
   readonly slot: IEventSlot | undefined;
+  /** 作为参数行里的行内一格渲染；缺省时按块末尾的值槽区渲染 */
+  readonly inline?: boolean;
   /** 提交值槽 */
   readonly onChange?: SlotChangeHandler;
   /** 打开积木搜索 */
@@ -103,27 +107,35 @@ function countBlocks(blocks: readonly IEventVisualBlock[]): number {
  */
 function ValueSlot(props: IValueSlotProps): ReactElement {
   const [open, setOpen] = useState(false);
-  const code = props.slot !== undefined && props.slot.kind === EventSlotKind.Code ? props.slot.code : null;
+  const slot = props.slot;
+  const code = slot !== undefined && slot.kind === EventSlotKind.Code ? slot.code : null;
+  const blockCount = slot !== undefined && slot.kind === EventSlotKind.Blocks ? slot.blocks.length : 0;
+  const isBlocks = slot !== undefined && slot.kind === EventSlotKind.Blocks;
+  const inline = props.inline === true;
   const head = code === null ? '' : code.split('\n')[0];
   const disabled = props.onOpenSearch === undefined;
+  const className = inline
+    ? 'eevent-block-value-cell'
+    : code === null
+      ? 'eevent-value-slot eevent-value-slot-empty'
+      : 'eevent-value-slot eevent-value-slot-code';
+  const containerStyle: CSSProperties | undefined = inline
+    ? undefined
+    : { display: 'flex', alignItems: 'center', gap: 4 };
 
   // 双击或键盘 Enter / Space 打开弹层；单击不打开，与参数区的手写代码习惯保持一致
   const openEditor = (): void => {
     setOpen(true);
   };
 
-  return (
-    <div
-      className={
-        code === null ? 'eevent-value-slot eevent-value-slot-empty' : 'eevent-value-slot eevent-value-slot-code'
-      }
-      data-test-id={`event-block-value-${props.path}-${props.slotId}`}
-      style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-    >
+  const content = (
+    <Fragment>
       <span className="eevent-value-label" style={{ fontSize: 12, opacity: 0.65 }}>
         {props.label}：
       </span>
-      {code === null ? (
+      {isBlocks ? (
+        <span className="eevent-block-value-cell-summary">包含 {blockCount} 块</span>
+      ) : code === null ? (
         <Fragment>
           <button
             type="button"
@@ -170,15 +182,38 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
           </span>
         </Fragment>
       )}
-      <BlockCodePopover
-        open={open}
-        initialText={code ?? ''}
-        onConfirm={(text): void => {
-          setOpen(false);
-          props.onChange?.(props.path, props.slotId, { kind: EventSlotKind.Code, code: text });
-        }}
-        onCancel={(): void => setOpen(false)}
-      />
+    </Fragment>
+  );
+
+  const popover = (
+    <BlockCodePopover
+      open={open}
+      initialText={code ?? ''}
+      onConfirm={(text): void => {
+        setOpen(false);
+        props.onChange?.(props.path, props.slotId, { kind: EventSlotKind.Code, code: text });
+      }}
+      onCancel={(): void => setOpen(false)}
+    />
+  );
+
+  if (inline) {
+    return (
+      <span
+        className={className}
+        data-test-id={`event-block-value-${props.path}-${props.slotId}`}
+        style={containerStyle}
+      >
+        {content}
+        {popover}
+      </span>
+    );
+  }
+
+  return (
+    <div className={className} data-test-id={`event-block-value-${props.path}-${props.slotId}`} style={containerStyle}>
+      {content}
+      {popover}
     </div>
   );
 }
@@ -221,6 +256,197 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
 
   // 自定义底色只写白名单返回值；校验失败时 style 里根本不出现 background 键，由 tone 规则体兜底
   if (customColor !== undefined) blockStyle.background = customColor;
+
+  // 流水线切成两段：第一个子事件之前的参数 / 值槽行进表头，其余（子事件 + 续接参数行）进 .eevent-block-flow
+  const valueBySlotId = new Map<string, IEventVisualValueSlot>();
+  const flowSlotIds = new Set<string>();
+  let firstBodyIndex = visual.flow.length;
+
+  for (const value of visual.values) valueBySlotId.set(value.slotId, value);
+
+  for (let index = 0; index < visual.flow.length; index++) {
+    const line = visual.flow[index];
+
+    for (const cell of line.cells) {
+      if (cell.kind === EventLayoutItemKind.Value && cell.slotId !== undefined) flowSlotIds.add(cell.slotId);
+    }
+
+    if (line.body !== undefined && firstBodyIndex === visual.flow.length) firstBodyIndex = index;
+  }
+
+  const flowHead = visual.flow.slice(0, firstBodyIndex);
+  const flowTail = visual.flow.slice(firstBodyIndex);
+  const flowTailNodes: ReactElement[] = [];
+  let tailIndex = 0;
+
+  // 续接参数行按连续段成组；每段只产生一个续接参数容器，子事件各自独占一段
+  while (tailIndex < flowTail.length) {
+    const line = flowTail[tailIndex];
+
+    if (line.body !== undefined) {
+      const body = line.body;
+
+      flowTailNodes.push(
+        <BlockBody
+          key={body.bodyId}
+          body={body}
+          pendingInsertType={props.pendingInsertType ?? null}
+          onParamChange={props.onParamChange}
+          onOpenSearch={props.onOpenSearch}
+          onInsertAt={props.onInsertAt}
+        >
+          {body.blocks.map((block): ReactElement => (
+            <BlockNode
+              key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
+              visual={block}
+              expanded={props.collapsed?.has(block.path) !== true}
+              collapsedCount={countBlocks([block]) - 1}
+              collapsed={props.collapsed}
+              selected={props.selectedPath === block.path}
+              selectedPath={props.selectedPath ?? null}
+              shiftOffset={props.shiftOffsets?.get(block.path) ?? 0}
+              shiftOffsets={props.shiftOffsets}
+              draggingPath={props.draggingPath ?? null}
+              dragging={props.draggingPath === block.path}
+              dragHintId={props.dragHintId}
+              events={props.events}
+              optionsProvider={props.optionsProvider}
+              pendingInsertType={props.pendingInsertType ?? null}
+              onParamChange={props.onParamChange}
+              onSelectRow={props.onSelectRow}
+              onToggleCollapse={props.onToggleCollapse}
+              onValueChange={props.onValueChange}
+              onPickPoint={props.onPickPoint}
+              onPickAsset={props.onPickAsset}
+              onOpenSearch={props.onOpenSearch}
+              onInsertAt={props.onInsertAt}
+              onDeleteBlock={props.onDeleteBlock}
+              onDragHandlePointerDown={props.onDragHandlePointerDown}
+              onDragHandleKeyDown={props.onDragHandleKeyDown}
+            />
+          ))}
+        </BlockBody>,
+      );
+      tailIndex += 1;
+      continue;
+    }
+
+    const lines: IEventVisualFlowLine[] = [];
+    const groupStart = tailIndex;
+
+    while (tailIndex < flowTail.length && flowTail[tailIndex].body === undefined) {
+      lines.push(flowTail[tailIndex]);
+      tailIndex += 1;
+    }
+
+    flowTailNodes.push(
+      <div
+        className="eevent-block-params"
+        data-test-id={`event-block-params-after-${path}`}
+        key={`params-after-${groupStart}`}
+      >
+        {lines.map((tailLine, lineIndex): ReactElement => (
+          <div className="eevent-block-param-row" key={`param-row-after-${lineIndex}`}>
+            {tailLine.cells.map((cell): ReactElement | null => {
+              if (cell.kind === EventLayoutItemKind.Param && cell.param !== undefined) {
+                const param = cell.param;
+
+                return (
+                  <BlockParam
+                    key={param.id}
+                    path={path}
+                    param={param}
+                    value={node.params[param.id]}
+                    onChange={(value): void => props.onParamChange(path, param.id, value)}
+                    onPickPoint={props.onPickPoint}
+                    onPickAsset={props.onPickAsset}
+                    events={props.events}
+                    blockType={node.type}
+                    optionsProvider={props.optionsProvider}
+                  />
+                );
+              }
+
+              const slotId = cell.slotId;
+
+              if (cell.kind !== EventLayoutItemKind.Value || slotId === undefined) return null;
+
+              const value = valueBySlotId.get(slotId);
+
+              return (
+                <ValueSlot
+                  key={`value-${slotId}`}
+                  path={path}
+                  slotId={slotId}
+                  label={cell.label ?? slotId}
+                  slot={value?.slot}
+                  onChange={props.onValueChange}
+                  onOpenSearch={props.onOpenSearch}
+                  inline
+                />
+              );
+            })}
+          </div>
+        ))}
+      </div>,
+    );
+  }
+
+  // 值槽区只收「没进流水线」的值槽，以及进了流水线但带结构化子块的值槽；同一值槽因此只完整出现一次
+  const valueNodes: ReactElement[] = [];
+
+  for (const value of visual.values) {
+    const inFlow = flowSlotIds.has(value.slotId);
+
+    if (inFlow && value.blocks.length === 0) continue;
+
+    if (value.blocks.length > 0) {
+      for (const block of value.blocks) {
+        valueNodes.push(
+          <BlockNode
+            key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
+            visual={block}
+            expanded={props.collapsed?.has(block.path) !== true}
+            collapsedCount={countBlocks([block]) - 1}
+            selected={props.selectedPath === block.path}
+            events={props.events}
+            optionsProvider={props.optionsProvider}
+            pendingInsertType={props.pendingInsertType ?? null}
+            collapsed={props.collapsed}
+            shiftOffset={props.shiftOffsets?.get(block.path) ?? 0}
+            shiftOffsets={props.shiftOffsets}
+            draggingPath={props.draggingPath ?? null}
+            dragging={props.draggingPath === block.path}
+            dragHintId={props.dragHintId}
+            onParamChange={props.onParamChange}
+            onSelectRow={props.onSelectRow}
+            onToggleCollapse={props.onToggleCollapse}
+            onValueChange={props.onValueChange}
+            onPickPoint={props.onPickPoint}
+            onPickAsset={props.onPickAsset}
+            onOpenSearch={props.onOpenSearch}
+            onInsertAt={props.onInsertAt}
+            onDeleteBlock={props.onDeleteBlock}
+            onDragHandlePointerDown={props.onDragHandlePointerDown}
+            onDragHandleKeyDown={props.onDragHandleKeyDown}
+          />,
+        );
+      }
+      continue;
+    }
+
+    valueNodes.push(
+      <ValueSlot
+        key={value.slotId}
+        path={path}
+        slotId={value.slotId}
+        label={value.label}
+        slot={value.slot}
+        onChange={props.onValueChange}
+        onOpenSearch={props.onOpenSearch}
+      />,
+    );
+  }
 
   return (
     <div
@@ -279,31 +505,49 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
           {schema === null ? `未知积木：${node.type}` : schema.label}
         </div>
         <div className="eevent-block-params" data-test-id={`event-block-params-${path}`}>
-          {visual.flow.map((line, lineIndex): ReactElement | null => {
-            const params: IEventBlockParamSchema[] = [];
+          {flowHead.map((line, lineIndex): ReactElement => (
+            <div className="eevent-block-param-row" key={`param-row-${lineIndex}`}>
+              {line.cells.map((cell): ReactElement | null => {
+                if (cell.kind === EventLayoutItemKind.Param && cell.param !== undefined) {
+                  const param = cell.param;
 
-            for (const cell of line.cells) if (cell.param !== undefined) params.push(cell.param);
-            if (params.length === 0) return null;
+                  return (
+                    <BlockParam
+                      key={param.id}
+                      path={path}
+                      param={param}
+                      value={node.params[param.id]}
+                      onChange={(value): void => props.onParamChange(path, param.id, value)}
+                      onPickPoint={props.onPickPoint}
+                      onPickAsset={props.onPickAsset}
+                      events={props.events}
+                      blockType={node.type}
+                      optionsProvider={props.optionsProvider}
+                    />
+                  );
+                }
 
-            return (
-              <div className="eevent-block-param-row" key={`param-row-${lineIndex}`}>
-                {params.map((param): ReactElement => (
-                  <BlockParam
-                    key={param.id}
+                const slotId = cell.slotId;
+
+                if (cell.kind !== EventLayoutItemKind.Value || slotId === undefined) return null;
+
+                const value = valueBySlotId.get(slotId);
+
+                return (
+                  <ValueSlot
+                    key={`value-${slotId}`}
                     path={path}
-                    param={param}
-                    value={node.params[param.id]}
-                    onChange={(value): void => props.onParamChange(path, param.id, value)}
-                    onPickPoint={props.onPickPoint}
-                    onPickAsset={props.onPickAsset}
-                    events={props.events}
-                    blockType={node.type}
-                    optionsProvider={props.optionsProvider}
+                    slotId={slotId}
+                    label={cell.label ?? slotId}
+                    slot={value?.slot}
+                    onChange={props.onValueChange}
+                    onOpenSearch={props.onOpenSearch}
+                    inline
                   />
-                ))}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          ))}
         </div>
         <div className="eevent-block-tail">
           {schema === null ? (
@@ -378,102 +622,8 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
           正在拖动，使用上下方向键可移动，Escape 取消。
         </span>
       ) : null}
-      {props.expanded
-        ? visual.bodies.map((body): ReactElement => (
-            <BlockBody
-              key={body.bodyId}
-              body={body}
-              pendingInsertType={props.pendingInsertType ?? null}
-              onParamChange={props.onParamChange}
-              onOpenSearch={props.onOpenSearch}
-              onInsertAt={props.onInsertAt}
-            >
-              {body.blocks.map((block): ReactElement => (
-                <BlockNode
-                  key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
-                  visual={block}
-                  expanded={props.collapsed?.has(block.path) !== true}
-                  collapsedCount={countBlocks([block]) - 1}
-                  collapsed={props.collapsed}
-                  selected={props.selectedPath === block.path}
-                  selectedPath={props.selectedPath ?? null}
-                  shiftOffset={props.shiftOffsets?.get(block.path) ?? 0}
-                  shiftOffsets={props.shiftOffsets}
-                  draggingPath={props.draggingPath ?? null}
-                  dragging={props.draggingPath === block.path}
-                  dragHintId={props.dragHintId}
-                  events={props.events}
-                  optionsProvider={props.optionsProvider}
-                  pendingInsertType={props.pendingInsertType ?? null}
-                  onParamChange={props.onParamChange}
-                  onSelectRow={props.onSelectRow}
-                  onToggleCollapse={props.onToggleCollapse}
-                  onValueChange={props.onValueChange}
-                  onPickPoint={props.onPickPoint}
-                  onPickAsset={props.onPickAsset}
-                  onOpenSearch={props.onOpenSearch}
-                  onInsertAt={props.onInsertAt}
-                  onDeleteBlock={props.onDeleteBlock}
-                  onDragHandlePointerDown={props.onDragHandlePointerDown}
-                  onDragHandleKeyDown={props.onDragHandleKeyDown}
-                />
-              ))}
-            </BlockBody>
-          ))
-        : null}
-      {props.expanded && visual.values.length > 0 ? (
-        <div className="eevent-block-values">
-          {visual.values.map((value): ReactElement => {
-            if (value.blocks.length > 0) {
-              return (
-                <Fragment key={value.slotId}>
-                  {value.blocks.map((block): ReactElement => (
-                    <BlockNode
-                      key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
-                      visual={block}
-                      expanded={props.collapsed?.has(block.path) !== true}
-                      collapsedCount={countBlocks([block]) - 1}
-                      selected={props.selectedPath === block.path}
-                      events={props.events}
-                      optionsProvider={props.optionsProvider}
-                      pendingInsertType={props.pendingInsertType ?? null}
-                      collapsed={props.collapsed}
-                      shiftOffset={props.shiftOffsets?.get(block.path) ?? 0}
-                      shiftOffsets={props.shiftOffsets}
-                      draggingPath={props.draggingPath ?? null}
-                      dragging={props.draggingPath === block.path}
-                      dragHintId={props.dragHintId}
-                      onParamChange={props.onParamChange}
-                      onSelectRow={props.onSelectRow}
-                      onToggleCollapse={props.onToggleCollapse}
-                      onValueChange={props.onValueChange}
-                      onPickPoint={props.onPickPoint}
-                      onPickAsset={props.onPickAsset}
-                      onOpenSearch={props.onOpenSearch}
-                      onInsertAt={props.onInsertAt}
-                      onDeleteBlock={props.onDeleteBlock}
-                      onDragHandlePointerDown={props.onDragHandlePointerDown}
-                      onDragHandleKeyDown={props.onDragHandleKeyDown}
-                    />
-                  ))}
-                </Fragment>
-              );
-            }
-
-            return (
-              <ValueSlot
-                key={value.slotId}
-                path={path}
-                slotId={value.slotId}
-                label={value.label}
-                slot={value.slot}
-                onChange={props.onValueChange}
-                onOpenSearch={props.onOpenSearch}
-              />
-            );
-          })}
-        </div>
-      ) : null}
+      {props.expanded && flowTailNodes.length > 0 ? <div className="eevent-block-flow">{flowTailNodes}</div> : null}
+      {props.expanded && valueNodes.length > 0 ? <div className="eevent-block-values">{valueNodes}</div> : null}
     </div>
   );
 }
