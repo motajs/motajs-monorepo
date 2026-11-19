@@ -15,9 +15,9 @@ import {
 
 /**
  * 从事件样式源码里截出「选择器本身」那条规则的声明体。
- * 只有选择器之后紧跟 `{` 才算命中：`.eevent-block` 因此不会读到 `.eevent-block-row {`、
- * `.eevent-block-head {`、`.eevent-block:hover {`、`.eevent-block[aria-selected='true'] {`
- * 这些更长选择器的规则体；文件里保留的 `.eevent-block-row {` 就是这条边界的前缀干扰项。
+ * 只有选择器之后紧跟 `{` 才算命中：`.eevent-block` 因此不会读到 `.eevent-block-head {`、
+ * `.eevent-block-type {`、`.eevent-block:hover {`、`.eevent-block[aria-selected='true'] {`
+ * 这些更长选择器的规则体——它们都以 `.eevent-block` 开头，是最常见的误读来源。
  * @param selector 完整选择器文本（含伪类与属性选择器）
  * @returns 规则体文本（不含花括号）；找不到时为空串
  */
@@ -85,7 +85,7 @@ describe('事件编辑器视觉契约', () => {
     expect(readRuleBody('.eevent-block-body')).not.toContain('border-top');
   });
 
-  // 块矩形：有 border-top、无圆角、无定位上下文（精确命中 `.eevent-block {`，不误读 `.eevent-block-row {`）
+  // 块矩形：有 border-top、无圆角、无定位上下文（精确命中 `.eevent-block {`，不误读 `.eevent-block-head {` 等）
   it('.eevent-block 有横向分隔线、无圆角、无相对定位', () => {
     const body = readRuleBody('.eevent-block');
 

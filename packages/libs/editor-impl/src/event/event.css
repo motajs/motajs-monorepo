@@ -485,33 +485,9 @@
   text-align: center;
 }
 
-.eevent-block-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 24px;
-  gap: 8px;
-  transition: transform 120ms ease-out;
-}
-
-.eevent-block-row:hover {
-  background: rgba(0, 0, 0, 0.04);
-}
-
-.eevent-block-row:focus-visible {
-  outline: 2px solid var(--editor-accent, #1677ff);
-  outline-offset: -2px;
-}
-
-.eevent-block-row[aria-selected='true'] {
-  background: var(--editor-selected, #dbeafe);
-  box-shadow: inset 2px 0 0 var(--editor-accent, #1677ff);
-}
-
 /* ==================== 块矩形与视觉契约 ==================== */
 
-/* 一个块 = 一块直角矩形底色：底色覆盖整块，横向分隔线只用自身的 border-top 自绘（D-07）。
-   `.eevent-block-row` 是组件已不使用的旧类，原样保留作为 readRuleBody 精确命中的前缀干扰项。 */
+/* 一个块 = 一块直角矩形底色：底色覆盖整块，横向分隔线只用自身的 border-top 自绘（D-07）。 */
 
 .eevent-block {
   display: flex;
@@ -1301,7 +1277,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .eevent-block,
-  .eevent-block-row,
   .eevent-block-insert {
     transition: none;
   }
