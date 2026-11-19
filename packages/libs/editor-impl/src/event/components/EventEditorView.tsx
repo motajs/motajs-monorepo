@@ -30,6 +30,11 @@ import {
 // （工具栏 / 通知 / 视图条 / 内容区），不含事件列表。调色板拖拽由本组件驱动：指针在调色板项上捕获后
 // 只发给该项再冒泡，所以四个指针处理函数挂在侧栏与编辑列的共同祖先 `div.eevent-main` 上，不能挂在编辑列
 // （那是侧栏的兄弟节点）。
+//
+// 手势守卫：调色板项同时是拖拽源与点击源，浏览器在 pointerup 之后还会替用户补发一次 click。拖拽已经插入
+// 之后那次 click 会把「待插入类型」重新点亮，用户再点插入行就多插一块。这里用两个私有 ref 记下「本次
+// 手势有没有越过拖动阈值」，松手时据此布防、点选时消费：只吞紧跟拖拽手势之后的那一次 click，吞完立刻
+// 复位，因此真正的单击与键盘 Enter / Space 完全不受影响。
 
 /**
  * 不提供回调时的空实现
@@ -203,6 +208,10 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const pointerClientXRef = useRef(0);
   const pointerClientYRef = useRef(0);
   const autoScrollRef = useRef<number | undefined>(undefined);
+  // 本次手势是否越过拖动阈值；按下时清零，越过阈值后置真
+  const draggedInGestureRef = useRef(false);
+  // 下一次点选是否要被吞掉；松手时按上面的标记布防，点选消费一次后立刻复位
+  const suppressPickRef = useRef(false);
   const rows: readonly IEventFlattenedRow[] = props.rows ?? state.rows;
   const schemas: readonly IEventBlockSchema[] = props.schemas ?? state.schemas;
 
@@ -281,8 +290,14 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     };
   }, []);
 
-  // 点调色板项：进入待插入态；再点同一项取消
+  // 点调色板项：进入待插入态；再点同一项取消。
+  // 若上一次手势是拖拽，浏览器补发的这次 click 只用来消账，不进入待插入态。
   const handlePalettePick = (type: string): void => {
+    if (suppressPickRef.current) {
+      suppressPickRef.current = false;
+      return;
+    }
+
     setPendingType((current): string | null => (current === type ? null : type));
   };
 
@@ -310,6 +325,8 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     dragStartRef.current = { x: event.clientX, y: event.clientY };
     pointerClientXRef.current = event.clientX;
     pointerClientYRef.current = event.clientY;
+    draggedInGestureRef.current = false;
+    suppressPickRef.current = false;
     refreshSlotRects();
     // target 先置 null：插入线不出现，松手也不插入
     applyDrag({ type, target: null, cancelled: false });
@@ -327,6 +344,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
       if (moved < 4) return;
 
+      draggedInGestureRef.current = true;
       startAutoScroll();
     }
 
@@ -336,12 +354,18 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     applyDrag({ ...drag, target: resolveTarget(event.clientX, event.clientY) });
   };
 
-  // 松手：先取局部快照再清空状态；取消 / 未命中 / 未拖动都不插入
+  // 松手：先取局部快照再清空状态；取消 / 未命中 / 未拖动都不插入。
+  // 布防必须早于下面几个 return，否则「拖出去但没插进去」那种手势会留下一个看不见的待插入态。
   const handlePointerUp = (): void => {
     const drag = dragRef.current;
     const cancelled = drag === null ? true : drag.cancelled;
     const target = drag === null ? null : drag.target;
 
+    suppressPickRef.current = draggedInGestureRef.current;
+
+    if (cancelled) suppressPickRef.current = false;
+
+    draggedInGestureRef.current = false;
     dragStartRef.current = null;
     applyDrag(null);
     stopAutoScroll();
@@ -351,12 +375,15 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     handleInsertAt(drag.type, target);
   };
 
-  // 取消：先置 cancelled 标记（Escape 之后浏览器仍会补发 pointerup，那里要读到它），再收起插入线与帧链
+  // 取消：先置 cancelled 标记（Escape 之后浏览器仍会补发 pointerup，那里要读到它），再收起插入线与帧链。
+  // 两个手势标记同时复位——否则一次取消会把下一次真实点击吞掉。
   const cancelPaletteDrag = (): void => {
     const drag = dragRef.current;
 
     if (drag !== null) applyDrag({ ...drag, target: null, cancelled: true });
 
+    draggedInGestureRef.current = false;
+    suppressPickRef.current = false;
     dragStartRef.current = null;
     stopAutoScroll();
   };
