@@ -537,6 +537,10 @@ describe('指针拖动', () => {
     fireEvent.pointerMove(handle, { clientY: -20, clientX: 0, pointerId: 1 });
     fireEvent.pointerUp(handle, { clientY: -20, clientX: 0, pointerId: 1 });
 
+    // 树内手势不经过调色板的一次性守卫：这里显式补一次 click（浏览器在 pointerup 之后可能补发），
+    // 落在树容器上既不该插入也不该删除
+    fireEvent.click(screen.getByTestId('event-block-tree'));
+
     expect(onMoveBlockTo).not.toHaveBeenCalled();
     expect(onDeleteBlock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
