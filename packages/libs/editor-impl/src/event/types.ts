@@ -1126,6 +1126,11 @@ export interface IEventSidebarRenderExtras {
   onPick(type: string): void;
 
   /**
+   * 清空待插入态：侧栏切走调色板视图时调用，避免看不见的待插入类型继续生效
+   */
+  onClearPending?(): void;
+
+  /**
    * 从积木项按下指针开始拖拽；指针处理仍挂在编辑组件的共同祖先上
    * @param event 指针按下事件
    * @param type 积木类型 id

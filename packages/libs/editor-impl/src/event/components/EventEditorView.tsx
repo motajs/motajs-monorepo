@@ -301,6 +301,11 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     setPendingType((current): string | null => (current === type ? null : type));
   };
 
+  // 侧栏切走调色板视图时清空待插入态：待插入高亮随调色板一起消失，状态不能继续生效
+  const handleClearPending = (): void => {
+    setPendingType(null);
+  };
+
   // 点插入行与拖拽松手共用这一条：先退出待插入态，再把落点四字段交给面板
   const handleInsertAt = (type: string, target: IEventSlotTarget): void => {
     setPendingType(null);
@@ -414,6 +419,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     pendingType,
     onPick: handlePalettePick,
     onDragItemPointerDown: handlePaletteItemPointerDown,
+    onClearPending: handleClearPending,
   };
 
   let sidebar: ReactNode = null;

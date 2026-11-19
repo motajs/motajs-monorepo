@@ -73,7 +73,13 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           renderSidebar={(extras): ReactElement => (
             <EventSideBar
               view={sidebarView}
-              onChangeView={(view): void => setSidebarView(view)}
+              onChangeView={(view): void => {
+                if (view === sidebarView) return;
+
+                // 待插入态只属于调色板视图：切走时清掉，否则看不见的类型会继续生效
+                extras.onClearPending?.();
+                setSidebarView(view);
+              }}
               list={list}
               schemas={state.schemas}
               pendingType={extras.pendingType}
