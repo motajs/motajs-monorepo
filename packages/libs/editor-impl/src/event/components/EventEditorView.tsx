@@ -200,6 +200,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const dragRef = useRef<IEventPaletteDragState | null>(null);
   const dragStartRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
   const rectsRef = useRef<readonly IEventSlotRect[]>([]);
+  const pointerClientXRef = useRef(0);
   const pointerClientYRef = useRef(0);
   const autoScrollRef = useRef<number | undefined>(undefined);
   const rows: readonly IEventFlattenedRow[] = props.rows ?? state.rows;
@@ -220,11 +221,16 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     rectsRef.current = collectSlotRects(container, buildEventVisualTree(rows, schemas));
   };
 
-  // 按指针视口纵坐标算落点：原点与矩形一致，滚动后只需重算 pointerY
-  const resolveTarget = (clientY: number): IEventSlotTarget | null => {
+  // 按指针视口坐标算落点：resolveTarget(clientX: number, clientY: number)，原点与矩形一致，滚动后只需重算 pointerY。
+  // 树容器左边界之外就是积木列表所在区域：只按几何判成没有落点，不查 DOM 命中，因此松手也不会插入。
+  const resolveTarget = (clientX: number, clientY: number): IEventSlotTarget | null => {
     const container = containerRef.current;
 
     if (container === null) return null;
+
+    const containerRect = container.getBoundingClientRect();
+
+    if (clientX < containerRect.left) return null;
 
     return resolveEventSlotDropTarget(rectsRef.current, toContainerY(container, clientY));
   };
@@ -243,7 +249,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
     if (delta !== 0) {
       container.scrollTop += delta;
-      applyDrag({ ...drag, target: resolveTarget(pointerClientYRef.current) });
+      applyDrag({ ...drag, target: resolveTarget(pointerClientXRef.current, pointerClientYRef.current) });
     }
 
     autoScrollRef.current = requestAnimationFrame(runAutoScrollFrame);
@@ -302,6 +308,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     if (typeof event.pointerId === 'number') event.currentTarget.setPointerCapture?.(event.pointerId);
 
     dragStartRef.current = { x: event.clientX, y: event.clientY };
+    pointerClientXRef.current = event.clientX;
     pointerClientYRef.current = event.clientY;
     refreshSlotRects();
     // target 先置 null：插入线不出现，松手也不插入
@@ -323,9 +330,10 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
       startAutoScroll();
     }
 
+    pointerClientXRef.current = event.clientX;
     pointerClientYRef.current = event.clientY;
     refreshSlotRects();
-    applyDrag({ ...drag, target: resolveTarget(event.clientY) });
+    applyDrag({ ...drag, target: resolveTarget(event.clientX, event.clientY) });
   };
 
   // 松手：先取局部快照再清空状态；取消 / 未命中 / 未拖动都不插入
