@@ -50,13 +50,13 @@ interface IJsonParamParseFailure {
 /** JSON 参数确认时的解析结果 */
 type IJsonParamParseResult = IJsonParamParseSuccess | IJsonParamParseFailure;
 
-/** 代码 / JSON 参数输入框的入参 */
-interface ICodeChipProps {
-  /** 当前文本 */
+/** 文本 / 代码 / JSON 参数输入框的入参 */
+interface IEditTextChipProps {
+  /** 当前完整文本 */
   readonly text: string;
-  /** 确认前的文本解析；缺省时把文本原样交回 */
+  /** 提交前的文本解析；缺省时把文本原样交回 */
   readonly parse?: (text: string) => IJsonParamParseResult;
-  /** 确认后交回参数值 */
+  /** 提交后交回参数值 */
   readonly onChange: IBlockParamProps['onChange'];
 }
 
@@ -292,81 +292,78 @@ function NumberParam(props: IBlockParamProps): ReactElement {
 }
 
 /**
- * 短文本参数：常显输入框，失焦 / Enter 提交，Escape 还原到上次提交的文本
- * @param props 参数 props
- * @returns 短文本输入框
+ * 文本 / 代码 / JSON 参数的输入框与弹层：常显输入框始终可直接编辑，双击另开多行弹层
+ * @param props 参数 props 与当前完整文本
+ * @returns 可 inline 编辑的输入框与手写 JS 弹层
  */
-function TextParam(props: IBlockParamProps): ReactElement {
-  const text = toDisplayText(props.value);
-  const [draft, setDraft] = useState(text);
-  const committed = useRef(text);
-
-  useEffect((): void => {
-    committed.current = text;
-    setDraft(text);
-  }, [text]);
-
-  // 提交草稿：与上次提交相同就不写模型，避免 Enter 后再失焦重复提交
-  const commit = (): void => {
-    if (draft === committed.current) return;
-
-    committed.current = draft;
-    props.onChange(draft);
-  };
-
-  return (
-    <input
-      type="text"
-      className="eevent-param-input"
-      style={{ width: '100%' }}
-      value={draft}
-      onChange={(event): void => setDraft(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event): void => {
-        if (event.key === 'Enter') {
-          commit();
-          return;
-        }
-
-        if (event.key !== 'Escape') return;
-
-        setDraft(committed.current);
-      }}
-    />
-  );
-}
-
-/**
- * 代码 / JSON 参数的只读输入框与弹层：输入框显示首行，空文本显示「空代码」占位
- * @param props 参数 props 与当前文本
- * @returns 只读输入框与手写 JS 弹层
- */
-function CodeChip(props: ICodeChipProps): ReactElement {
+function EditTextChip(props: IEditTextChipProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
-  const head = firstLine(props.text);
+  const [draft, setDraft] = useState(firstLine(props.text));
+  const [invalid, setInvalid] = useState(false);
+  const committed = useRef(props.text);
 
-  // 确认弹层文本：带解析器时先解析，失败只记错误并保持弹层打开
-  const confirm = (text: string): void => {
-    if (props.parse === undefined) {
-      setError('');
-      setOpen(false);
-      props.onChange(text);
-      return;
+  // 外部文本变化时重新同步草稿与「上次提交的完整文本」，避免弹层写回后草稿落后一代
+  useEffect((): void => {
+    committed.current = props.text;
+    setDraft(firstLine(props.text));
+    setInvalid(false);
+  }, [props.text]);
+
+  // 把首行草稿拼回完整文本：多行值只替换第一行，其余行原样保留
+  const compose = (head: string): string => {
+    const rest = props.text.split('\n').slice(1);
+
+    return rest.length === 0 ? head : `${head}\n${rest.join('\n')}`;
+  };
+
+  // 写回一份完整文本：带解析器时先解析，非法只标红不写模型；与上次提交相同则不重复写（一次编辑一条撤销）
+  const commit = (text: string): boolean => {
+    const result: IJsonParamParseResult =
+      props.parse === undefined ? { ok: true, value: text } : props.parse(text);
+
+    if (!result.ok) {
+      setInvalid(true);
+      return false;
     }
 
-    const result = props.parse(text);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    setInvalid(false);
+    if (text === committed.current) return true;
+
+    committed.current = text;
+    setDraft(firstLine(text));
+    props.onChange(result.value);
+    return true;
+  };
+
+  // inline 提交：草稿只覆盖首行，拼出的完整文本再走同一条写回路径
+  const commitDraft = (): void => {
+    commit(compose(draft));
+  };
+
+  // Escape 放弃草稿：还原到上次提交的首行，不写模型
+  const revertDraft = (): void => {
+    setDraft(firstLine(committed.current));
+    setInvalid(false);
+  };
+
+  // 弹层确认：带解析器时先解析，失败只记错误并保持弹层打开
+  const confirm = (text: string): void => {
+    if (props.parse !== undefined) {
+      const result = props.parse(text);
+
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
     }
 
     setError('');
     setOpen(false);
-    props.onChange(result.value);
+    commit(text);
   };
 
-  // 双击或键盘 Enter / Space 打开弹层；单击不打开
+  // 双击打开多行弹层；单击只聚焦，不打开
   const openEditor = (): void => {
     setError('');
     setOpen(true);
@@ -376,18 +373,27 @@ function CodeChip(props: ICodeChipProps): ReactElement {
     <>
       <input
         type="text"
-        readOnly
         className="eevent-param-input"
         style={{ width: '100%' }}
         title={props.text}
-        value={head}
-        placeholder={head === '' ? '空代码' : undefined}
+        value={draft}
+        placeholder={draft === '' ? '空代码' : undefined}
+        data-invalid={invalid ? 'true' : undefined}
+        onChange={(event): void => {
+          setDraft(event.target.value);
+          setInvalid(false);
+        }}
+        onBlur={commitDraft}
         onDoubleClick={openEditor}
         onKeyDown={(event): void => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
+          if (event.key === 'Enter') {
+            commitDraft();
+            return;
+          }
 
-          event.preventDefault();
-          openEditor();
+          if (event.key !== 'Escape') return;
+
+          revertDraft();
         }}
       />
       {error !== '' && (
@@ -409,21 +415,21 @@ function CodeChip(props: ICodeChipProps): ReactElement {
 }
 
 /**
- * 代码参数：只读输入框 + 手写 JS 弹层，只保存原文
+ * 代码参数：常显输入框 + 多行弹层，只保存原文
  * @param props 参数 props
  * @returns 代码参数控件
  */
 function CodeParam(props: IBlockParamProps): ReactElement {
-  return <CodeChip text={toDisplayText(props.value)} onChange={props.onChange} />;
+  return <EditTextChip text={toDisplayText(props.value)} onChange={props.onChange} />;
 }
 
 /**
- * JSON 参数：与代码参数同款输入框，对象值按格式化 JSON 往返
+ * JSON 参数：与代码参数同款输入框，对象值按格式化 JSON 往返，提交前必须解析成功
  * @param props 参数 props
  * @returns JSON 参数控件
  */
 function JsonParam(props: IBlockParamProps): ReactElement {
-  return <CodeChip text={toJsonDisplayText(props.value)} parse={parseJsonParamText} onChange={props.onChange} />;
+  return <EditTextChip text={toJsonDisplayText(props.value)} parse={parseJsonParamText} onChange={props.onChange} />;
 }
 
 /**
@@ -719,7 +725,7 @@ function renderParamControl(props: IBlockParamProps): ReactElement {
     case BlockParamKind.Number:
       return <NumberParam {...props} />;
     case BlockParamKind.Text:
-      return <TextParam {...props} />;
+      return <EditTextChip text={toDisplayText(props.value)} onChange={props.onChange} />;
     case BlockParamKind.Code:
       return <CodeParam {...props} />;
     case BlockParamKind.Point:
