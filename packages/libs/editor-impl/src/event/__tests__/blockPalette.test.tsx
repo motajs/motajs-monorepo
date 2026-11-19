@@ -464,6 +464,62 @@ describe('调色板插入', () => {
     });
   });
 
+  // G-06.1-6 回归锁：拖拽插入后浏览器补发的 click 被吞掉，不会再点亮待插入态。
+  // jsdom 不会在 pointerup 之后自动派发 click，所以这里显式补一次——那正是浏览器替用户做掉的那一下。
+  it('拖拽插入后补发的 click 不会留下待插入态', () => {
+    const onInsertAt = vi.fn();
+    const onOpenSearch = vi.fn();
+    const store = new Store<IEventPanelViewState>(createState([textBlock('A')]));
+
+    stubRects([{ path: '0', height: 24 }], [{ testId: 'event-block-slot-root', top: 40, bottom: 64 }]);
+    render(
+      <EventEditorView
+        store={store}
+        onSave={(): void => {}}
+        onParamChange={(): void => {}}
+        onSelectRow={(): void => {}}
+        onOpenSearch={onOpenSearch}
+        onInsertAt={onInsertAt}
+      />,
+    );
+
+    const item = (): HTMLElement => screen.getByTestId('event-palette-item-data.text');
+
+    fireEvent.pointerDown(item(), { clientY: 20, clientX: 0, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(item(), { clientY: 50, clientX: 0, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(item(), { clientY: 50, clientX: 0, button: 0, pointerId: 1 });
+
+    expect(onInsertAt).toHaveBeenCalledTimes(1);
+
+    // 显式补一次 click：jsdom 不会自动补，真实浏览器会
+    fireEvent.click(item());
+
+    expect(item().className).not.toContain('eevent-palette-item-pending');
+
+    fireEvent.click(screen.getByTestId('event-block-slot-root'));
+
+    expect(onInsertAt).toHaveBeenCalledTimes(1);
+    expect(onOpenSearch).toHaveBeenCalledTimes(1);
+  });
+
+  // 反向锁：守卫只吞拖拽后的那一次，真正的单击仍然进入待插入态，再点插入行照样插一块
+  it('真正的单击仍然进入待插入态', () => {
+    const onInsertAt = vi.fn();
+
+    stubRects([{ path: '0', height: 24 }], [{ testId: 'event-block-slot-root', top: 40, bottom: 64 }]);
+    renderEditor([textBlock('A')], onInsertAt);
+
+    const item = (): HTMLElement => screen.getByTestId('event-palette-item-data.text');
+
+    fireEvent.click(item());
+
+    expect(item().className).toContain('eevent-palette-item-pending');
+
+    fireEvent.click(screen.getByTestId('event-block-slot-root'));
+
+    expect(onInsertAt).toHaveBeenCalledTimes(1);
+  });
+
   // 空事件也保留事件结尾插入行，调色板拖入即可插入第一块
   it('空事件下调色板仍可拖入第一块', () => {
     const onInsertAt = vi.fn();
