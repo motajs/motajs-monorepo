@@ -1,5 +1,4 @@
 import { KeyboardEvent, ReactElement, useState } from 'react';
-import { EVENT_PALETTE_WIDTH } from '../constants';
 import { groupEventSearchItems, highlightEventSearchLabel } from '../model/search';
 import { IBlockPaletteProps, IEventSearchGroup, IEventSearchItem } from '../types';
 
@@ -104,7 +103,7 @@ export function BlockPalette(props: IBlockPaletteProps): ReactElement {
   const empty = groups.every((group): boolean => group.items.length === 0);
 
   return (
-    <div className="eevent-palette" data-test-id="event-palette" style={{ width: EVENT_PALETTE_WIDTH }}>
+    <div className="eevent-palette" data-test-id="event-palette">
       <input
         type="text"
         className="eevent-palette-search"

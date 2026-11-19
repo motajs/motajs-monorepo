@@ -45,8 +45,11 @@ export const EVENT_TYPE_CELL_MIN_WIDTH = 96;
 /** 插入行最小高度（像素） */
 export const EVENT_SLOT_MIN_HEIGHT = 24;
 
-/** 左侧积木调色板列宽（像素） */
-export const EVENT_PALETTE_WIDTH = 216;
+/** 侧栏视图区宽度（像素）；唯一侧栏宽度，调色板与事件列表共用 */
+export const EVENT_SIDEBAR_WIDTH = 220;
+
+/** 侧栏活动栏宽度（像素） */
+export const EVENT_ACTIVITY_BAR_WIDTH = 40;
 
 /** 参数宽度配置下限（像素） */
 export const EVENT_PARAM_WIDTH_MIN = 40;

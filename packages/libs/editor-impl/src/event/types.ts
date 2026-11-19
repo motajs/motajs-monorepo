@@ -80,6 +80,13 @@ export const enum EventViewMode {
   Real,
 }
 
+export const enum EventSidebarView {
+  /** 事件列表视图：打开面板时的默认视图 */
+  Events,
+  /** 积木调色板视图 */
+  Palette,
+}
+
 export const enum EventUndoType {
   /** 插入积木的撤销记录 */
   Insert,
@@ -1038,6 +1045,13 @@ export interface IEventEditorViewProps {
 
   /** 宿主注入的异步选项能力；只做原样转发 */
   readonly optionsProvider?: IEventParamOptionsProvider;
+
+  /**
+   * 侧栏渲染插槽：给了就用外部侧栏，没给就沿用内置积木调色板
+   * @param extras 侧栏需要的待插入类型、点选与拖拽源回调
+   * @returns 侧栏元素
+   */
+  renderSidebar?(extras: IEventSidebarRenderExtras): ReactNode;
 }
 
 export interface IEventEditorRenderExtras {
@@ -1054,6 +1068,24 @@ export interface IEventEditorRenderExtras {
    * @param target 插入落点
    */
   onInsertAt(type: string, target: IEventSlotTarget): void;
+}
+
+export interface IEventSidebarRenderExtras {
+  /** 从调色板点选、等待落到插入行的积木类型；未选中时为 null */
+  readonly pendingType: string | null;
+
+  /**
+   * 选中一个积木类型
+   * @param type 积木类型 id
+   */
+  onPick(type: string): void;
+
+  /**
+   * 从积木项按下指针开始拖拽；指针处理仍挂在编辑组件的共同祖先上
+   * @param event 指针按下事件
+   * @param type 积木类型 id
+   */
+  onDragItemPointerDown?(event: PointerEvent<HTMLElement>, type: string): void;
 }
 
 export interface IEventToolbarProps {
@@ -1124,6 +1156,47 @@ export interface IEventListProps {
 
   /** 列表读取失败后重试；未提供时不渲染重试按钮 */
   onRetry?(): void;
+}
+
+export interface IEventActivityBarProps {
+  /** 侧栏当前显示的视图 */
+  readonly view: EventSidebarView;
+
+  /**
+   * 切换侧栏视图
+   * @param view 目标视图
+   */
+  onChange(view: EventSidebarView): void;
+}
+
+export interface IEventSideBarProps {
+  /** 侧栏当前显示的视图 */
+  readonly view: EventSidebarView;
+  /** 事件列表的全部入参，原样转交 */
+  readonly list: IEventListProps;
+  /** schema 快照，转交积木调色板 */
+  readonly schemas: readonly IEventBlockSchema[];
+  /** 待插入的积木类型；非空时对应积木项高亮 */
+  readonly pendingType: string | null;
+
+  /**
+   * 切换侧栏视图
+   * @param view 目标视图
+   */
+  onChangeView(view: EventSidebarView): void;
+
+  /**
+   * 选中一个积木类型
+   * @param type 积木类型 id
+   */
+  onPick(type: string): void;
+
+  /**
+   * 从积木项按下指针开始拖拽
+   * @param event 指针按下事件
+   * @param type 积木类型 id
+   */
+  onDragItemPointerDown?(event: PointerEvent<HTMLElement>, type: string): void;
 }
 
 export interface IEventListItemProps {
