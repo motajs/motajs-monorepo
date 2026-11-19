@@ -1,4 +1,4 @@
-import { BlockParamKind, IEventBlockPack, IEventBlockSchema } from '../types';
+import { BlockParamKind, EventLayoutItemKind, IEventBlockPack, IEventBlockSchema } from '../types';
 import { describe, expect, it } from 'vitest';
 import { createBuiltinEventPack } from '../registry/builtin';
 import { BlockRegistry } from '../registry/registry';
@@ -385,6 +385,124 @@ describe('新参数种类', () => {
 
     expect(result.ok).toBe(false);
     expect(result.diagnostics.some((item) => item.code === 'block.invalid-param-kind')).toBe(true);
+  });
+});
+
+describe('layout 校验', () => {
+  // layout 不是数组时整包被拒绝，诊断码为 block.invalid-layout
+  it('layout 不是数组时整包被拒绝', () => {
+    const registry = new BlockRegistry();
+    const pack: IEventBlockPack = {
+      id: 'pack-layout-shape',
+      version: 1,
+      blocks: [
+        createTextSchema('valid.before'),
+        {
+          type: 'bad.layout-shape',
+          label: '坏版面',
+          params: [{ id: 'name', kind: BlockParamKind.Text }],
+          // @ts-expect-error 测试非法输入：运行时 layout 可能不是数组，注册表必须拒绝而不是抛异常
+          layout: null,
+        },
+      ],
+    };
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.some((item) => item.code === 'block.invalid-layout')).toBe(true);
+    expect(registry.listSchemas()).toHaveLength(0);
+  });
+
+  // 引用不存在的参数 id 时报 block.unknown-layout-item
+  it('layout 引用不存在的参数时报 unknown-layout-item', () => {
+    const registry = new BlockRegistry();
+    const pack: IEventBlockPack = {
+      id: 'pack-layout-unknown',
+      version: 1,
+      blocks: [
+        {
+          type: 'bad.layout-unknown',
+          label: '未知版面项',
+          params: [{ id: 'name', kind: BlockParamKind.Text }],
+          layout: [
+            { kind: EventLayoutItemKind.Param, id: 'name' },
+            { kind: EventLayoutItemKind.Param, id: 'missing' },
+          ],
+        },
+      ],
+    };
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.some((item) => item.code === 'block.unknown-layout-item')).toBe(true);
+    expect(registry.listSchemas()).toHaveLength(0);
+  });
+
+  // 同一 (kind, id) 出现两次时报 block.duplicate-layout-item
+  it('layout 项重复时报 duplicate-layout-item', () => {
+    const registry = new BlockRegistry();
+    const pack: IEventBlockPack = {
+      id: 'pack-layout-duplicate',
+      version: 1,
+      blocks: [
+        {
+          type: 'bad.layout-duplicate',
+          label: '重复版面项',
+          params: [{ id: 'name', kind: BlockParamKind.Text }],
+          layout: [
+            { kind: EventLayoutItemKind.Param, id: 'name' },
+            { kind: EventLayoutItemKind.Param, id: 'name' },
+          ],
+        },
+      ],
+    };
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.some((item) => item.code === 'block.duplicate-layout-item')).toBe(true);
+    expect(registry.listSchemas()).toHaveLength(0);
+  });
+
+  // 漏列既有参数时报 block.incomplete-layout，整包不落地
+  it('layout 漏列既有参数时报 incomplete-layout 并整包拒绝', () => {
+    const registry = new BlockRegistry();
+    const pack: IEventBlockPack = {
+      id: 'pack-layout-incomplete',
+      version: 1,
+      blocks: [
+        {
+          type: 'bad.layout-incomplete',
+          label: '漏列版面项',
+          params: [
+            { id: 'name', kind: BlockParamKind.Text },
+            { id: 'level', kind: BlockParamKind.Number },
+          ],
+          layout: [{ kind: EventLayoutItemKind.Param, id: 'name' }],
+        },
+      ],
+    };
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.some((item) => item.code === 'block.incomplete-layout' && item.input === 'level')).toBe(
+      true,
+    );
+    expect(registry.listSchemas()).toHaveLength(0);
+  });
+
+  // 内置条件块声明合法 layout：条件值槽在前，两个子事件在后
+  it('内置条件块的 layout 覆盖条件值槽与两个子事件', () => {
+    const registry = new BlockRegistry();
+
+    const result = registry.registerPack(createBuiltinEventPack());
+
+    expect(result.ok).toBe(true);
+    expect(registry.getSchema('control.if')?.layout?.length).toBe(3);
+    expect(registry.getSchema('control.if')?.layout?.map((item) => item.id)).toEqual(['condition', 'then', 'else']);
   });
 });
 

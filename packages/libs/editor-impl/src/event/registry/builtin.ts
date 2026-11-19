@@ -1,4 +1,4 @@
-import { BlockParamKind, EventBlockTone, IEventBlockPack, IEventBlockSchema } from '../types';
+import { BlockParamKind, EventBlockTone, EventLayoutItemKind, IEventBlockPack, IEventBlockSchema } from '../types';
 
 // 内置通用事件积木：7 个与引擎无关的控制 / 数据 / 调用 / 注释块。
 // 工厂每次调用都创建新的 pack 对象与新的 blocks 数组，供组合根走同一个 registerPack 接口登记。
@@ -19,6 +19,11 @@ export function createBuiltinEventPack(): IEventBlockPack {
         { id: 'else', label: '否则' },
       ],
       values: [{ id: 'condition', label: '条件' }],
+      layout: [
+        { kind: EventLayoutItemKind.Value, id: 'condition' },
+        { kind: EventLayoutItemKind.Body, id: 'then' },
+        { kind: EventLayoutItemKind.Body, id: 'else' },
+      ],
     },
     {
       type: 'control.loop',
@@ -27,6 +32,10 @@ export function createBuiltinEventPack(): IEventBlockPack {
       tone: EventBlockTone.Control,
       bodies: [{ id: 'body', label: '循环体' }],
       values: [{ id: 'condition', label: '条件' }],
+      layout: [
+        { kind: EventLayoutItemKind.Value, id: 'condition' },
+        { kind: EventLayoutItemKind.Body, id: 'body' },
+      ],
     },
     {
       type: 'control.return',

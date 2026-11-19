@@ -1,6 +1,7 @@
 import { EVENT_NEUTRAL_VERSION } from '../constants';
 import {
   BlockParamKind,
+  EventLayoutItemKind,
   EventSlotKind,
   IEventBlockNode,
   IEventBlockSchema,
@@ -103,6 +104,11 @@ export const EVENT_TEST_SCHEMAS: readonly IEventBlockSchema[] = Object.freeze([
       { id: 'else', label: '否则' },
     ],
     values: [{ id: 'condition', label: '条件' }],
+    layout: [
+      { kind: EventLayoutItemKind.Value, id: 'condition' },
+      { kind: EventLayoutItemKind.Body, id: 'then' },
+      { kind: EventLayoutItemKind.Body, id: 'else' },
+    ],
   },
   {
     type: 'control.loop',
@@ -110,6 +116,10 @@ export const EVENT_TEST_SCHEMAS: readonly IEventBlockSchema[] = Object.freeze([
     category: '流程',
     bodies: [{ id: 'body', label: '循环体' }],
     values: [{ id: 'condition', label: '条件' }],
+    layout: [
+      { kind: EventLayoutItemKind.Value, id: 'condition' },
+      { kind: EventLayoutItemKind.Body, id: 'body' },
+    ],
   },
   {
     type: 'control.return',

@@ -265,6 +265,17 @@ describe('buildEventVisualTree', () => {
     expect(flow[0].cells.map((cell) => cell.param?.id)).toEqual(['a', 'c', 'b']);
   });
 
+  it('内置条件块的第一行是条件值槽，那么 / 否则 依次是后续行', () => {
+    const rows = flattenEventTree([ifBlock([textBlock('a')], [])]);
+    const block = buildEventVisualTree(rows, EVENT_TEST_SCHEMAS).roots[0];
+
+    expect(block.flow.length).toBe(3);
+    expect(block.flow[0].cells.map((cell) => cell.slotId)).toEqual(['condition']);
+    expect(block.flow[0].cells.every((cell) => cell.param === undefined)).toBe(true);
+    expect(block.flow[1].body?.bodyId).toBe('then');
+    expect(block.flow[2].body?.bodyId).toBe('else');
+  });
+
   it('未注册类型的块按叶子处理，且它的整段子树不会吞掉后面的兄弟块', () => {
     const unknown: IEventBlockNode = {
       type: 'nope.unknown',
