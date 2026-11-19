@@ -524,6 +524,35 @@ describe('调色板插入', () => {
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
   });
 
+  // G-06.1-8：拖到树容器左边界之外（积木列表所在区域）松手不插入，也不停靠到最近的一行
+  it('从调色板拖到树的左侧不插入', () => {
+    const onInsertAt = vi.fn();
+
+    stubRects(
+      [
+        { path: '0', height: 24 },
+        { path: '1', height: 24 },
+      ],
+      [
+        { testId: 'event-block-add-child-0-then', top: 56, bottom: 80 },
+        { testId: 'event-block-add-child-0-else', top: 80, bottom: 104 },
+      ],
+    );
+    renderEditor([ifBlock(), textBlock('A')], onInsertAt);
+
+    const item = screen.getByTestId('event-palette-item-data.text');
+
+    fireEvent.pointerDown(item, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(item, { clientY: 68, clientX: -1, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+
+    fireEvent.pointerUp(item, { clientY: 68, clientX: -1, pointerId: 1 });
+
+    expect(onInsertAt).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+  });
+
   // 拖拽中按 Escape：插入线消失，且随后的 pointerup 因读到 cancelled 而不再插入
   it('拖拽中按 Escape 取消，随后松手也不插入', () => {
     const onInsertAt = vi.fn();
