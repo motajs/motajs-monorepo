@@ -48,6 +48,12 @@ export const EVENT_SIDEBAR_WIDTH = 220;
 /** 侧栏活动栏宽度（像素） */
 export const EVENT_ACTIVITY_BAR_WIDTH = 40;
 
+/** 积木调色板分组标题的字号（像素） */
+export const EVENT_PALETTE_GROUP_FONT_SIZE = 24;
+
+/** 积木调色板分组标题的行高（像素） */
+export const EVENT_PALETTE_GROUP_HEIGHT = 32;
+
 /** 参数宽度配置下限（像素） */
 export const EVENT_PARAM_WIDTH_MIN = 40;
 

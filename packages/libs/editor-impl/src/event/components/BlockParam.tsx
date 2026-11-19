@@ -317,10 +317,9 @@ function EditTextChip(props: IEditTextChipProps): ReactElement {
     return rest.length === 0 ? head : `${head}\n${rest.join('\n')}`;
   };
 
-  // 写回一份完整文本：带解析器时先解析，非法只标红不写模型；与上次提交相同则不重复写（一次编辑一条撤销）
+  // 写回一份完整文本：带解析器时先解析，非法只标红不写模型；弹层与 inline 提交共用这一条出口
   const commit = (text: string): boolean => {
-    const result: IJsonParamParseResult =
-      props.parse === undefined ? { ok: true, value: text } : props.parse(text);
+    const result: IJsonParamParseResult = props.parse === undefined ? { ok: true, value: text } : props.parse(text);
 
     if (!result.ok) {
       setInvalid(true);
@@ -328,17 +327,22 @@ function EditTextChip(props: IEditTextChipProps): ReactElement {
     }
 
     setInvalid(false);
-    if (text === committed.current) return true;
-
     committed.current = text;
     setDraft(firstLine(text));
     props.onChange(result.value);
     return true;
   };
 
-  // inline 提交：草稿只覆盖首行，拼出的完整文本再走同一条写回路径
+  // inline 提交：草稿只覆盖首行；拼出的文本与上次提交相同就不写模型，避免 Enter 后再失焦重复提交
   const commitDraft = (): void => {
-    commit(compose(draft));
+    const text = compose(draft);
+
+    if (text === committed.current) {
+      setInvalid(false);
+      return;
+    }
+
+    commit(text);
   };
 
   // Escape 放弃草稿：还原到上次提交的首行，不写模型

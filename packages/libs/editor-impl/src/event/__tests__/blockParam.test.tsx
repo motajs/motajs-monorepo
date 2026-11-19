@@ -138,6 +138,74 @@ describe('文本与数字提交', () => {
     expect(input.getAttribute('data-invalid')).toBe('true');
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  // 代码参数不必先双击：常显输入框直接改、Enter 即提交
+  it('代码参数 inline 输入并 Enter 提交', () => {
+    const onChange = vi.fn();
+
+    render(
+      <BlockParam
+        path="0"
+        param={{ id: 'body', kind: BlockParamKind.Code, label: '代码' }}
+        value="a();"
+        onChange={onChange}
+      />,
+    );
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: 'b();' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('b();');
+  });
+
+  // inline 提交非法 JSON 不写模型，只在输入框上标 data-invalid
+  it('JSON 参数 inline 输入非法文本不写入模型', () => {
+    const onChange = vi.fn();
+
+    render(
+      <BlockParam
+        path="0"
+        param={{ id: 'payload', kind: BlockParamKind.Json, label: '数据' }}
+        value={{ a: 1 }}
+        onChange={onChange}
+      />,
+    );
+
+    const input = screen.getByRole('textbox');
+
+    fireEvent.change(input, { target: { value: '{oops' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(input.getAttribute('data-invalid')).toBe('true');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  // 多行值 inline 编辑只换首行，第 2 行起的原文原样保留
+  it('多行值 inline 编辑只替换首行', () => {
+    const onChange = vi.fn();
+
+    render(
+      <BlockParam
+        path="0"
+        param={{ id: 'body', kind: BlockParamKind.Code, label: '代码' }}
+        value={'a();\nb();'}
+        onChange={onChange}
+      />,
+    );
+
+    const input = screen.getByRole('textbox');
+
+    expect((input as HTMLInputElement).value).toBe('a();');
+
+    fireEvent.change(input, { target: { value: 'c();' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('c();\nb();');
+  });
 });
 
 describe('双击编辑', () => {
@@ -295,6 +363,81 @@ describe('颜色参数', () => {
     fireEvent.mouseUp(baseElement);
 
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  // 这条用例是「只有两档格式 + 切换不写模型 + 显示随格式变化 + 写回仍是十六进制」的唯一行为判据，不要换回 grep。
+  it('颜色格式只有 Hex / RGB 两档、切换不写模型', async () => {
+    const onChange = vi.fn();
+
+    const { baseElement } = render(
+      <BlockParam
+        path="0"
+        param={{ id: 'color', kind: BlockParamKind.Color, label: '颜色' }}
+        value="#00ff00"
+        onChange={onChange}
+      />,
+    );
+
+    const control = screen.getByTestId('event-param-color-0-color');
+    const formatControl = screen.getByTestId('event-param-color-format-0-color');
+    const items = Array.from(formatControl.querySelectorAll('.ant-segmented-item'));
+
+    // 两档：多出 HSB 一项就会在这里失败
+    expect(items.map((item): string => item.textContent ?? '')).toEqual(['Hex', 'RGB']);
+    expect(control.querySelector('.ant-color-picker-trigger-text')?.textContent ?? '').toMatch(/^#[0-9A-F]{6}$/i);
+
+    // 点 radio 而不是 label：点 label 在 jsdom 里不一定传导到 rc-segmented 的 onChange，那样「点击没生效」也会被判成通过
+    fireEvent.click(items[1].querySelector('input.ant-segmented-item-input')!);
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(control.querySelector('.ant-color-picker-trigger-text')?.textContent ?? '').toMatch(/^rgb\(/i);
+
+    fireEvent.click(items[0].querySelector('input.ant-segmented-item-input')!);
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(control.querySelector('.ant-color-picker-trigger-text')?.textContent ?? '').toBe('#00FF00');
+
+    // 格式切到 RGB 后再取一次色：显示是 rgb，写回仍是十六进制
+    fireEvent.click(items[1].querySelector('input.ant-segmented-item-input')!);
+
+    const trigger = baseElement.querySelector('.ant-color-picker-trigger');
+
+    expect(trigger).not.toBeNull();
+
+    fireEvent.click(trigger!);
+
+    const panel = await waitFor((): HTMLElement => {
+      const element = baseElement.querySelector<HTMLElement>('.ant-color-picker-select');
+
+      expect(element).not.toBeNull();
+
+      return element!;
+    });
+
+    const realRect = HTMLElement.prototype.getBoundingClientRect;
+    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ): DOMRect {
+      if (this.classList.contains('ant-color-picker-select')) {
+        return { x: 0, y: 0, width: 100, height: 100, top: 0, left: 0, right: 100, bottom: 100, toJSON: () => ({}) };
+      }
+
+      if (this.closest('.ant-color-picker-select') !== null) {
+        return { x: 0, y: 0, width: 10, height: 10, top: 0, left: 0, right: 10, bottom: 10, toJSON: () => ({}) };
+      }
+
+      return realRect.call(this);
+    });
+
+    fireEvent.mouseDown(panel, { pageX: 20, pageY: 20 });
+    fireEvent.mouseMove(baseElement, { pageX: 50, pageY: 50 });
+    fireEvent.mouseMove(baseElement, { pageX: 60, pageY: 60 });
+    fireEvent.mouseUp(baseElement);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(expect.stringMatching(/^#[0-9a-f]{6}$/i));
+
+    rectSpy.mockRestore();
   });
 });
 

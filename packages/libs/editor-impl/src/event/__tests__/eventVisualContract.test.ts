@@ -3,6 +3,8 @@ import eventCss from '../event.css?inline';
 import {
   EVENT_ACTIVITY_BAR_WIDTH,
   EVENT_INDENT_STEP,
+  EVENT_PALETTE_GROUP_FONT_SIZE,
+  EVENT_PALETTE_GROUP_HEIGHT,
   EVENT_SIDEBAR_WIDTH,
   EVENT_SLOT_MIN_HEIGHT,
   EVENT_TYPE_CELL_MIN_WIDTH,
@@ -215,5 +217,33 @@ describe('事件编辑器视觉契约', () => {
   it('没有任何选择器同时包含参数容器与子块区', () => {
     expect(/\.eevent-block-params[^{]*\.eevent-block-body/.test(eventCss)).toBe(false);
     expect(/\.eevent-block-body[^{]*\.eevent-block-params/.test(eventCss)).toBe(false);
+  });
+
+  // 分组标题字号与行高取常量：CSS 变量兜底值必须与常量同值
+  it('.eevent-palette-group-label 的字号与行高来自常量', () => {
+    const body = readRuleBody('.eevent-palette-group-label');
+
+    expect(body).toMatch(
+      new RegExp(`font-size:\\s*var\\(--eevent-palette-group-font-size,\\s*${EVENT_PALETTE_GROUP_FONT_SIZE}px\\)`),
+    );
+    expect(body).toMatch(
+      new RegExp(`height:\\s*var\\(--eevent-palette-group-height,\\s*${EVENT_PALETTE_GROUP_HEIGHT}px\\)`),
+    );
+    expect(body).not.toContain('opacity');
+  });
+
+  // 参数标签是正文深色：不再降透明度，也不再退回弱化灰
+  it('.eevent-param-label 用正文深色且没有半透明', () => {
+    const body = readRuleBody('.eevent-param-label');
+
+    expect(body).not.toContain('opacity');
+    expect(body).toContain('var(--editor-fg');
+  });
+
+  // `.eevent-param-label` 只定义一次，避免后一条规则悄悄覆盖前一条
+  it('.eevent-param-label 只有一条规则', () => {
+    const ruleCount = eventCss.split('\n').filter((line): boolean => line.startsWith('.eevent-param-label {')).length;
+
+    expect(ruleCount).toBe(1);
   });
 });
