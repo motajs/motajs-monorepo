@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import eventCss from '../event.css?inline';
-import { EVENT_INDENT_STEP, EVENT_SLOT_MIN_HEIGHT, EVENT_TYPE_CELL_MIN_WIDTH } from '../constants';
+import {
+  EVENT_ACTIVITY_BAR_WIDTH,
+  EVENT_INDENT_STEP,
+  EVENT_SIDEBAR_WIDTH,
+  EVENT_SLOT_MIN_HEIGHT,
+  EVENT_TYPE_CELL_MIN_WIDTH,
+} from '../constants';
 
 // 事件编辑器视觉契约：jsdom 不做布局，块矩形、类型格、缩进、分隔线这些「具体数字」只能靠读 CSS 源码钉死。
 // 断言里的数字全部来自 constants.ts，CSS 与常量一旦不同步，用例就变红。
@@ -157,5 +163,28 @@ describe('事件编辑器视觉契约', () => {
       .filter((line): boolean => !line.includes('var('));
 
     expect(bareHexLines).toEqual([]);
+  });
+
+  // 侧栏视图区宽度取常量：CSS 变量兜底值必须与 EVENT_SIDEBAR_WIDTH 同值
+  it('.eevent-sidebar-view 的宽度来自 EVENT_SIDEBAR_WIDTH', () => {
+    expect(readRuleBody('.eevent-sidebar-view')).toMatch(
+      new RegExp(`width:\\s*var\\(--eevent-sidebar-width,\\s*${EVENT_SIDEBAR_WIDTH}px\\)`),
+    );
+  });
+
+  // 活动栏宽度取常量：CSS 变量兜底值必须与 EVENT_ACTIVITY_BAR_WIDTH 同值
+  it('.eevent-activity-bar 的宽度来自 EVENT_ACTIVITY_BAR_WIDTH', () => {
+    expect(readRuleBody('.eevent-activity-bar')).toMatch(
+      new RegExp(`width:\\s*var\\(--eevent-activity-bar-width,\\s*${EVENT_ACTIVITY_BAR_WIDTH}px\\)`),
+    );
+  });
+
+  // 单侧栏外壳不再写死固定宽度，宽度只由视图区那条规则决定
+  it('.eevent-sidebar 不写死宽度与最小 / 最大宽度', () => {
+    const body = readRuleBody('.eevent-sidebar');
+
+    expect(body).not.toMatch(/width:\s*220px/);
+    expect(body).not.toContain('min-width');
+    expect(body).not.toContain('max-width');
   });
 });

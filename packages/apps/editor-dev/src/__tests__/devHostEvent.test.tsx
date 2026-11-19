@@ -147,6 +147,8 @@ describe('开发宿主事件面板：端到端', () => {
     expect(screen.getByTestId('event-list-item-custom-1')).not.toBeNull();
     expect(screen.getByTestId('event-block-row-0.0')).not.toBeNull();
     expect(screen.getByTestId('event-block-param-0.0-enabled')).not.toBeNull();
+    // 默认侧栏视图是事件列表：积木调色板不在文档里
+    expect(screen.queryByTestId('event-palette')).toBeNull();
   });
 
   // 七个关键 data-test-id 在真实渲染中各出现一次

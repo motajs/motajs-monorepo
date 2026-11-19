@@ -4,6 +4,7 @@ import { createElement, ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EventToolbar } from '../components/EventToolbar';
 import { EventList } from '../components/EventList';
+import { EventSideBar } from '../components/EventSideBar';
 import { EVENT_NEUTRAL_VERSION } from '../constants';
 import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
@@ -13,6 +14,7 @@ import { IAssetPickerOpenRequest, IPointSelectOpenRequest } from '../../react/ty
 import {
   BlockParamKind,
   EventPanelStatus,
+  EventSidebarView,
   IEventBlockNode,
   IEventBlockSchema,
   IEventEditorCapabilities,
@@ -419,25 +421,32 @@ describe('正文读取失败重试', () => {
 });
 
 /**
- * 只渲染事件列表组件，用于观察四态
+ * 只渲染侧栏组件（默认事件列表视图），用于观察四态
  * @param status 列表读取态
  * @param events 事件快照
  * @param onRetry 列表重试；省略时不渲染重试按钮
  */
 function renderList(status: EventPanelStatus, events: readonly IEventMeta[], onRetry?: () => void): void {
   render(
-    createElement(EventList, {
-      status,
-      events,
-      currentEventId: null,
-      create: { open: false, input: '', error: null },
-      onOpenEvent: (): void => {},
-      onBeginCreate: (): void => {},
-      onChangeCreateInput: (): void => {},
-      onConfirmCreate: (): void => {},
-      onCancelCreate: (): void => {},
-      onRequestDelete: (): void => {},
-      onRetry,
+    createElement(EventSideBar, {
+      view: EventSidebarView.Events,
+      onChangeView: (): void => {},
+      list: {
+        status,
+        events,
+        currentEventId: null,
+        create: { open: false, input: '', error: null },
+        onOpenEvent: (): void => {},
+        onBeginCreate: (): void => {},
+        onChangeCreateInput: (): void => {},
+        onConfirmCreate: (): void => {},
+        onCancelCreate: (): void => {},
+        onRequestDelete: (): void => {},
+        onRetry,
+      },
+      schemas: [],
+      pendingType: null,
+      onPick: (): void => {},
     }),
   );
 }
@@ -447,7 +456,7 @@ describe('事件列表四态', () => {
   it('加载态显示加载文案', () => {
     renderList(EventPanelStatus.Loading, []);
 
-    expect(screen.getByTestId('event-side')).not.toBeNull();
+    expect(screen.getByTestId('event-sidebar')).not.toBeNull();
     expect(screen.getByTestId('event-list-loading').textContent).toContain('正在加载事件…');
     expect(screen.queryByTestId('event-list')).toBeNull();
   });

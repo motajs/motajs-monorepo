@@ -55,11 +55,11 @@
 
 .eevent-palette {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   flex-direction: column;
+  width: 100%;
   min-height: 0;
   overflow: hidden;
-  border-right: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
   background: var(--editor-bg, #f5f6f8);
 }
 
@@ -227,22 +227,63 @@
   line-height: 1.4;
 }
 
-/* ==================== 左侧事件列表 ==================== */
+/* ==================== 左侧单侧栏 ==================== */
 
-.eevent-side {
+.eevent-sidebar {
   display: flex;
-  flex: 0 0 220px;
-  flex-direction: column;
-  width: 220px;
-  min-width: 200px;
-  max-width: 240px;
+  flex: 0 0 auto;
+  flex-direction: row;
   min-height: 0;
   overflow: hidden;
-  border-right: 1px solid var(--editor-border, #d0d7de);
+  border-right: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
   background: var(--editor-toolbar-bg, #ffffff);
 }
 
-.eevent-side-header {
+.eevent-activity-bar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  width: var(--eevent-activity-bar-width, 40px);
+  padding: 4px 0;
+  gap: 4px;
+  background: var(--editor-toolbar-bg, #ffffff);
+}
+
+.eevent-activity-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.eevent-activity-toggle[aria-pressed='true'] {
+  opacity: 1;
+  box-shadow: inset 2px 0 0 var(--editor-accent, #1677ff);
+}
+
+.eevent-activity-toggle:focus-visible {
+  outline: 2px solid var(--editor-accent, #1677ff);
+  outline-offset: -2px;
+}
+
+.eevent-sidebar-view {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: var(--eevent-sidebar-width, 220px);
+  min-height: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+}
+
+.eevent-list-header {
   display: flex;
   flex: 0 0 32px;
   align-items: center;
@@ -253,7 +294,7 @@
   border-bottom: 1px solid var(--editor-border, #d0d7de);
 }
 
-.eevent-side-title {
+.eevent-list-title {
   flex: 0 0 auto;
   color: var(--editor-fg, #202124);
   font-size: 14px;

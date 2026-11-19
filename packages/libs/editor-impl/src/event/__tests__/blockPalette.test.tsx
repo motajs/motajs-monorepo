@@ -663,6 +663,7 @@ describe('真实面板调色板插入', () => {
     await panel.initialize();
     render(createElement(panel.render()));
 
+    fireEvent.click(screen.getByTestId('event-activity-toggle-palette'));
     fireEvent.click(screen.getByTestId('event-palette-item-data.text'));
 
     const body = screen.getByTestId('event-block-body-0-then');
@@ -673,5 +674,41 @@ describe('真实面板调色板插入', () => {
 
     expect(within(screen.getByTestId('event-block-body-0-then')).getAllByTestId(/^event-block-row-/)).toHaveLength(1);
     expect(screen.getByTestId('event-block-type-0.0').textContent).toBe('文本');
+  });
+
+  // 默认视图是事件列表：调色板不在 DOM 里；点活动栏图标后两个视图互斥切换
+  it('默认显示事件列表，活动栏在两个视图间切换', async () => {
+    const registry = new BlockRegistry();
+
+    registry.registerPack({ id: 'test', version: 1, blocks: EVENT_TEST_SCHEMAS });
+
+    const initial = { version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks: [ifBlock()] };
+    const port = createFakeEventSetPort([{ id: 'custom-1', trigger: 'on-enter', data: initial }]);
+    const type = createEventPanelType({ registry, eventSet: port, translator: createFakeTranslator() });
+    const created = type.create({
+      context: createFakeContext(),
+      instanceId: 'panel-1',
+      openParam: { target: { eventId: 'custom-1' } },
+    });
+
+    if (!(created instanceof EventPanel)) throw new Error('事件面板工厂未返回 EventPanel');
+
+    await created.initialize();
+    render(createElement(created.render()));
+
+    expect(screen.queryByTestId('event-list')).not.toBeNull();
+    expect(screen.queryByTestId('event-palette')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('event-activity-toggle-palette'));
+
+    expect(screen.queryByTestId('event-palette')).not.toBeNull();
+    expect(screen.queryByTestId('event-list')).toBeNull();
+    expect(screen.getByTestId('event-activity-toggle-palette').getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByTestId('event-activity-toggle-events'));
+
+    expect(screen.queryByTestId('event-list')).not.toBeNull();
+    expect(screen.queryByTestId('event-palette')).toBeNull();
+    expect(screen.getByTestId('event-activity-toggle-events').getAttribute('aria-pressed')).toBe('true');
   });
 });
