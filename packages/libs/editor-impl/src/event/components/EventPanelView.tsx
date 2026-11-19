@@ -1,15 +1,15 @@
 import '../event.css';
 import { useStore } from '@tanstack/react-store';
-import { ReactElement } from 'react';
+import { ReactElement, useState } from 'react';
 import { PanelCloseDialog } from '../../shared/panelDialogs';
 import { EventDeleteDialog } from './EventDeleteDialog';
 import { EventEditorView } from './EventEditorView';
-import { EventList } from './EventList';
+import { EventSideBar } from './EventSideBar';
 import { EventSwitchDialog } from './EventSwitchDialog';
-import { IEventPanelViewProps } from '../types';
+import { EventSidebarView, IEventListProps, IEventPanelViewProps } from '../types';
 
-// 专用事件面板根视图：左侧事件列表 + 右侧可复用编辑组件，外加删除 / 切换 / 关闭弹窗。
-// 工具栏、视图条与正文都归 EventEditorView；本文件只负责组合与把全部回调原样透传。
+// 专用事件面板根视图：左侧单侧栏（活动栏 + 事件列表 / 积木调色板）+ 右侧可复用编辑组件，外加删除 /
+// 切换 / 关闭弹窗。工具栏、视图条与正文都归 EventEditorView；本文件只负责组合与把全部回调原样透传。
 
 /**
  * 事件面板根视图
@@ -18,6 +18,20 @@ import { IEventPanelViewProps } from '../types';
  */
 export function EventPanelView(props: IEventPanelViewProps): ReactElement {
   const state = useStore(props.store, (snapshot) => snapshot);
+  const [sidebarView, setSidebarView] = useState<EventSidebarView>(EventSidebarView.Events);
+  const list: IEventListProps = {
+    status: state.listStatus,
+    events: state.events,
+    currentEventId: state.currentEventId,
+    create: state.create,
+    onOpenEvent: props.onOpenEvent,
+    onBeginCreate: (): void => props.onBeginCreate?.(),
+    onChangeCreateInput: (text): void => props.onChangeCreateInput?.(text),
+    onConfirmCreate: (): void => props.onConfirmCreate?.(),
+    onCancelCreate: (): void => props.onCancelCreate?.(),
+    onRequestDelete: (id): void => props.onRequestDelete?.(id),
+    onRetry: (): void => props.onRetryList?.(),
+  };
 
   return (
     <div
@@ -29,19 +43,6 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
       style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', overflow: 'hidden' }}
     >
       <div className="eevent-body" style={{ display: 'flex', flex: '1 1 auto', minHeight: 0, overflow: 'hidden' }}>
-        <EventList
-          status={state.listStatus}
-          events={state.events}
-          currentEventId={state.currentEventId}
-          create={state.create}
-          onOpenEvent={props.onOpenEvent}
-          onBeginCreate={(): void => props.onBeginCreate?.()}
-          onChangeCreateInput={(text): void => props.onChangeCreateInput?.(text)}
-          onConfirmCreate={(): void => props.onConfirmCreate?.()}
-          onCancelCreate={(): void => props.onCancelCreate?.()}
-          onRequestDelete={(id): void => props.onRequestDelete?.(id)}
-          onRetry={(): void => props.onRetryList?.()}
-        />
         <EventEditorView
           store={props.store}
           onSave={props.onSave}
@@ -69,6 +70,17 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           onRetryTranslate={props.onRetryTranslate}
           onSetViewMode={props.onSetViewMode}
           onRetryLoad={props.onRetryLoad}
+          renderSidebar={(extras): ReactElement => (
+            <EventSideBar
+              view={sidebarView}
+              onChangeView={(view): void => setSidebarView(view)}
+              list={list}
+              schemas={state.schemas}
+              pendingType={extras.pendingType}
+              onPick={extras.onPick}
+              onDragItemPointerDown={extras.onDragItemPointerDown}
+            />
+          )}
         />
       </div>
       {state.deleteDialog.open ? (

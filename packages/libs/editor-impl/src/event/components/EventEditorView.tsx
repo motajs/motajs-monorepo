@@ -21,13 +21,15 @@ import {
   IEventFlattenedRow,
   IEventPaletteDragState,
   IEventPanelViewState,
+  IEventSidebarRenderExtras,
   IEventSlotRect,
   IEventSlotTarget,
 } from '../types';
 
-// 可复用的事件编辑组件：左侧积木调色板 + 右侧编辑列（工具栏 / 通知 / 视图条 / 内容区），不含事件列表。
-// 调色板拖拽由本组件驱动：指针在调色板项上捕获后只发给该项再冒泡，所以四个指针处理函数挂在
-// 调色板列与编辑列的共同祖先 `div.eevent-main` 上，不能挂在编辑列（那是调色板列的兄弟节点）。
+// 可复用的事件编辑组件：左侧侧栏（外部传入的 renderSidebar，未传时是内置积木调色板）+ 右侧编辑列
+// （工具栏 / 通知 / 视图条 / 内容区），不含事件列表。调色板拖拽由本组件驱动：指针在调色板项上捕获后
+// 只发给该项再冒泡，所以四个指针处理函数挂在侧栏与编辑列的共同祖先 `div.eevent-main` 上，不能挂在编辑列
+// （那是侧栏的兄弟节点）。
 
 /**
  * 不提供回调时的空实现
@@ -372,6 +374,13 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     onInsertAt: handleInsertAt,
   };
 
+  // 侧栏专用的渲染上下文：只有它带 onPick / onDragItemPointerDown，与正文用的 extras 互不代用
+  const sidebarExtras: IEventSidebarRenderExtras = {
+    pendingType,
+    onPick: handlePalettePick,
+    onDragItemPointerDown: handlePaletteItemPointerDown,
+  };
+
   return (
     <div
       className="eevent-main"
@@ -389,14 +398,18 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
         overflow: 'hidden',
       }}
     >
-      {state.viewMode === EventViewMode.Blocks ? (
-        <BlockPalette
-          schemas={schemas}
-          pendingType={pendingType}
-          onPick={handlePalettePick}
-          onDragItemPointerDown={handlePaletteItemPointerDown}
-        />
-      ) : null}
+      {props.renderSidebar === undefined ? (
+        state.viewMode === EventViewMode.Blocks ? (
+          <BlockPalette
+            schemas={schemas}
+            pendingType={pendingType}
+            onPick={handlePalettePick}
+            onDragItemPointerDown={handlePaletteItemPointerDown}
+          />
+        ) : null
+      ) : (
+        props.renderSidebar(sidebarExtras)
+      )}
       <div
         className="eevent-editor-column"
         data-test-id="event-editor-column"

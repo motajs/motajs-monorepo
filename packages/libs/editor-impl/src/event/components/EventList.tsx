@@ -1,5 +1,5 @@
 import { Button, Spin } from 'antd';
-import { KeyboardEvent, ReactElement } from 'react';
+import { Fragment, KeyboardEvent, ReactElement } from 'react';
 import { EVENT_INTERNAL_ID_PREFIX } from '../constants';
 import { EventPanelStatus, IEventListProps, IEventMeta } from '../types';
 import { EventCreateRow } from './EventCreateRow';
@@ -166,22 +166,12 @@ export function EventList(props: IEventListProps): ReactElement {
   };
 
   return (
-    <div
-      className="eevent-side"
-      data-test-id="event-side"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        flex: '0 0 220px',
-        overflow: 'hidden',
-        borderRight: '1px solid var(--editor-border, #d0d7de)',
-      }}
-    >
+    <Fragment>
       <div
-        className="eevent-side-header"
+        className="eevent-list-header"
         style={{ display: 'flex', alignItems: 'center', gap: 8, height: 32, flex: '0 0 32px', padding: '0 8px' }}
       >
-        <span className="eevent-side-title" style={{ fontSize: 14, fontWeight: 600 }}>
+        <span className="eevent-list-title" style={{ fontSize: 14, fontWeight: 600 }}>
           事件
         </span>
         <span style={{ flex: '1 1 auto' }} />
@@ -222,6 +212,6 @@ export function EventList(props: IEventListProps): ReactElement {
           {renderGroup('internal', '内部', internal, props)}
         </div>
       ) : null}
-    </div>
+    </Fragment>
   );
 }
