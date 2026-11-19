@@ -4,11 +4,11 @@ milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
 current_plan: 18
-status: Plan 17 完成（拖拽插入后浏览器补发的那一次 click 被吞掉，真正的单击与键盘行为不变），等待下一个计划的简报与批准
+status: Plan 18 完成（颜色只有 Hex / RGB 两档且不溢出、文本与代码合并成同一个控件、分组标题 24px、参数标签深色），等待下一个计划的简报与批准
 stopped_at: Completed 06.1-18-PLAN.md
 last_updated: "2026-11-19T08:38:49.142Z"
 last_activity: 2026-11-19
-last_activity_desc: 06.1-17 完成，event 全区 20 文件 / 410 例全绿，typecheck exit 0；eslint 仍有 4 条既有 error（已登记 deferred-items）
+last_activity_desc: 06.1-18 完成，event 全区 20 文件 / 417 例全绿，typecheck exit 0，coreModuleState exit 0，零新增依赖
 state_head: f176d3d479a09cb2ef71696995b988205122362d
 progress:
   total_phases: 15
@@ -34,9 +34,9 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
 Current Plan: 18
 Total Plans in Phase: 20
-Status: Plan 17 完成（拖拽插入后浏览器补发的那一次 click 被吞掉，真正的单击与键盘行为不变），等待下一个计划的简报与批准
-Next step: 汇报 06.1-17 执行结果，并按顺序简报下一个未完成计划（06.1-18 仍未执行，或 06.1-20），等用户批准后执行
-Last activity: 2026-11-19 — 06.1-17 完成，event 全区 20 文件 / 410 例全绿，typecheck exit 0；eslint 仍有 4 条既有 error（已登记 deferred-items）
+Status: Plan 18 完成（颜色只有 Hex / RGB 两档且不溢出、文本与代码合并成同一个控件、分组标题 24px、参数标签深色），等待下一个计划的简报与批准
+Next step: 汇报 06.1-18 执行结果，并简报下一个未完成计划（06.1-20），等用户批准后执行
+Last activity: 2026-11-19 — 06.1-18 完成，event 全区 20 文件 / 417 例全绿，typecheck exit 0；颜色格式两档、文本控件统一、字号与标签色已修
 
 Progress: [██████░░░░] 55%
 
