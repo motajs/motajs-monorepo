@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 11
+current_plan: 12
 status: executing
-stopped_at: Completed 06.1-11-PLAN.md
-last_updated: "2026-11-19T06:17:46.478Z"
+stopped_at: Completed 06.1-12-PLAN.md
+last_updated: "2026-11-19T06:34:07.899Z"
 last_activity: 2026-11-19
-last_activity_desc: Plan 11 done - UAT decisions + interface names approved
-state_head: 3aac6f50011d012192ceddf68a18a0fba0ab6917
+last_activity_desc: Plan 12 done - single sidebar + activity bar
+state_head: 778a3770daab77bb27819af89458a3e64316add8
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 296
-  completed_plans: 285
+  completed_plans: 286
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,10 +32,10 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 11
+Current Plan: 12
 Total Plans in Phase: 20
-Status: Plan 11 完成（决策修订 + 接口与命名登记，用户已批准 R-01…R-06 与 Plan 12…19 全部新名字），等待 Plan 12 简报后的用户批准
-Next step: 简报 06.1-12-PLAN.md 并等待用户批准
+Status: Plan 12 完成（单侧栏 + 活动栏，typecheck 与四条结构门禁全绿），等待 Plan 13 简报后的用户批准
+Next step: 汇报 06.1-12 完成情况并简报 06.1-13-PLAN.md，等用户批准后执行
 Last activity: 2026-11-19 — 06.1-11 完成，两条文档门禁（decision docs ok / interface names ok）全绿
 
 Progress: [██████░░░░] 55%
@@ -279,6 +279,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P09 | 26m | 3 tasks | 9 files |
 | Phase 06.1 P10 | 40 min | 4 tasks | 7 files |
 | Phase 06.1 P11 | 28 min | 3 tasks | 3 files |
+| Phase 06.1 P12 | 40 | 3 tasks | 14 files |
 
 ## Accumulated Context
 
@@ -759,6 +760,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 块内顺序改由 schema 有序清单 layout 决定，缺省回退旧顺序，既有 pack 零改动
 - [Phase 06.1]: 取色器只保留 Hex / RGB 并禁用透明度；写回仍是十六进制字符串
 - [Phase 06.1]: CodeChip / TextParam 合并为 EditTextChip，Text 与 Code 共用一个控件
+- [Phase 06.1]: 外部侧栏不受积木视图限制：renderSidebar 一旦提供就始终渲染，只有内置调色板跟随 viewMode === Blocks，否则切到中立 / 真实格式时事件列表会消失
+- [Phase 06.1]: EventList 页头类名改为 eevent-list-header / eevent-list-title：Task 2 自动门禁禁止 EventList 内出现 eevent-side 子串
 
 ### Pending Todos
 
@@ -809,7 +812,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-19T06:16:00.506Z
-Stopped at: Completed 06.1-11-PLAN.md
+Last session: 2026-11-19T06:34:06.064Z
+Stopped at: Completed 06.1-12-PLAN.md
 Resume file: None
-Next action: 汇报 06.1-11 完成情况并简报 06.1-12-PLAN.md（单侧栏 + 活动栏），等用户批准后执行 Plan 12
+Next action: 汇报 06.1-12 完成情况并简报 06.1-13-PLAN.md（块内有序版面流模型），等用户批准后执行 Plan 13
