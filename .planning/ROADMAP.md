@@ -945,7 +945,7 @@ Plans:
   2. Phase 6 的 UAT gap `G-06-1` 关闭；原 5 项 UAT 在新界面下重新验收通过。
   3. 三包测试、typecheck、四条结构门禁、lint、format 保持全绿。
 
-**Plans:** 19/20 plans executed；另加 10 个 UAT 修复轮计划（06.1-11…06.1-20，已规划待执行）
+**Plans:** 20/20 plans executed；另加 10 个 UAT 修复轮计划（06.1-11…06.1-20，已全部执行）
 
 Plans:
 **Wave 1**
@@ -1025,7 +1025,7 @@ Plans:
 
 **Fix Wave 9**
 
-- [ ] 06.1-20-PLAN.md — 阶段验证文档回写（VALIDATION / VERIFICATION / UAT / INTERFACE-NAME）
+- [x] 06.1-20-PLAN.md — 阶段验证文档回写（VALIDATION / VERIFICATION / UAT / INTERFACE-NAME）
 
 ### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
 

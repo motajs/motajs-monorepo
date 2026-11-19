@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 18
-status: Plan 18 完成（颜色只有 Hex / RGB 两档且不溢出、文本与代码合并成同一个控件、分组标题 24px、参数标签深色），等待下一个计划的简报与批准
-stopped_at: Completed 06.1-18-PLAN.md
-last_updated: "2026-11-19T08:38:49.142Z"
+current_plan: 20
+status: Plan 20 完成（验证文档回写：53 行逐任务表、V7/V20 superseded + V28…V36、UAT 修复轮九条；定向 ESLint 0 errors）。Phase 06.1 全部计划执行完毕，等待按新预期复验
+stopped_at: Completed 06.1-20-PLAN.md
+last_updated: "2026-11-19T09:00:00.000Z"
 last_activity: 2026-11-19
-last_activity_desc: 06.1-18 完成，event 全区 20 文件 / 417 例全绿，typecheck exit 0，coreModuleState exit 0，零新增依赖
-state_head: f176d3d479a09cb2ef71696995b988205122362d
+last_activity_desc: 06.1-20 完成，event 全区 20 文件 / 417 例全绿，typecheck exit 0，editor-core 216 例 / editor-dev 164 例全绿，四条结构门禁 exit 0，eslint 0 errors，零新增依赖
+state_head: 12b66ffe
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 296
-  completed_plans: 293
+  completed_plans: 294
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 18
+Current Plan: 20
 Total Plans in Phase: 20
-Status: Plan 18 完成（颜色只有 Hex / RGB 两档且不溢出、文本与代码合并成同一个控件、分组标题 24px、参数标签深色），等待下一个计划的简报与批准
-Next step: 汇报 06.1-18 执行结果，并简报下一个未完成计划（06.1-20），等用户批准后执行
-Last activity: 2026-11-19 — 06.1-18 完成，event 全区 20 文件 / 417 例全绿，typecheck exit 0；颜色格式两档、文本控件统一、字号与标签色已修
+Status: Plan 20 完成（验证文档回写：53 行逐任务表、V7/V20 superseded + V28…V36、UAT 修复轮九条；定向 ESLint 0 errors）。Phase 06.1 全部计划执行完毕，等待按新预期复验
+Next step: 汇报 06.1-20 执行结果；Phase 06.1 全部 20 个计划执行完毕，等待用户按新的 UAT 预期复验（`/gsd-verify-work`）
+Last activity: 2026-11-19 — 06.1-20 完成，event 全区 20 文件 / 417 例全绿，typecheck exit 0，四条结构门禁 exit 0，eslint 0 errors
 
 Progress: [██████░░░░] 55%
 
@@ -286,6 +286,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P16 | 15 | 3 tasks | 4 files |
 | Phase 06.1 P17 | 12min | 3 tasks | 3 files |
 | Phase 06.1 P18 | 26min | 3 tasks | 6 files |
+| Phase 06.1 P20 | 25 min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
