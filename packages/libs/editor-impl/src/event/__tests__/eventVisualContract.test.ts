@@ -204,6 +204,13 @@ describe('事件编辑器视觉契约', () => {
     expect(readRuleBody('.eevent-block-flow > .eevent-block-params')).not.toContain('border-top');
   });
 
+  // D-08 的另一半：续接参数行与子块一起缩进，缩进量同样取 EVENT_INDENT_STEP
+  it('.eevent-block-flow > .eevent-block-params 的缩进等于 EVENT_INDENT_STEP', () => {
+    expect(readRuleBody('.eevent-block-flow > .eevent-block-params')).toMatch(
+      new RegExp(`margin-left:\\s*${EVENT_INDENT_STEP}px`),
+    );
+  });
+
   // D-08 回归锁：24px 子块缩进仍在，且没有任何含 .eevent-block-body 的规则把它清零
   it('.eevent-block-body 的 24px 缩进不会被任何规则清零', () => {
     expect(readRuleBody('.eevent-block-body')).toMatch(new RegExp(`margin-left:\\s*${EVENT_INDENT_STEP}px`));
