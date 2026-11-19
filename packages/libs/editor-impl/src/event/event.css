@@ -944,6 +944,26 @@
 .eevent-param-color {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.eevent-param-color .ant-color-picker-trigger {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.eevent-param-color .ant-color-picker-trigger-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eevent-param-color-format {
+  flex: 0 0 auto;
 }
 
 .eevent-chip {

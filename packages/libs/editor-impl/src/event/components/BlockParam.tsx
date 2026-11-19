@@ -1,7 +1,14 @@
-import { Checkbox, ColorPicker, Select } from 'antd';
+import { Checkbox, ColorPicker, Segmented, Select } from 'antd';
 import { ReactElement, useEffect, useRef, useState } from 'react';
 import { EVENT_PARAM_DEFAULT_WIDTH, EVENT_PARAM_WIDTH_MAX, EVENT_PARAM_WIDTH_MIN } from '../constants';
-import { BlockParamKind, IBlockParamProps, IEventBlockParamOption, IEventBlockParamSchema, IEventMeta } from '../types';
+import {
+  BlockParamKind,
+  EventColorFormat,
+  IBlockParamProps,
+  IEventBlockParamOption,
+  IEventBlockParamSchema,
+  IEventMeta,
+} from '../types';
 import { BlockCodePopover } from './BlockCodePopover';
 
 // 参数控件：按 BlockParamKind 的十二个成员穷尽分派，所有提交都只走 onChange 一条出口。
@@ -174,6 +181,15 @@ function isParamOptionList(value: unknown): value is readonly IEventBlockParamOp
  */
 export function resolveColorParamValue(color: IColorValue): string {
   return color.toHexString();
+}
+
+/**
+ * 把颜色格式枚举翻成取色器认识的格式属性
+ * @param format 颜色格式枚举
+ * @returns 取色器的 `format` 属性
+ */
+function resolveColorPickerFormat(format: EventColorFormat): 'hex' | 'rgb' {
+  return format === EventColorFormat.Rgb ? 'rgb' : 'hex';
 }
 
 /**
@@ -487,6 +503,7 @@ function AssetParam(props: IBlockParamProps): ReactElement {
 function ColorParam(props: IBlockParamProps): ReactElement {
   const committed = typeof props.value === 'string' ? props.value : '';
   const [preview, setPreview] = useState(committed);
+  const [format, setFormat] = useState<EventColorFormat>(EventColorFormat.Hex);
 
   useEffect((): void => {
     setPreview(committed);
@@ -505,11 +522,18 @@ function ColorParam(props: IBlockParamProps): ReactElement {
   };
 
   return (
-    <span className="eevent-param-color" data-test-id={`event-param-color-${props.path}-${props.param.id}`}>
+    <span
+      className="eevent-param-color"
+      data-test-id={`event-param-color-${props.path}-${props.param.id}`}
+      title={committed}
+    >
       <ColorPicker
         size="small"
         allowClear
         showText
+        disabledAlpha
+        disabledFormat
+        format={resolveColorPickerFormat(format)}
         value={preview}
         onChange={handleChange}
         onChangeComplete={handleChangeComplete}
@@ -518,6 +542,20 @@ function ColorParam(props: IBlockParamProps): ReactElement {
           if (committed !== '') props.onChange('');
         }}
       />
+      <span
+        className="eevent-param-color-format"
+        data-test-id={`event-param-color-format-${props.path}-${props.param.id}`}
+      >
+        <Segmented
+          size="small"
+          value={format}
+          options={[
+            { value: EventColorFormat.Hex, label: 'Hex' },
+            { value: EventColorFormat.Rgb, label: 'RGB' },
+          ]}
+          onChange={(value: EventColorFormat): void => setFormat(value)}
+        />
+      </span>
     </span>
   );
 }

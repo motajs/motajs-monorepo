@@ -40,6 +40,13 @@ export const enum BlockParamKind {
   MultiSelect,
 }
 
+export const enum EventColorFormat {
+  /** 取色器按十六进制显示与输入 */
+  Hex,
+  /** 取色器按 rgb 三通道显示与输入 */
+  Rgb,
+}
+
 export const enum EventBlockTone {
   /** 中性底色：未声明 tone 的块与未知块 */
   Neutral,
