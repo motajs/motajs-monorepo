@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 14
-status: Plan 14 完成（条件值槽回到类型格同一行，子事件按 schema 声明定位，续接参数行与值槽去重都有回归锁），等待下一个计划的简报与批准
-stopped_at: Completed 06.1-14-PLAN.md
-last_updated: "2026-11-19T07:26:08.547Z"
+current_plan: 15
+status: Plan 15 完成（相邻行让位动画与只服务它的测量 / 索引 / 常量全删，拖动只剩插入线、40% 透明与自动滚动），等待下一个计划的简报与批准
+stopped_at: Completed 06.1-15-PLAN.md
+last_updated: "2026-11-19T07:45:00.000Z"
 last_activity: 2026-11-19
-last_activity_desc: 06.1-14 完成，event 全区 20 文件 / 404 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
-state_head: 93c7bf6decfda265d60c3ca970b8ff2af0644745
+last_activity_desc: 06.1-15 完成，event 全区 20 文件 / 405 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
+state_head: bf67bf1e
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 296
-  completed_plans: 289
+  completed_plans: 290
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 14
+Current Plan: 15
 Total Plans in Phase: 20
-Status: Plan 14 完成（条件值槽回到类型格同一行，子事件按 schema 声明定位，续接参数行与值槽去重都有回归锁），等待下一个计划的简报与批准
-Next step: 汇报 06.1-14 执行结果，并按顺序简报下一个未完成计划（06.1-15 ~ 06.1-18 仍未执行，或 06.1-20），等用户批准后执行
-Last activity: 2026-11-19 — 06.1-14 完成，event 全区 20 文件 / 404 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
+Status: Plan 15 完成（相邻行让位动画与只服务它的测量 / 索引 / 常量全删，拖动只剩插入线、40% 透明与自动滚动），等待下一个计划的简报与批准
+Next step: 汇报 06.1-15 执行结果，并按顺序简报下一个未完成计划（06.1-16 ~ 06.1-18 仍未执行，或 06.1-20），等用户批准后执行
+Last activity: 2026-11-19 — 06.1-15 完成，event 全区 20 文件 / 405 例全绿，typecheck、coreModuleState 与 coreImportType 均 exit 0
 
 Progress: [██████░░░░] 55%
 
@@ -772,6 +772,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 同 id 重开复用既有三态弹窗，干净时直接返回：用户要的是不丢未保存内容，不是每次点击都重读
 - [Phase 06.1]: 撤销屏障触发条件从「切换事件」放宽为「替换已有树」，让同 id 重读也留下边界，旧树无法被撤销复原
 - [Phase 06.1]: 06.1-14: 表头只装首个子事件之前的参数 / 值槽行，其余进 .eevent-block-flow——D-02 与 D-08 由切分点结构保证，不靠测量
+- [Phase 06.1]: 06.1-15: 让位动画整段删除而不是改为 0 位移：measureRowHeights / resolveShift / rowIndex 索引链从此不存在于拖动路径
+- [Phase 06.1]: 06.1-15: slotRects 的 block-row 遍历保留（它产出「插到某块之前」的落点），只把行号索引换成路径→视觉块查找表
 
 ### Pending Todos
 
@@ -822,7 +824,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-19T07:03:29.188Z
-Stopped at: Completed 06.1-19-PLAN.md
+Last session: 2026-11-19T07:45:00.000Z
+Stopped at: Completed 06.1-15-PLAN.md
 Resume file: None
-Next action: 汇报 06.1-13 完成情况并简报 06.1-14-PLAN.md（块内流水线渲染），等用户批准后执行 Plan 14
+Next action: 汇报 06.1-15 完成情况并简报 06.1-16-PLAN.md（拖入积木列表即删除），等用户批准后执行 Plan 16
