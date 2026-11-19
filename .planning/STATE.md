@@ -3,13 +3,13 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 13
-status: executing
-stopped_at: Completed 06.1-13-PLAN.md
-last_updated: "2026-11-19T06:50:55.336Z"
+current_plan: 19
+status: Plan 19 完成（再次点击当前事件先问保存；取消不重读、放弃 / 保存后才重读；撤销屏障与重试绕过口都有回归用例），等待下一个计划的简报与批准
+stopped_at: Completed 06.1-19-PLAN.md
+last_updated: "2026-11-19T07:03:57.259Z"
 last_activity: 2026-11-19
-last_activity_desc: Plan 13 done - ordered in-block layout flow (model + registry)
-state_head: 04b6c5f3f3dec6c010e3914a3f8ca90b09bfb4bf
+last_activity_desc: 06.1-19 完成，event 全区 20 文件 / 395 例全绿，typecheck 与 coreModuleState 均 exit 0
+state_head: acc118ea727561f99029cc6511f8be4097d3016c
 progress:
   total_phases: 15
   completed_phases: 3
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 13
+Current Plan: 19
 Total Plans in Phase: 20
-Status: Plan 13 完成（块内有序版面流：类型 + 视觉模型 + 注册表校验，event 全量 389 例与 typecheck 全绿），等待 Plan 14 简报后的用户批准
-Next step: 汇报 06.1-13 完成情况并简报 06.1-14-PLAN.md，等用户批准后执行
-Last activity: 2026-11-19 — 06.1-13 完成，模型 16 例 / 注册表 29 例 / event 全区 389 例全绿
+Status: Plan 19 完成（再次点击当前事件先问保存；取消不重读、放弃 / 保存后才重读；撤销屏障与重试绕过口都有回归用例），等待下一个计划的简报与批准
+Next step: 汇报 06.1-19 执行结果，并按顺序简报下一个未完成计划（06.1-14 ~ 06.1-18 仍未执行，或 06.1-20），等用户批准后执行
+Last activity: 2026-11-19 — 06.1-19 完成，event 全区 20 文件 / 395 例全绿，typecheck 与 coreModuleState 均 exit 0
 
 Progress: [██████░░░░] 55%
 
@@ -281,6 +281,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P11 | 28 min | 3 tasks | 3 files |
 | Phase 06.1 P12 | 40 | 3 tasks | 14 files |
 | Phase 06.1 P13 | 35 min | 3 tasks | 8 files |
+| Phase 06.1 P19 | 20 min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -767,6 +768,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: layout 漏列既有项也算坏包（block.incomplete-layout）：只靠渲染兜底会让第三方 pack 的漏项在界面上消失却还能静默保存
 - [Phase 06.1]: resolveBlockFlow 对取不到的 body / 值槽 / 参数跳过而不抛错：布局数据是 pack 提供的不可信结构，坏引用不该炸掉整棵树
 - [Phase 06.1]: 本计划只在 BlockNode 做编译级迁移：参数格从 flow 读，值槽仍走原区域，搬运值槽进参数行留给 Plan 14
+- [Phase 06.1]: 同 id 重开复用既有三态弹窗，干净时直接返回：用户要的是不丢未保存内容，不是每次点击都重读
+- [Phase 06.1]: 撤销屏障触发条件从「切换事件」放宽为「替换已有树」，让同 id 重读也留下边界，旧树无法被撤销复原
 
 ### Pending Todos
 
@@ -817,7 +820,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-19T06:50:53.543Z
-Stopped at: Completed 06.1-13-PLAN.md
+Last session: 2026-11-19T07:03:29.188Z
+Stopped at: Completed 06.1-19-PLAN.md
 Resume file: None
 Next action: 汇报 06.1-13 完成情况并简报 06.1-14-PLAN.md（块内流水线渲染），等用户批准后执行 Plan 14
