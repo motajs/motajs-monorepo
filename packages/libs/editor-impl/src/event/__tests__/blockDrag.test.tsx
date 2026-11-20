@@ -415,8 +415,8 @@ describe('指针拖动', () => {
     expect(screen.getByTestId('event-block-insert')).not.toBeNull();
   });
 
-  // 非法落点：插入线变 Muted（data-invalid），松手不写模型
-  it('非法落点松手不写模型', () => {
+  // 非法落点：插入线根本不出现（不再变灰），松手不写模型
+  it('非法落点不画线且松手不写模型', () => {
     const rows = flattenEventTree([
       { type: 'control.if', params: {}, bodies: { then: [textBlock('x')] }, values: {} },
       textBlock('y'),
@@ -443,9 +443,45 @@ describe('指针拖动', () => {
     fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
     fireEvent.pointerMove(handle(), { clientY: 30, clientX: 24, pointerId: 1 });
 
-    expect(screen.getByTestId('event-block-insert').getAttribute('data-invalid')).toBe('true');
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
 
     fireEvent.pointerUp(handle(), { clientY: 30, clientX: 24, pointerId: 1 });
+
+    expect(onMoveBlock).not.toHaveBeenCalled();
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+  });
+
+  // G-06.1-19：拖进自己的子块槽位同样不画线，松手不写模型
+  it('拖进自己的子块槽位不画线', () => {
+    const rows = flattenEventTree([loopBlock([textBlock('A')])]);
+    const onMoveBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects(
+      [
+        { path: '0', height: 24 },
+        { path: '0.0', height: 24 },
+      ],
+      [{ testId: 'event-block-add-child-0-body', top: 56, bottom: 80 }],
+    );
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={onMoveBlock}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 68, clientX: 24, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+
+    fireEvent.pointerUp(handle(), { clientY: 68, clientX: 24, pointerId: 1 });
 
     expect(onMoveBlock).not.toHaveBeenCalled();
     expect(onMoveBlockTo).not.toHaveBeenCalled();
