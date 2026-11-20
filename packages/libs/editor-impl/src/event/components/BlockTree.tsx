@@ -664,18 +664,18 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
         onOpenSearch={props.onOpenSearch}
         onInsertPending={(slot): void => props.onInsertAt?.(props.pendingInsertType ?? '', slot)}
       />
-      {drag === undefined || drag.cancelled || drag.target === null ? null : (
+      {/* 非法落点（例如拖进自己的子树）不画线，免得灰线与蓝线混淆；合法性仍由松手守卫把关 */}
+      {drag === undefined || drag.cancelled || drag.target === null || !drag.valid ? null : (
         <div
           className="eevent-block-insert"
           data-test-id="event-block-insert"
-          data-invalid={drag.valid ? undefined : 'true'}
           style={{
             position: 'absolute',
             left: drag.insertDepth * EVENT_INDENT_STEP + 8,
             top: drag.insertTop,
             right: 8,
             height: 2,
-            background: drag.valid ? 'var(--editor-accent, #1677ff)' : 'var(--editor-muted, #8f959e)',
+            background: 'var(--editor-accent, #1677ff)',
             pointerEvents: 'none',
             transition: 'left 120ms ease-out, top 120ms ease-out',
           }}
