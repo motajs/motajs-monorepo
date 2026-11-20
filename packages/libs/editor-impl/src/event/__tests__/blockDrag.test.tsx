@@ -750,6 +750,37 @@ describe('指针拖动', () => {
     expect(onDeleteZoneChange).toHaveBeenLastCalledWith(false);
   });
 
+  // IN-02：叠加层显示期间树被卸载，也必须通知父组件收起，不能只复位内部 ref
+  it('卸载时把删除带上报复位为 false', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onDeleteZoneChange = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    const { unmount } = render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={vi.fn()}
+        onDeleteZoneChange={onDeleteZoneChange}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+
+    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(true);
+
+    unmount();
+
+    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(false);
+  });
+
   // 带外取消：先滑出上边界、再移到删除带右侧留白，松手仍是取消（带内才删除）
   it('带外把指针移出上下边界后左移仍是取消', () => {
     const rows = flattenEventTree(threeTextBlocks());

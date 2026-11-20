@@ -299,17 +299,20 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     autoScrollRef.current = undefined;
   };
 
-  // 卸载时取消动画帧，避免对已卸载组件的回调
+  // 卸载时取消动画帧，并把删除带叠加层一并复位：只清 ref 会让父组件的虚线区一直挂着
   useEffect((): (() => void) => {
     return (): void => {
       const frame = autoScrollRef.current;
+      const wasInDeleteZone = deleteZoneRef.current;
 
       if (frame !== undefined) cancelAnimationFrame(frame);
       autoScrollRef.current = undefined;
       draggingRef.current = false;
       deleteZoneRef.current = false;
+
+      if (wasInDeleteZone) props.onDeleteZoneChange?.(false);
     };
-  }, []);
+  }, [props.onDeleteZoneChange]);
 
   /**
    * 同步「当前是否在删除带内」：只在新旧值不同时回调，避免每次指针移动都触发父组件重渲染
