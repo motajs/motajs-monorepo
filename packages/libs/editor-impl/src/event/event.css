@@ -959,10 +959,6 @@
     top 120ms ease-out;
 }
 
-.eevent-block-insert[data-invalid='true'] {
-  background: var(--editor-muted, #656d76);
-}
-
 .eevent-block-dragging {
   opacity: 0.4;
 }

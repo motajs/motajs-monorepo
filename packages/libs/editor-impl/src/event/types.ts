@@ -307,8 +307,6 @@ export interface IEventExternalInsertState {
   readonly top: number;
   /** 插入后的块深度 */
   readonly depth: number;
-  /** 当前落点是否合法 */
-  readonly valid: boolean;
 }
 
 export interface IEventPaletteDragState {

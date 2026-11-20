@@ -85,7 +85,8 @@ function toContainerY(container: HTMLElement, clientY: number): number {
 }
 
 /**
- * 把调色板拖拽状态换算成树里的外部插入线；取消、未命中或矩形缺失时不画线
+ * 把调色板拖拽状态换算成树里的外部插入线；取消、未命中或矩形缺失时不画线。
+ * 调色板插入没有 fromPath，落点天然合法，因此这里没有「非法落点」分支。
  * @param drag 当前调色板拖拽状态；未拖动时为 null
  * @param rects 最近一次测量出的槽位矩形（容器内容坐标）
  * @returns 外部插入线状态；不画线时为 null
@@ -104,7 +105,7 @@ function toExternalInsert(
 
   if (rect === undefined) return null;
 
-  return { top: rect.top, depth: target.depth, valid: true };
+  return { top: rect.top, depth: target.depth };
 }
 
 /**

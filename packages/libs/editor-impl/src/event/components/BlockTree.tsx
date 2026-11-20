@@ -688,7 +688,6 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
         <div
           className="eevent-block-insert"
           data-test-id="event-block-insert"
-          data-invalid={props.externalInsert.valid ? undefined : 'true'}
           style={{
             position: 'absolute',
             left: props.externalInsert.depth * EVENT_INDENT_STEP + 8,
