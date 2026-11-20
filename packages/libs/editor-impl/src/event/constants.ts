@@ -45,6 +45,12 @@ export const EVENT_SLOT_MIN_HEIGHT = 24;
 /** 侧栏视图区宽度（像素）；唯一侧栏宽度，调色板与事件列表共用 */
 export const EVENT_SIDEBAR_WIDTH = 220;
 
+/** 侧栏视图区最小宽度（像素）；拖宽夹取用，CSS 不写 min-width */
+export const EVENT_SIDEBAR_MIN_WIDTH = 180;
+
+/** 侧栏视图区最大宽度（像素）；拖宽夹取用，与地图侧栏上限同值，CSS 不写 max-width */
+export const EVENT_SIDEBAR_MAX_WIDTH = 480;
+
 /** 侧栏活动栏宽度（像素） */
 export const EVENT_ACTIVITY_BAR_WIDTH = 40;
 

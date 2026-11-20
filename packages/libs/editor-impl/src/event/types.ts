@@ -1247,6 +1247,21 @@ export interface IEventSideBarProps {
    * @param type 积木类型 id
    */
   onDragItemPointerDown?(event: PointerEvent<HTMLElement>, type: string): void;
+
+  /** 当前视图区宽度（像素）；缺省时回落 EVENT_SIDEBAR_WIDTH */
+  readonly width?: number;
+
+  /**
+   * 拖动缩放手柄过程中的实时预览
+   * @param width 目标宽度（像素）
+   */
+  onWidthChange?(width: number): void;
+
+  /**
+   * 松手或键盘调整结束时提交一次宽度
+   * @param width 最终宽度（像素）
+   */
+  onWidthCommit?(width: number): void;
 }
 
 export interface IEventListItemProps {
