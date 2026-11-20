@@ -80,6 +80,8 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  /* 给右侧 8px 拖宽手柄让位：滚动条与手柄热区不再重叠 */
+  padding-right: 8px;
 }
 
 .eevent-palette-group {
@@ -412,7 +414,8 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 4px 0;
+  /* 给右侧 8px 拖宽手柄让位：滚动条与手柄热区不再重叠 */
+  padding: 4px 8px 4px 0;
 }
 
 .eevent-list-group {
