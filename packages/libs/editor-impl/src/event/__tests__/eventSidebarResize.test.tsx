@@ -1,0 +1,141 @@
+import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EventSideBar } from '../components/EventSideBar';
+import { EVENT_SIDEBAR_MAX_WIDTH, EVENT_SIDEBAR_MIN_WIDTH, EVENT_SIDEBAR_WIDTH } from '../constants';
+import { EventPanelStatus, IEventListProps, EventSidebarView } from '../types';
+
+configure({ testIdAttribute: 'data-test-id' });
+
+// 侧栏拖宽：jsdom 不做布局，手柄的拖动 / 键盘都直接派发事件，断言的是回调收到的具体像素值。
+// jsdom 没有 PointerEvent，同坐标的 MouseEvent 顶替指针事件派发。
+
+/** 空列表：只为了把 EventSideBar 渲染起来 */
+const EMPTY_LIST: IEventListProps = {
+  status: EventPanelStatus.Ready,
+  events: [],
+  currentEventId: null,
+  create: { open: false, input: '', error: null },
+  onOpenEvent: (): void => {},
+  onBeginCreate: (): void => {},
+  onChangeCreateInput: (): void => {},
+  onConfirmCreate: (): void => {},
+  onCancelCreate: (): void => {},
+  onRequestDelete: (): void => {},
+};
+
+/**
+ * 渲染侧栏（事件列表视图）
+ * @param width 受控宽度；省略时不传，视图区按默认值渲染
+ * @param onWidthChange 拖动过程中的预览回调
+ * @param onWidthCommit 松手与键盘调整的提交回调
+ */
+function renderSidebar(
+  width?: number,
+  onWidthChange?: (width: number) => void,
+  onWidthCommit?: (width: number) => void,
+): void {
+  render(
+    createElement(EventSideBar, {
+      view: EventSidebarView.Events,
+      onChangeView: (): void => {},
+      list: EMPTY_LIST,
+      schemas: [],
+      pendingType: null,
+      onPick: (): void => {},
+      width,
+      onWidthChange,
+      onWidthCommit,
+    }),
+  );
+}
+
+afterEach(cleanup);
+
+/**
+ * 派发一个指针事件；jsdom 没有 PointerEvent，用同坐标的 MouseEvent 顶替
+ * @param element 目标元素
+ * @param type 指针事件名
+ * @param clientX 指针横坐标
+ */
+function firePointer(element: HTMLElement, type: string, clientX: number): void {
+  fireEvent(element, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }));
+}
+
+describe('侧栏拖宽手柄', () => {
+  // 拖动实时预览、松手提交一次，且松手不重复触发预览
+  it('拖动手柄实时预览并在松手时提交一次', () => {
+    const onWidthChange = vi.fn();
+    const onWidthCommit = vi.fn();
+
+    renderSidebar(EVENT_SIDEBAR_WIDTH, onWidthChange, onWidthCommit);
+
+    const handle = screen.getByTestId('event-sidebar-resize');
+
+    firePointer(handle, 'pointerdown', 300);
+    firePointer(handle, 'pointermove', 340);
+
+    expect(onWidthChange).toHaveBeenCalledTimes(1);
+    expect(onWidthChange).toHaveBeenLastCalledWith(EVENT_SIDEBAR_WIDTH + 40);
+
+    firePointer(handle, 'pointerup', 340);
+
+    expect(onWidthCommit).toHaveBeenCalledTimes(1);
+    expect(onWidthCommit).toHaveBeenLastCalledWith(EVENT_SIDEBAR_WIDTH + 40);
+    expect(onWidthChange).toHaveBeenCalledTimes(1);
+  });
+
+  // 拖到屏幕外也只会落在 180 / 480，不产生 0 或负数
+  it('宽度夹在上下限之间', () => {
+    const onWidthChange = vi.fn();
+
+    renderSidebar(EVENT_SIDEBAR_WIDTH, onWidthChange);
+
+    const handle = screen.getByTestId('event-sidebar-resize');
+
+    firePointer(handle, 'pointerdown', 300);
+    firePointer(handle, 'pointermove', -10000);
+
+    expect(onWidthChange).toHaveBeenLastCalledWith(EVENT_SIDEBAR_MIN_WIDTH);
+
+    firePointer(handle, 'pointermove', 10000);
+
+    expect(onWidthChange).toHaveBeenLastCalledWith(EVENT_SIDEBAR_MAX_WIDTH);
+  });
+
+  // 键盘每次 8px；已经在下限时向左再按不会降到 172
+  it('键盘左右各 8px 且到边界不再变', () => {
+    const onWidthCommit = vi.fn();
+
+    renderSidebar(EVENT_SIDEBAR_WIDTH, undefined, onWidthCommit);
+
+    fireEvent.keyDown(screen.getByTestId('event-sidebar-resize'), { key: 'ArrowRight' });
+
+    expect(onWidthCommit).toHaveBeenCalledTimes(1);
+    expect(onWidthCommit).toHaveBeenLastCalledWith(EVENT_SIDEBAR_WIDTH + 8);
+
+    cleanup();
+
+    const atMin = vi.fn();
+
+    renderSidebar(EVENT_SIDEBAR_MIN_WIDTH, undefined, atMin);
+
+    fireEvent.keyDown(screen.getByTestId('event-sidebar-resize'), { key: 'ArrowLeft' });
+
+    expect(atMin).toHaveBeenCalledTimes(1);
+    expect(atMin).toHaveBeenLastCalledWith(EVENT_SIDEBAR_MIN_WIDTH);
+  });
+
+  // 不传宽度时视图区仍是 220，手柄照旧渲染并报出同一个值
+  it('不传宽度时视图区就是 220', () => {
+    renderSidebar();
+
+    expect((screen.getByTestId('event-sidebar-view') as HTMLElement).style.width).toBe(`${EVENT_SIDEBAR_WIDTH}px`);
+
+    const handle = screen.getByTestId('event-sidebar-resize');
+
+    expect(handle.getAttribute('aria-valuenow')).toBe(String(EVENT_SIDEBAR_WIDTH));
+    expect(handle.getAttribute('aria-valuemin')).toBe(String(EVENT_SIDEBAR_MIN_WIDTH));
+    expect(handle.getAttribute('aria-valuemax')).toBe(String(EVENT_SIDEBAR_MAX_WIDTH));
+  });
+});

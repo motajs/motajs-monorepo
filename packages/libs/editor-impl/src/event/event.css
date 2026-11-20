@@ -274,6 +274,7 @@
 }
 
 .eevent-sidebar-view {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
@@ -281,6 +282,31 @@
   min-height: 0;
   overflow: hidden;
   border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+}
+
+/* 拖宽手柄：可见 4px、命中 8px；宽度夹取只在 JS 里做，这里不写 min-width / max-width */
+.eevent-sidebar-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 4px;
+  height: 100%;
+  background: var(--eevent-separator, var(--editor-border, #d0d7de));
+  cursor: col-resize;
+}
+
+.eevent-sidebar-resize::after {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 8px;
+  height: 100%;
+  content: '';
+}
+
+.eevent-sidebar-resize:focus-visible {
+  outline: 2px solid var(--editor-accent, #1677ff);
+  outline-offset: -2px;
 }
 
 .eevent-list-header {

@@ -190,6 +190,23 @@ describe('事件编辑器视觉契约', () => {
     expect(body).not.toContain('max-width');
   });
 
+  // 视图区是手柄的定位上下文：绝对定位的手柄必须贴在这一列里，而不是跑到面板外
+  it('.eevent-sidebar-view 是手柄的定位上下文且宽度仍取常量', () => {
+    const body = readRuleBody('.eevent-sidebar-view');
+
+    expect(body).toContain('position: relative');
+    expect(body).toMatch(new RegExp(`width:\\s*var\\(--eevent-sidebar-width,\\s*${EVENT_SIDEBAR_WIDTH}px\\)`));
+  });
+
+  // 拖宽手柄：绝对定位的 4px 竖条，鼠标指针在它上面变成左右拖拽形，热区伪元素加宽到 8px
+  it('.eevent-sidebar-resize 是绝对定位的拖宽手柄且热区 8px', () => {
+    const handle = readRuleBody('.eevent-sidebar-resize');
+
+    expect(handle).toContain('position: absolute');
+    expect(handle).toContain('cursor: col-resize');
+    expect(readRuleBody('.eevent-sidebar-resize::after')).toMatch(/width:\s*8px/);
+  });
+
   // 行内值槽格：与参数格同一条左竖线，且可收缩不撑破参数区
   it('.eevent-block-value-cell 有左竖线且可收缩', () => {
     const body = readRuleBody('.eevent-block-value-cell');
