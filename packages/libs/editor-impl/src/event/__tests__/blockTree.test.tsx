@@ -631,4 +631,29 @@ describe('有序流水线渲染', () => {
 
     expect(screen.getAllByTestId('event-block-value-0-value')).toHaveLength(1);
   });
+
+  // 值槽只显示标签本身：槽内文本恰好是「条件」「返回值」，没有花括号、也没有冒号；
+  // 只读输入框与双击弹层仍在。根块的路径就是它在数组里的下标，所以第二个块是 -1-。
+  it('值槽文本不带花括号与冒号且双击仍开弹层', () => {
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'control.if', params: {}, bodies: {}, values: { condition: { kind: EventSlotKind.Code, code: 'a' } } },
+      { type: 'control.return', params: {}, bodies: {}, values: { value: { kind: EventSlotKind.Code, code: 'a' } } },
+    ];
+
+    render(<BlockTree rows={flattenEventTree(blocks)} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+
+    const condition = screen.getByTestId('event-block-value-0-condition');
+    const value = screen.getByTestId('event-block-value-1-value');
+
+    expect(condition.textContent?.trim()).toBe('条件');
+    expect(value.textContent?.trim()).toBe('返回值');
+    expect(condition.querySelector('.eevent-value-brace')).toBeNull();
+    expect(value.querySelector('.eevent-value-brace')).toBeNull();
+    expect(within(condition).getByRole('textbox')).not.toBeNull();
+    expect(within(value).getByRole('textbox')).not.toBeNull();
+
+    fireEvent.doubleClick(within(value).getByRole('textbox'));
+
+    expect(screen.getByTestId('event-code-input')).not.toBeNull();
+  });
 });

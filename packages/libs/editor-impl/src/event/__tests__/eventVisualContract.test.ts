@@ -324,13 +324,28 @@ describe('事件编辑器视觉契约', () => {
     expect(body).not.toMatch(/cursor:\s*pointer/);
   });
 
-  // 块上下各有 4px 内边距，同时保住分隔线与无圆角两条既有契约
-  it('.eevent-block 有上下 4px 内边距、仍有分隔线且无圆角', () => {
+  // 块自身不再有内边距：纵向留白搬到参数行，带子块的块不会被整块上下撑开
+  it('.eevent-block 没有内边距、仍有分隔线且无圆角', () => {
     const body = readRuleBody('.eevent-block');
 
-    expect(body).toMatch(/padding:\s*4px 0/);
+    expect(body).not.toContain('padding');
     expect(body).toContain('border-top');
     expect(body).not.toContain('border-radius');
+  });
+
+  // 上下 4px 落在参数行上：表头那条 grid 行随之变高，类型格靠 stretch 铺满整条表头
+  it('.eevent-block-param-row 有上下 4px 内边距，表头保持可拉伸', () => {
+    const row = readRuleBody('.eevent-block-param-row');
+
+    expect(row).toMatch(/padding:\s*4px 0/);
+    expect(row).toMatch(/min-height:\s*24px/);
+    expect(row).not.toContain('border-top');
+    expect(readRuleBody('.eevent-block-head')).toContain('align-items: stretch');
+  });
+
+  // 退役的 .eevent-value-brace 零残留：花括号 span 与它那条规则必须一起消失
+  it('退役的 .eevent-value-brace 零残留', () => {
+    expect(eventCss).not.toContain('eevent-value-brace');
   });
 
   // 退役的六个装饰色片类名在新样式里零残留：任何一个回来都会点名失败
