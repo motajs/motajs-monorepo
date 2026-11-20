@@ -1,12 +1,15 @@
 import { IEditorPanel, IEditorPanelContext, IUndoContext, UndoSystem } from '@motajs/editor-core';
+import { Store } from '@tanstack/store';
 import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EventEditorView } from '../components/EventEditorView';
 import { EVENT_NEUTRAL_VERSION } from '../constants';
 import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
+import { flattenEventTree } from '../model';
 import { BlockRegistry } from '../registry';
-import { IEventBlockNode } from '../types';
+import { EventPanelStatus, EventViewMode, IEventBlockNode, IEventPanelViewState } from '../types';
 import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -168,6 +171,64 @@ function createUndoContext(system: UndoSystem): IEditorPanelContext {
 }
 
 /**
+ * 造一份只够渲染积木树的面板视图快照
+ * @param blocks 当前中立树根块
+ * @returns 只读视图快照
+ */
+function createEditorState(blocks: readonly IEventBlockNode[]): IEventPanelViewState {
+  return {
+    status: EventPanelStatus.Ready,
+    listStatus: EventPanelStatus.Ready,
+    events: [],
+    currentEventId: 'custom-1',
+    schemas: EVENT_TEST_SCHEMAS,
+    rows: flattenEventTree(blocks),
+    trigger: 'on-enter',
+    triggerOptions: [],
+    triggerCatalogAvailable: false,
+    dirty: false,
+    saving: false,
+    selectedPath: null,
+    viewMode: EventViewMode.Blocks,
+    search: { open: false, query: '', groups: [], anchor: null },
+    closeDialog: { open: false, saving: false },
+    switchDialog: { open: false, saving: false },
+    deleteDialog: { open: false, eventId: null },
+    create: { open: false, input: '', error: null },
+    notice: null,
+    textDraft: '',
+    textError: null,
+    realText: '',
+    realTextError: null,
+  };
+}
+
+/**
+ * 渲染只挂积木树的编辑组件，返回可改写的视图快照 store
+ * @param blocks 当前中立树根块
+ * @param onDeleteBlock 删除确认回调
+ * @returns 视图快照 store
+ */
+function renderEditorView(
+  blocks: readonly IEventBlockNode[],
+  onDeleteBlock: (path: string) => void,
+): Store<IEventPanelViewState> {
+  const store = new Store<IEventPanelViewState>(createEditorState(blocks));
+
+  render(
+    <EventEditorView
+      store={store}
+      onSave={(): void => {}}
+      onParamChange={(): void => {}}
+      onSelectRow={(): void => {}}
+      onDeleteBlock={onDeleteBlock}
+    />,
+  );
+
+  return store;
+}
+
+/**
  * 装配真实事件面板并渲染
  * @param blocks 初始根块数组
  * @returns 面板与撤销系统
@@ -250,6 +311,47 @@ describe('删除积木的二次确认', () => {
     expect(screen.queryByTestId('event-block-delete-dialog')).toBeNull();
     expect(screen.queryByTestId('event-block-row-1')).not.toBeNull();
     await expect(harness.system.undo()).resolves.toBe(false);
+  });
+
+  // WR-06：弹窗打开期间路径被前序删除顶掉，确认时按节点身份重新定位，删的仍是原来那块
+  it('弹窗打开期间路径重排后确认删的是同一节点', () => {
+    const onDeleteBlock = vi.fn();
+    const blocks = fixtureWithChildren();
+    const store = renderEditorView(blocks, onDeleteBlock);
+
+    fireEvent.click(screen.getByTestId('event-block-delete-1'));
+
+    expect(screen.getByTestId('event-block-delete-dialog').textContent).toContain('1 个子块');
+
+    act((): void => {
+      store.setState((state) => ({ ...state, rows: flattenEventTree([blocks[1]]) }));
+    });
+
+    // 子块数量按节点当前路径重数：路径从 1 变成 0，但仍是 1 个子块
+    expect(screen.getByTestId('event-block-delete-dialog').textContent).toContain('1 个子块');
+
+    fireEvent.click(screen.getByTestId('event-block-delete-confirm'));
+
+    expect(onDeleteBlock).toHaveBeenCalledTimes(1);
+    expect(onDeleteBlock).toHaveBeenCalledWith('0');
+  });
+
+  // WR-06：弹窗打开期间节点从树里消失，确认时静默取消，不碰树、不回调
+  it('弹窗打开期间节点消失后确认静默取消', () => {
+    const onDeleteBlock = vi.fn();
+    const blocks = fixtureWithChildren();
+    const store = renderEditorView(blocks, onDeleteBlock);
+
+    fireEvent.click(screen.getByTestId('event-block-delete-1'));
+
+    act((): void => {
+      store.setState((state) => ({ ...state, rows: flattenEventTree([blocks[0]]) }));
+    });
+
+    fireEvent.click(screen.getByTestId('event-block-delete-confirm'));
+
+    expect(onDeleteBlock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-delete-dialog')).toBeNull();
   });
 
   // 不含子块的块不弹确认，行为与原来一致

@@ -18,6 +18,7 @@ import {
   EventSearchAnchorKind,
   EventViewMode,
   IEventBlockSchema,
+  IEventBlockNode,
   IEventEditorRenderExtras,
   IEventEditorViewProps,
   IEventExternalInsertState,
@@ -229,7 +230,9 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const [pendingType, setPendingType] = useState<string | null>(null);
   const [paletteDrag, setPaletteDrag] = useState<IEventPaletteDragState | null>(null);
   const [deleteZone, setDeleteZone] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<EventBlockPath | null>(null);
+  // 待确认删除的节点身份：只记节点对象本身，确认时再按身份在当前行里重新定位，
+  // 这样弹窗打开期间路径重排也不会删错块（路径只是打开时的快照）
+  const [pendingDelete, setPendingDelete] = useState<IEventBlockNode | null>(null);
   const dragRef = useRef<IEventPaletteDragState | null>(null);
   const dragStartRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
   const rectsRef = useRef<readonly IEventSlotRect[]>([]);
@@ -345,10 +348,14 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     });
   };
 
-  // 两条删除入口都在这里汇合，确认点只能有一处：含子块时只记下待确认路径，没有子块时直接删
+  // 两条删除入口都在这里汇合，确认点只能有一处：含子块时只记下待确认节点，没有子块时直接删
   const handleRequestDeleteBlock = (path: EventBlockPath): void => {
+    const index = rows.findIndex((row) => row.path === path);
+
+    if (index < 0) return;
+
     if (countChildRows(rows, path) > 0) {
-      setPendingDelete(path);
+      setPendingDelete(rows[index].node);
 
       return;
     }
@@ -356,13 +363,19 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     props.onDeleteBlock?.(path);
   };
 
-  // 只有用户在弹窗里点「删除」才把待确认路径交给面板；取消路径只清 state，绝不调用
+  // 只有用户在弹窗里点「删除」才真正回调；按节点身份重新认块，节点已不在树里就静默取消
   const handleConfirmDeleteBlock = (): void => {
-    const path = pendingDelete;
+    const node = pendingDelete;
 
     setPendingDelete(null);
 
-    if (path !== null) props.onDeleteBlock?.(path);
+    if (node === null) return;
+
+    const current = rows.find((row) => row.node === node);
+
+    if (current === undefined) return;
+
+    props.onDeleteBlock?.(current.path);
   };
 
   // 从调色板项按下指针：捕获指针并记下起点；未越过拖动阈值前不产生落点，单击只进入待插入态
@@ -488,6 +501,9 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   } else {
     sidebar = props.renderSidebar(sidebarExtras);
   }
+
+  // 弹窗里的子块数量按节点身份取当前路径来数：弹窗打开期间路径重排也仍然对得上，节点消失时为 0
+  const pendingDeleteRow = pendingDelete === null ? undefined : rows.find((row) => row.node === pendingDelete);
 
   return (
     <div
@@ -618,7 +634,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
       {pendingDelete === null ? null : (
         <BlockDeleteDialog
           open
-          childCount={countChildRows(rows, pendingDelete)}
+          childCount={pendingDeleteRow === undefined ? 0 : countChildRows(rows, pendingDeleteRow.path)}
           onConfirm={handleConfirmDeleteBlock}
           onCancel={(): void => setPendingDelete(null)}
         />
