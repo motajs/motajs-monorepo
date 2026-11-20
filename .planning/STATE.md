@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 25
+current_plan: 26
 status: Plan 21 完成（UAT 第三轮九条反馈固化为 30 项新名字、6 项 .eevent-chip* 退役与三处契约改写，用户回复「可以执行」全部通过）。Phase 06.1 还剩 Plan 22…27 六个实现计划，等待逐计划简报与批准
-stopped_at: Completed 06.1-25-PLAN.md
-last_updated: "2026-11-20T08:53:03.870Z"
+stopped_at: Completed 06.1-26-PLAN.md
+last_updated: "2026-11-20T09:06:17.850Z"
 last_activity: 2026-11-20
 last_activity_desc: 06.1-21 完成，第三轮命名登记与契约改写落盘，两条自动门禁 pass，packages/** 零改动，用户已「可以执行」确认该批次
-state_head: c9c048d1fb81c5e777c9a2300cdb6095c8d8a069
+state_head: db1a566c717f63109619b3626a2823342412a5f1
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 303
-  completed_plans: 299
+  completed_plans: 300
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 25
+Current Plan: 26
 Total Plans in Phase: 27
 Status: Plan 21 完成（UAT 第三轮九条反馈固化为 30 项新名字、6 项 .eevent-chip* 退役与三处契约改写，用户回复「可以执行」全部通过）。Phase 06.1 还剩 Plan 22…27 六个实现计划
 Next step: 汇报 06.1-21 执行结果并简报 06.1-22-PLAN.md（侧栏可拖宽），等用户批准后执行
@@ -292,6 +292,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P23 | 15 | 3 tasks | 5 files |
 | Phase 06.1 P24 | 12min | 3 tasks | 3 files |
 | Phase 06.1 P25 | 18min | 3 tasks | 9 files |
+| Phase 06.1 P26 | 18min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -804,6 +805,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 值槽标签不换行写在标签自身（flex: 0 0 auto + white-space: nowrap），不动容器的 min-width: 0
 - [Phase 06.1]: 删除带改为树容器左边界减 EVENT_DELETE_ZONE_MARGIN 的整高竖带，带内删除优先、带外取消优先且取消态可恢复
 - [Phase 06.1]: 含子块删除在 EventEditorView 的唯一汇合点先弹受控 BlockDeleteDialog，取消不改树、不记撤销，确认只产生一条撤销记录
+- [Phase 06.1]: 06.1-26：非法落点干脆不画插入线（渲染条件加 !drag.valid），不改成另一种颜色；松手守卫与调色板外部插入线原样保留
 
 ### Pending Todos
 
@@ -854,7 +856,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-20T08:53:02.081Z
-Stopped at: Completed 06.1-25-PLAN.md
+Last session: 2026-11-20T09:06:16.016Z
+Stopped at: Completed 06.1-26-PLAN.md
 Resume file: None
 Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
