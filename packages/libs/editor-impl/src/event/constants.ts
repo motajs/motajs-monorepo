@@ -54,11 +54,22 @@ export const EVENT_SIDEBAR_MAX_WIDTH = 480;
 /** 侧栏活动栏宽度（像素） */
 export const EVENT_ACTIVITY_BAR_WIDTH = 40;
 
-/** 积木调色板分组标题的字号（像素） */
-export const EVENT_PALETTE_GROUP_FONT_SIZE = 24;
+/** 积木调色板分组标题的字号（像素）；UAT G-06.1-12：24 偏大，20 更合适 */
+export const EVENT_PALETTE_GROUP_FONT_SIZE = 20;
 
 /** 积木调色板分组标题的行高（像素） */
 export const EVENT_PALETTE_GROUP_HEIGHT = 32;
+
+/**
+ * 内置分类原字符串 → 分组底色类名；键是宿主注入的 `category` 标识本身，不是拿字符串冒充枚举。
+ * 未登记的分类与「其他」由组件回落到兜底类，本表不含兜底键。
+ */
+export const EVENT_PALETTE_GROUP_CLASS: Readonly<Record<string, string>> = Object.freeze({
+  流程: 'eevent-palette-group-flow',
+  数据: 'eevent-palette-group-data',
+  调用: 'eevent-palette-group-call',
+  注释: 'eevent-palette-group-comment',
+});
 
 /** 参数宽度配置下限（像素） */
 export const EVENT_PARAM_WIDTH_MIN = 40;
