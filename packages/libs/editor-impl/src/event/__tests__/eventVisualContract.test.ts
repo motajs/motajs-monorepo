@@ -198,13 +198,18 @@ describe('事件编辑器视觉契约', () => {
     expect(body).toMatch(new RegExp(`width:\\s*var\\(--eevent-sidebar-width,\\s*${EVENT_SIDEBAR_WIDTH}px\\)`));
   });
 
-  // 拖宽手柄：绝对定位的 4px 竖条，鼠标指针在它上面变成左右拖拽形，热区伪元素加宽到 8px
-  it('.eevent-sidebar-resize 是绝对定位的拖宽手柄且热区 8px', () => {
+  // 拖宽手柄：命中热区是手柄本体 8px（整块在 overflow: hidden 之内，不会被裁成一半），
+  // 可见的 4px 分隔条由伪元素画出来；断言的是生效尺寸，而不是只锁一个可能被裁掉的伪元素意图
+  it('.eevent-sidebar-resize 的命中热区是本体 8px、可见条 4px', () => {
     const handle = readRuleBody('.eevent-sidebar-resize');
+    const bar = readRuleBody('.eevent-sidebar-resize::before');
 
     expect(handle).toContain('position: absolute');
     expect(handle).toContain('cursor: col-resize');
-    expect(readRuleBody('.eevent-sidebar-resize::after')).toMatch(/width:\s*8px/);
+    expect(handle).toMatch(/width:\s*8px/);
+    expect(handle).toContain('background: transparent');
+    expect(bar).toMatch(/width:\s*4px/);
+    expect(bar).toContain('var(--eevent-separator');
   });
 
   // 行内值槽格：与参数格同一条左竖线，且可收缩不撑破参数区

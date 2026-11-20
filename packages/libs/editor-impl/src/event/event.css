@@ -362,24 +362,26 @@
   border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
 }
 
-/* 拖宽手柄：可见 4px、命中 8px；宽度夹取只在 JS 里做，这里不写 min-width / max-width */
+/* 拖宽手柄：命中热区是手柄本体 8px（整块都落在视图的 overflow: hidden 之内，不会被裁掉），
+   可见的 4px 分隔条由伪元素画在热区右缘；宽度夹取只在 JS 里做，这里不写 min-width / max-width */
 .eevent-sidebar-resize {
   position: absolute;
   top: 0;
   right: 0;
-  width: 4px;
+  width: 8px;
   height: 100%;
-  background: var(--eevent-separator, var(--editor-border, #d0d7de));
+  background: transparent;
   cursor: col-resize;
 }
 
-.eevent-sidebar-resize::after {
+.eevent-sidebar-resize::before {
   position: absolute;
   top: 0;
-  right: -4px;
-  width: 8px;
+  left: 4px;
+  width: 4px;
   height: 100%;
   content: '';
+  background: var(--eevent-separator, var(--editor-border, #d0d7de));
 }
 
 .eevent-sidebar-resize:focus-visible {
