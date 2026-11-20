@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 20
-status: Plan 20 完成（验证文档回写：53 行逐任务表、V7/V20 superseded + V28…V36、UAT 修复轮九条；定向 ESLint 0 errors）。Phase 06.1 全部计划执行完毕，等待按新预期复验
-stopped_at: Completed 06.1-20-PLAN.md
-last_updated: "2026-11-19T09:00:00.000Z"
-last_activity: 2026-11-19
-last_activity_desc: 06.1-20 完成，event 全区 20 文件 / 417 例全绿，typecheck exit 0，editor-core 216 例 / editor-dev 164 例全绿，四条结构门禁 exit 0，eslint 0 errors，零新增依赖
-state_head: 12b66ffe
+current_plan: 21
+status: Plan 21 完成（UAT 第三轮九条反馈固化为 30 项新名字、6 项 .eevent-chip* 退役与三处契约改写，用户回复「可以执行」全部通过）。Phase 06.1 还剩 Plan 22…27 六个实现计划，等待逐计划简报与批准
+stopped_at: Completed 06.1-21-PLAN.md
+last_updated: "2026-11-20T07:49:26.481Z"
+last_activity: 2026-11-20
+last_activity_desc: 06.1-21 完成，第三轮命名登记与契约改写落盘，两条自动门禁 pass，packages/** 零改动，用户已「可以执行」确认该批次
+state_head: 941cbdd57f3190d4f4438f645dd53c6b155895b1
 progress:
   total_phases: 15
   completed_phases: 3
-  total_plans: 296
-  completed_plans: 294
+  total_plans: 303
+  completed_plans: 295
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 20
-Total Plans in Phase: 20
-Status: Plan 20 完成（验证文档回写：53 行逐任务表、V7/V20 superseded + V28…V36、UAT 修复轮九条；定向 ESLint 0 errors）。Phase 06.1 全部计划执行完毕，等待按新预期复验
-Next step: 汇报 06.1-20 执行结果；Phase 06.1 全部 20 个计划执行完毕，等待用户按新的 UAT 预期复验（`/gsd-verify-work`）
-Last activity: 2026-11-19 — 06.1-20 完成，event 全区 20 文件 / 417 例全绿，typecheck exit 0，四条结构门禁 exit 0，eslint 0 errors
+Current Plan: 21
+Total Plans in Phase: 27
+Status: Plan 21 完成（UAT 第三轮九条反馈固化为 30 项新名字、6 项 .eevent-chip* 退役与三处契约改写，用户回复「可以执行」全部通过）。Phase 06.1 还剩 Plan 22…27 六个实现计划
+Next step: 汇报 06.1-21 执行结果并简报 06.1-22-PLAN.md（侧栏可拖宽），等用户批准后执行
+Last activity: 2026-11-20 — 06.1-21 完成，30 项新名字 + 6 项退役 + 三处契约改写，两条自动门禁 pass，packages/** 零改动
 
 Progress: [██████░░░░] 55%
 
@@ -287,6 +287,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P17 | 12min | 3 tasks | 3 files |
 | Phase 06.1 P18 | 26min | 3 tasks | 6 files |
 | Phase 06.1 P20 | 25 min | 3 tasks | 7 files |
+| Phase 06.1 P21 | 88 min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -784,6 +785,11 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 布防写在 pointerup 的所有提前返回之前，取消（Escape / pointercancel）同时清掉两个标记——保证「吞一次就结束」且一次取消不会吞掉下一次真实点击
 - [Phase 06.1]: 颜色格式用两档 Segmented + 受控 format，disabledFormat 只负责挡住 antd 自带的 HSB 切换器；切换只改显示不写模型
 - [Phase 06.1]: Text 与 Code 共用 EditTextChip；弹层确认始终写一次，只有 inline 提交做「与上次相同不写」的去重
+- [Phase 06.1]: 06.1-21: 第三轮命名与契约批次经用户「可以执行」全部通过——30 项新名字、6 项 .eevent-chip* 退役、三处契约改写，无改名 / 无数值变更 / 无保留旧结论
+- [Phase 06.1]: 06.1-21: 侧栏视图区宽度默认 220、范围 180–480、键盘 ±8、不持久化；夹取只在 JS，CSS 不写 min/max
+- [Phase 06.1]: 06.1-21: 删除带 = 树容器左边界减 EVENT_DELETE_ZONE_MARGIN(24) 的整高竖带，带内删除优先、带外取消优先；叠加层留白与命中判定共用同一 24px
+- [Phase 06.1]: 06.1-21: 分组标题字号 24→20，字号白名单收敛为 12/13/14/16/20；分类底色只作用于调色板、不参与块 tone
+- [Phase 06.1]: 06.1-21: 含子块删除先弹受控 antd Modal 二次确认，取消不产生撤销项；旧 Plan 16 契约只加 superseded 注记、原文保留
 
 ### Pending Todos
 
@@ -834,7 +840,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-19T08:38:47.122Z
-Stopped at: Completed 06.1-18-PLAN.md
+Last session: 2026-11-20T07:49:24.622Z
+Stopped at: Completed 06.1-21-PLAN.md
 Resume file: None
 Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
