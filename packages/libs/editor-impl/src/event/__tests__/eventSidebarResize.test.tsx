@@ -57,9 +57,10 @@ afterEach(cleanup);
  * @param element 目标元素
  * @param type 指针事件名
  * @param clientX 指针横坐标
+ * @param buttons 按下的按键位掩码；按下 / 拖动默认 1（主键），用来覆盖「无按键视为手势丢失」
  */
-function firePointer(element: HTMLElement, type: string, clientX: number): void {
-  fireEvent(element, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }));
+function firePointer(element: HTMLElement, type: string, clientX: number, buttons = 1): void {
+  fireEvent(element, new MouseEvent(type, { bubbles: true, cancelable: true, clientX, buttons }));
 }
 
 describe('侧栏拖宽手柄', () => {
@@ -124,6 +125,50 @@ describe('侧栏拖宽手柄', () => {
 
     expect(atMin).toHaveBeenCalledTimes(1);
     expect(atMin).toHaveBeenLastCalledWith(EVENT_SIDEBAR_MIN_WIDTH);
+  });
+
+  // WR-05：丢失指针捕获（失焦 / alt-tab / 甩出窗口）后按最后预览宽度提交一次并停手，
+  // 之后鼠标只是划过手柄也不能再改宽度
+  it('丢失指针捕获后提交最后预览宽度且不再跟随', () => {
+    const onWidthChange = vi.fn();
+    const onWidthCommit = vi.fn();
+
+    renderSidebar(EVENT_SIDEBAR_WIDTH, onWidthChange, onWidthCommit);
+
+    const handle = screen.getByTestId('event-sidebar-resize');
+
+    firePointer(handle, 'pointerdown', 300);
+    firePointer(handle, 'pointermove', 340);
+
+    expect(onWidthChange).toHaveBeenLastCalledWith(EVENT_SIDEBAR_WIDTH + 40);
+
+    fireEvent(handle, new MouseEvent('lostpointercapture', { bubbles: true }));
+
+    expect(onWidthCommit).toHaveBeenCalledTimes(1);
+    expect(onWidthCommit).toHaveBeenLastCalledWith(EVENT_SIDEBAR_WIDTH + 40);
+
+    firePointer(handle, 'pointermove', 400);
+
+    expect(onWidthChange).toHaveBeenCalledTimes(1);
+    expect(onWidthCommit).toHaveBeenCalledTimes(1);
+  });
+
+  // WR-05 的另一条兜底：没有按键的 pointermove 说明手势已经结束，同样提交并停手
+  it('无按键的移动提交最后预览宽度并停手', () => {
+    const onWidthChange = vi.fn();
+    const onWidthCommit = vi.fn();
+
+    renderSidebar(EVENT_SIDEBAR_WIDTH, onWidthChange, onWidthCommit);
+
+    const handle = screen.getByTestId('event-sidebar-resize');
+
+    firePointer(handle, 'pointerdown', 300);
+    firePointer(handle, 'pointermove', 340);
+    firePointer(handle, 'pointermove', 400, 0);
+
+    expect(onWidthCommit).toHaveBeenCalledTimes(1);
+    expect(onWidthCommit).toHaveBeenLastCalledWith(EVENT_SIDEBAR_WIDTH + 40);
+    expect(onWidthChange).toHaveBeenCalledTimes(1);
   });
 
   // 不传宽度时视图区仍是 220，手柄照旧渲染并报出同一个值
