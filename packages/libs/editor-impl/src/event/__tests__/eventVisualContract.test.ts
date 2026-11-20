@@ -302,4 +302,43 @@ describe('事件编辑器视觉契约', () => {
 
     expect(ruleCount).toBe(1);
   });
+
+  // 值槽标签不换行也不参与收缩：中文标签不会被按字拆成两行
+  it('.eevent-value-label 不换行且不收缩', () => {
+    const body = readRuleBody('.eevent-value-label');
+
+    expect(body).toMatch(/white-space:\s*nowrap/);
+    expect(body).toMatch(/flex:\s*0 0 auto/);
+  });
+
+  // 只读输入框用普通箭头光标，不再显示可点击手势
+  it('.eevent-param-input[readonly] 用普通箭头光标', () => {
+    const body = readRuleBody('.eevent-param-input[readonly]');
+
+    expect(body).toMatch(/cursor:\s*auto/);
+    expect(body).not.toMatch(/cursor:\s*pointer/);
+  });
+
+  // 块上下各有 4px 内边距，同时保住分隔线与无圆角两条既有契约
+  it('.eevent-block 有上下 4px 内边距、仍有分隔线且无圆角', () => {
+    const body = readRuleBody('.eevent-block');
+
+    expect(body).toMatch(/padding:\s*4px 0/);
+    expect(body).toContain('border-top');
+    expect(body).not.toContain('border-radius');
+  });
+
+  // 退役的六个装饰色片类名在新样式里零残留：任何一个回来都会点名失败
+  it('退役的装饰色片类名零残留', () => {
+    for (const retired of [
+      '.eevent-chip',
+      '.eevent-chip-text',
+      '.eevent-chip-code',
+      '.eevent-chip-code-tag',
+      '.eevent-chip-point',
+      '.eevent-chip-asset',
+    ]) {
+      expect(eventCss).not.toContain(retired);
+    }
+  });
 });
