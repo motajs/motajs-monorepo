@@ -597,13 +597,13 @@
 /* ==================== 块矩形与视觉契约 ==================== */
 
 /* 一个块 = 一块直角矩形底色：底色覆盖整块，横向分隔线只用自身的 border-top 自绘（D-07）。 */
-/* 上下各 4px 内边距：类型格色条与子块左竖线随之内缩 4px，24px 缩进与 border-top 分隔线不变。 */
+/* 纵向留白只加在参数行上：表头那条 grid 行随参数行变高，类型格靠 align-items: stretch 铺满整条表头。 */
+/* 块自身不设内边距，所以带子块的块不会被上下撑开；24px 缩进与 border-top 分隔线不变。 */
 
 .eevent-block {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 4px 0;
   background: var(--eevent-tone-neutral-bg, var(--editor-surface, #ffffff));
   border-top: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
 }
@@ -651,11 +651,15 @@
   min-width: 0;
 }
 
+/* 参数行：同时用于表头参数格与流水线里的续接参数行，两处都该有同样的呼吸感 */
+/* 上下各 4px 留白放在这一行上；一个块有多行参数时相邻两行是 4+4 = 8px，这是既定代价（当前没有块用多行参数） */
+
 .eevent-block-param-row {
   display: flex;
   align-items: center;
   min-height: 24px;
   min-width: 0;
+  padding: 4px 0;
 }
 
 .eevent-block-param {
@@ -1065,12 +1069,6 @@
 }
 
 /* ==================== 值槽 ==================== */
-
-.eevent-value-brace {
-  color: var(--editor-muted, #656d76);
-  font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 13px;
-}
 
 .eevent-value-label {
   flex: 0 0 auto;

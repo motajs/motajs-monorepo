@@ -147,9 +147,6 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
   } else {
     valueBody = (
       <Fragment>
-        <span className="eevent-value-brace" aria-hidden="true" style={{ fontFamily: 'monospace', fontSize: 13 }}>
-          {'{ }'}
-        </span>
         <input
           type="text"
           readOnly
@@ -173,7 +170,7 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
   const content = (
     <Fragment>
       <span className="eevent-value-label" style={{ fontSize: 12, opacity: 0.65 }}>
-        {props.label}：
+        {props.label}
       </span>
       {valueBody}
     </Fragment>
