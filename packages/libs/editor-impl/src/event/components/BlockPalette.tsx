@@ -9,12 +9,16 @@ import { IBlockPaletteProps, IEventSearchGroup, IEventSearchItem } from '../type
 // 分类底色只作用于调色板，与块 tone 无关；未登记分类一律落到兜底类。
 
 /**
- * 把分类原字符串映射成分组底色类名；只做白名单查表，宿主串绝不进入选择器
+ * 把分类原字符串映射成分组底色类名；只做白名单自有属性查表，宿主串绝不进入选择器。
+ * 必须用 `Object.hasOwn`：`constructor` / `__proto__` / `toString` 会沿原型链查到函数或对象，
+ * 只写 `表[key] ?? 兜底` 会让它们绕过白名单并拼进 className。
  * @param key 分类原字符串（宿主注入的 `category`）
  * @returns 命中的底类名，未登记时返回兜底类名
  */
 function resolvePaletteGroupClassName(key: string): string {
-  return EVENT_PALETTE_GROUP_CLASS[key] ?? 'eevent-palette-group-default';
+  return Object.hasOwn(EVENT_PALETTE_GROUP_CLASS, key)
+    ? EVENT_PALETTE_GROUP_CLASS[key]
+    : 'eevent-palette-group-default';
 }
 
 /**

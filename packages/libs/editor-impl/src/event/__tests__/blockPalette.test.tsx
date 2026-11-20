@@ -312,6 +312,27 @@ describe('调色板分组与搜索', () => {
     expect(demo.classList.contains('eevent-palette-group')).toBe(true);
   });
 
+  // WR-03 回归锁：宿主分类串是 constructor / __proto__ / toString 时也必须落到兜底类，
+  // 不能被原型链上的函数或对象绕过白名单、拼进 className
+  it('原型链上的分类名不会绕过白名单', () => {
+    const schemas: readonly IEventBlockSchema[] = ['constructor', '__proto__', 'toString'].map((category) => ({
+      type: `demo.${category}`,
+      label: `演示 ${category}`,
+      category,
+    }));
+
+    renderPalette(schemas);
+
+    for (const category of ['constructor', '__proto__', 'toString']) {
+      const group = screen.getByTestId(`event-palette-group-${category}`);
+
+      expect(group.className).toContain('eevent-palette-group-default');
+      expect(group.className).not.toContain('function');
+      expect(group.classList.contains('eevent-palette-group')).toBe(true);
+      expect(group.className.split(' ')).toHaveLength(2);
+    }
+  });
+
   // 默认全部展开；收起一个分类只影响它自己，多个分类可同时收起
   it('分组可折叠，且可同时收起多个', () => {
     renderPalette();
