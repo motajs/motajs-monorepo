@@ -377,11 +377,11 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     const inBand = event.clientX < rect.left - EVENT_DELETE_ZONE_MARGIN;
     const leftOfTree = event.clientX < rect.left;
     const outsideY = event.clientY < rect.top - DRAG_OUT_TOLERANCE || event.clientY > rect.bottom + DRAG_OUT_TOLERANCE;
-    const cancelled = !inBand && (outsideY || leftOfTree);
 
     updateDeleteZone(inBand);
 
-    if (cancelled) {
+    // 带内直接短路成取消态：不算落点、不画插入线、不跑自动滚动；松手时 inBand 优先判删除，因此仍可删。
+    if (inBand || outsideY || leftOfTree) {
       stopAutoScroll();
       setDrag({ ...drag, target: null, valid: false, cancelled: true });
       return;

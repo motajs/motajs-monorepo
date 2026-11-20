@@ -615,6 +615,41 @@ describe('指针拖动', () => {
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
   });
 
+  // WR-01 回归锁：删除带里不算落点——没有 onDeleteBlock 时也不得退化成「搬运到最近槽位」
+  it('删除带里不画插入线，没有删除回调时也不移动', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onMoveBlockTo = vi.fn();
+    const onDeleteZoneChange = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+        onDeleteZoneChange={onDeleteZoneChange}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+
+    // 带内：叠加层出现，但树里不出现任何落点提示
+    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+  });
+
   // 带内删除优先于纵向取消：先滑出上边界（第一分类所在位置），再横移到带内松手仍然删除
   it('带内即使纵向越界也删除', () => {
     const rows = flattenEventTree(threeTextBlocks());
