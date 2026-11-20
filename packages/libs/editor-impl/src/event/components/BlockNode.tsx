@@ -166,9 +166,6 @@ function ValueSlot(props: IValueSlotProps): ReactElement {
             openEditor();
           }}
         />
-        <span className="eevent-chip eevent-chip-code-tag" style={{ fontSize: 12, opacity: 0.65 }}>
-          代码
-        </span>
       </Fragment>
     );
   }

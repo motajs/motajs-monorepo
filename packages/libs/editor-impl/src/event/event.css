@@ -811,7 +811,6 @@
 .eevent-value-choose:focus-visible,
 .eevent-value-code:focus-visible,
 .eevent-icon-button:focus-visible,
-.eevent-chip:focus-visible,
 .eevent-search-item:focus-visible {
   outline: 2px solid var(--editor-accent, #1677ff);
   outline-offset: -2px;
@@ -1008,39 +1007,6 @@
 
 .eevent-param-color-format {
   flex: 0 0 auto;
-}
-
-.eevent-chip {
-  display: inline-flex;
-  align-items: center;
-  max-width: 160px;
-  padding: 0 4px;
-  border: 1px solid var(--editor-border, #d0d7de);
-  border-radius: 4px;
-  background: var(--editor-surface, #ffffff);
-  color: var(--editor-fg, #202124);
-  font-size: 13px;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.eevent-chip-text {
-  max-width: 120px;
-}
-
-.eevent-chip-code {
-  font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 13px;
-}
-
-.eevent-chip-code-tag,
-.eevent-chip-point,
-.eevent-chip-asset {
-  color: var(--editor-muted, #656d76);
-  font-size: 12px;
 }
 
 .eevent-icon-button {
