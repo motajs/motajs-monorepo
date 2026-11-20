@@ -561,11 +561,13 @@
 /* ==================== 块矩形与视觉契约 ==================== */
 
 /* 一个块 = 一块直角矩形底色：底色覆盖整块，横向分隔线只用自身的 border-top 自绘（D-07）。 */
+/* 上下各 4px 内边距：类型格色条与子块左竖线随之内缩 4px，24px 缩进与 border-top 分隔线不变。 */
 
 .eevent-block {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  padding: 4px 0;
   background: var(--eevent-tone-neutral-bg, var(--editor-surface, #ffffff));
   border-top: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
 }
@@ -954,7 +956,7 @@
   line-height: 1.4;
 }
 
-/* 参数输入框统一内边框、内边距与高度；只读框给出可点击光标，失效值只换边框色 */
+/* 参数输入框统一内边框、内边距与高度；只读框用普通箭头光标，失效值只换边框色 */
 
 .eevent-param-input {
   width: 100%;
@@ -977,7 +979,7 @@
 }
 
 .eevent-param-input[readonly] {
-  cursor: pointer;
+  cursor: auto;
 }
 
 .eevent-param-input[data-invalid='true'] {
@@ -1039,9 +1041,11 @@
 }
 
 .eevent-value-label {
+  flex: 0 0 auto;
   color: var(--editor-muted, #656d76);
   font-size: 12px;
   line-height: 1.4;
+  white-space: nowrap;
 }
 
 .eevent-value-choose,
