@@ -286,6 +286,37 @@
   background: var(--editor-toolbar-bg, #ffffff);
 }
 
+/* 侧栏宿主：内容宽度的定位容器，删除叠加层以它为基准；外部侧栏与内置调色板两个分支共用 */
+.eevent-sidebar-host {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+/* 宿主按内容取宽：单独内嵌时侧栏里是内置调色板，必须显式给它一列宽度 */
+.eevent-sidebar-host > .eevent-palette {
+  width: var(--eevent-sidebar-width, 220px);
+}
+
+/* 删除叠加层：只做提示，不吃指针事件；右侧留白由组件按同一常量写成内联 right */
+.eevent-delete-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  border: 2px dashed var(--eevent-delete-zone-border, var(--editor-danger, #cf1322));
+  background: var(--eevent-delete-zone-bg, rgba(207, 19, 34, 0.08));
+  color: var(--eevent-delete-zone-border, var(--editor-danger, #cf1322));
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .eevent-activity-bar {
   display: flex;
   flex: 0 0 auto;
@@ -476,7 +507,7 @@
 .eevent-list-row:hover .eevent-list-delete,
 .eevent-list-delete:focus-visible,
 .eevent-list-row[aria-current='true'] .eevent-list-delete {
-  color: var(--editor-destructive, #cf1322);
+  color: var(--editor-danger, #cf1322);
 }
 
 .eevent-list-delete:disabled {
@@ -496,7 +527,7 @@
 
 .eevent-create-error {
   margin-top: 4px;
-  color: var(--editor-destructive, #cf1322);
+  color: var(--editor-danger, #cf1322);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -882,7 +913,7 @@
 }
 
 .eevent-block-delete:hover {
-  color: var(--editor-destructive, #cf1322);
+  color: var(--editor-danger, #cf1322);
 }
 
 .eevent-block-collapsed {
@@ -983,7 +1014,7 @@
 }
 
 .eevent-param-input[data-invalid='true'] {
-  border-color: var(--editor-destructive, #cf1322);
+  border-color: var(--editor-danger, #cf1322);
 }
 
 .eevent-param-color {
@@ -1207,7 +1238,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: var(--editor-destructive, #cf1322);
+  color: var(--editor-danger, #cf1322);
   font-size: 12px;
   line-height: 1.4;
   text-overflow: ellipsis;

@@ -2,6 +2,7 @@ import { useStore } from '@tanstack/react-store';
 import { Button, Segmented, Spin } from 'antd';
 import { KeyboardEvent, PointerEvent, ReactElement, ReactNode, useEffect, useRef, useState } from 'react';
 import { BlockPalette } from './BlockPalette';
+import { BlockDeleteDialog } from './BlockDeleteDialog';
 import { BlockSearchPopover } from './BlockSearchPopover';
 import { BlockTree } from './BlockTree';
 import { EventRealTextView } from './EventRealTextView';
@@ -9,8 +10,10 @@ import { EventStatusBlock } from './EventStatusBlock';
 import { EventTextView } from './EventTextView';
 import { EventToolbar } from './EventToolbar';
 import { collectSlotRects } from './slotRects';
+import { EVENT_DELETE_ZONE_MARGIN } from '../constants';
 import { buildEventVisualTree, resolveAutoScrollDelta, resolveEventSlotDropTarget } from '../model';
 import {
+  EventBlockPath,
   EventPanelStatus,
   EventSearchAnchorKind,
   EventViewMode,
@@ -104,6 +107,28 @@ function toExternalInsert(
 }
 
 /**
+ * 数出某块后面跟着几行更深层的行：按压平行数，遇到深度不大于它的行就停
+ * @param rows 当前压平后的可见行
+ * @param path 要检查的行路径
+ * @returns 子块行数量；路径不存在时为 0
+ */
+function countChildRows(rows: readonly IEventFlattenedRow[], path: EventBlockPath): number {
+  const index = rows.findIndex((row) => row.path === path);
+
+  if (index < 0) return 0;
+
+  const depth = rows[index].depth;
+  let count = 0;
+
+  for (let cursor = index + 1; cursor < rows.length; cursor++) {
+    if (rows[cursor].depth <= depth) break;
+    count += 1;
+  }
+
+  return count;
+}
+
+/**
  * 渲染右侧正文：按正文 `status` 与当前视图显示读取中 / 读取失败 / 未选择 / 文本 / 积木树
  * @param state 面板视图快照
  * @param props 编辑组件提供的全部回调与外部快照
@@ -184,7 +209,8 @@ function renderContent(
       onMoveBlockTo={props.onMoveBlockTo}
       onInsertAt={extras.onInsertAt}
       optionsProvider={props.optionsProvider}
-      onDeleteBlock={props.onDeleteBlock}
+      onDeleteBlock={extras.onRequestDeleteBlock}
+      onDeleteZoneChange={extras.onDeleteZoneChange}
       containerRef={extras.containerRef}
       pendingInsertType={extras.pendingType}
       externalInsert={extras.externalInsert}
@@ -202,6 +228,8 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [pendingType, setPendingType] = useState<string | null>(null);
   const [paletteDrag, setPaletteDrag] = useState<IEventPaletteDragState | null>(null);
+  const [deleteZone, setDeleteZone] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<EventBlockPath | null>(null);
   const dragRef = useRef<IEventPaletteDragState | null>(null);
   const dragStartRef = useRef<{ readonly x: number; readonly y: number } | null>(null);
   const rectsRef = useRef<readonly IEventSlotRect[]>([]);
@@ -317,6 +345,26 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     });
   };
 
+  // 两条删除入口都在这里汇合，确认点只能有一处：含子块时只记下待确认路径，没有子块时直接删
+  const handleRequestDeleteBlock = (path: EventBlockPath): void => {
+    if (countChildRows(rows, path) > 0) {
+      setPendingDelete(path);
+
+      return;
+    }
+
+    props.onDeleteBlock?.(path);
+  };
+
+  // 只有用户在弹窗里点「删除」才把待确认路径交给面板；取消路径只清 state，绝不调用
+  const handleConfirmDeleteBlock = (): void => {
+    const path = pendingDelete;
+
+    setPendingDelete(null);
+
+    if (path !== null) props.onDeleteBlock?.(path);
+  };
+
   // 从调色板项按下指针：捕获指针并记下起点；未越过拖动阈值前不产生落点，单击只进入待插入态
   const handlePaletteItemPointerDown = (event: PointerEvent<HTMLElement>, type: string): void => {
     if (event.button !== 0) return;
@@ -412,6 +460,8 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     pendingType,
     externalInsert: toExternalInsert(paletteDrag, rectsRef.current),
     onInsertAt: handleInsertAt,
+    onDeleteZoneChange: setDeleteZone,
+    onRequestDeleteBlock: handleRequestDeleteBlock,
   };
 
   // 侧栏专用的渲染上下文：只有它带 onPick / onDragItemPointerDown，与正文用的 extras 互不代用
@@ -456,7 +506,21 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
         overflow: 'hidden',
       }}
     >
-      {sidebar}
+      {sidebar === null ? null : (
+        <div className="eevent-sidebar-host" data-test-id="event-sidebar-host">
+          {sidebar}
+          {deleteZone ? (
+            <div
+              className="eevent-delete-zone"
+              data-test-id="event-block-delete-zone"
+              aria-hidden="true"
+              style={{ right: EVENT_DELETE_ZONE_MARGIN }}
+            >
+              拖入以删除
+            </div>
+          ) : null}
+        </div>
+      )}
       <div
         className="eevent-editor-column"
         data-test-id="event-editor-column"
@@ -551,6 +615,12 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
           {renderContent(state, props, extras)}
         </div>
       </div>
+      <BlockDeleteDialog
+        open={pendingDelete !== null}
+        childCount={pendingDelete === null ? 0 : countChildRows(rows, pendingDelete)}
+        onConfirm={handleConfirmDeleteBlock}
+        onCancel={(): void => setPendingDelete(null)}
+      />
     </div>
   );
 }

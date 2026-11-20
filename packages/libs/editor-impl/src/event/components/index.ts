@@ -1,5 +1,6 @@
 export * from './BlockBody';
 export * from './BlockCodePopover';
+export * from './BlockDeleteDialog';
 export * from './BlockInsertRow';
 export * from './BlockNode';
 export * from './BlockPalette';
