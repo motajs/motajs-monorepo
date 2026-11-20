@@ -546,8 +546,8 @@ describe('指针拖动', () => {
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
   });
 
-  // G-06.1-8：拖到树容器左边界之外（积木列表所在区域）松手，整棵子树被删除且不写移动
-  it('拖到树的左侧松手删除整棵子树', () => {
+  // G-06.1-8 / G-06.1-16：拖到删除带内（树容器左边界减 24 的竖带）松手，整棵子树被删除且不写移动
+  it('拖到删除带内松手删除整棵子树', () => {
     const rows = flattenEventTree([loopBlock([textBlock('A'), textBlock('B')]), textBlock('C')]);
     const onDeleteBlock = vi.fn();
     const onMoveBlockTo = vi.fn();
@@ -570,8 +570,8 @@ describe('指针拖动', () => {
     );
 
     fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
-    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -1, pointerId: 1 });
-    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -1, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
 
     expect(onDeleteBlock).toHaveBeenCalledTimes(1);
     expect(onDeleteBlock).toHaveBeenCalledWith('0');
@@ -579,8 +579,108 @@ describe('指针拖动', () => {
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
   });
 
-  // 取消优先于删除：先滑出上边界（移动回调置 cancelled），再横移到树左侧松手也绝不能删除
-  it('斜着拖出左上角只取消、不删除', () => {
+  // 带内删除优先于纵向取消：先滑出上边界（第一分类所在位置），再横移到带内松手仍然删除
+  it('带内即使纵向越界也删除', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onDeleteBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+        onDeleteBlock={onDeleteBlock}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: -20, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: -20, clientX: -40, pointerId: 1 });
+    fireEvent.pointerUp(handle(), { clientY: -20, clientX: -40, pointerId: 1 });
+
+    expect(onDeleteBlock).toHaveBeenCalledTimes(1);
+    expect(onDeleteBlock).toHaveBeenCalledWith('0');
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+  });
+
+  // 删除带与树之间留出 24px：在留白里松手既不删除也不插入、也不移动
+  it('留白里松手既不删除也不移动', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onDeleteBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+        onDeleteBlock={onDeleteBlock}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -10, pointerId: 1 });
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -10, pointerId: 1 });
+
+    expect(onDeleteBlock).not.toHaveBeenCalled();
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+  });
+
+  // 指针进出删除带时只上报变化：进带 true，回到树内 false，松手后仍是 false
+  it('指针进出删除带会上报布尔', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onDeleteZoneChange = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={vi.fn()}
+        onDeleteBlock={vi.fn()}
+        onDeleteZoneChange={onDeleteZoneChange}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+
+    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: 20, pointerId: 1 });
+
+    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(false);
+
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: 20, pointerId: 1 });
+
+    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(false);
+  });
+
+  // 带外取消：先滑出上边界、再移到删除带右侧留白，松手仍是取消（带内才删除）
+  it('带外把指针移出上下边界后左移仍是取消', () => {
     const rows = flattenEventTree(threeTextBlocks());
     const onDeleteBlock = vi.fn();
     const onMoveBlockTo = vi.fn();

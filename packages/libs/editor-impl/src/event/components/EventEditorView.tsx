@@ -615,12 +615,14 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
           {renderContent(state, props, extras)}
         </div>
       </div>
-      <BlockDeleteDialog
-        open={pendingDelete !== null}
-        childCount={pendingDelete === null ? 0 : countChildRows(rows, pendingDelete)}
-        onConfirm={handleConfirmDeleteBlock}
-        onCancel={(): void => setPendingDelete(null)}
-      />
+      {pendingDelete === null ? null : (
+        <BlockDeleteDialog
+          open
+          childCount={countChildRows(rows, pendingDelete)}
+          onConfirm={handleConfirmDeleteBlock}
+          onCancel={(): void => setPendingDelete(null)}
+        />
+      )}
     </div>
   );
 }

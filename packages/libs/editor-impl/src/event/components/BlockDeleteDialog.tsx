@@ -23,7 +23,12 @@ export function BlockDeleteDialog(props: IBlockDeleteDialogProps): ReactElement 
       onCancel={props.onCancel}
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <Button size="small" autoInsertSpace={false} data-test-id="event-block-delete-cancel" onClick={props.onCancel}>
+          <Button
+            size="small"
+            autoInsertSpace={false}
+            data-test-id="event-block-delete-cancel"
+            onClick={props.onCancel}
+          >
             取消
           </Button>
           <Button
