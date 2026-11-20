@@ -236,6 +236,12 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   const keyCounterRef = useRef<IRowKeyCounter>({ next: 0 });
   /** 上一帧是否在删除带内；只在值变化时上报 */
   const deleteZoneRef = useRef(false);
+  /** 最新的删除带上报回调；卸载清理经 ref 读取，避免把整个 props 塞进依赖数组 */
+  const onDeleteZoneChangeRef = useRef(props.onDeleteZoneChange);
+
+  useEffect((): void => {
+    onDeleteZoneChangeRef.current = props.onDeleteZoneChange;
+  }, [props.onDeleteZoneChange]);
 
   // 折叠只影响渲染：命中的行保留，子孙行暂时不渲染
   const handleToggle = (path: string): void => {
@@ -310,9 +316,9 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       draggingRef.current = false;
       deleteZoneRef.current = false;
 
-      if (wasInDeleteZone) props.onDeleteZoneChange?.(false);
+      if (wasInDeleteZone) onDeleteZoneChangeRef.current?.(false);
     };
-  }, [props.onDeleteZoneChange]);
+  }, []);
 
   /**
    * 同步「当前是否在删除带内」：只在新旧值不同时回调，避免每次指针移动都触发父组件重渲染
