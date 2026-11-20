@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 21
+current_plan: 22
 status: Plan 21 完成（UAT 第三轮九条反馈固化为 30 项新名字、6 项 .eevent-chip* 退役与三处契约改写，用户回复「可以执行」全部通过）。Phase 06.1 还剩 Plan 22…27 六个实现计划，等待逐计划简报与批准
-stopped_at: Completed 06.1-21-PLAN.md
-last_updated: "2026-11-20T07:49:26.481Z"
+stopped_at: Completed 06.1-22-PLAN.md
+last_updated: "2026-11-20T08:08:40.331Z"
 last_activity: 2026-11-20
 last_activity_desc: 06.1-21 完成，第三轮命名登记与契约改写落盘，两条自动门禁 pass，packages/** 零改动，用户已「可以执行」确认该批次
-state_head: 941cbdd57f3190d4f4438f645dd53c6b155895b1
+state_head: 7583960b482a6a45207e12f13cbd28fb1b7e22d6
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 303
-  completed_plans: 295
+  completed_plans: 296
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 21
+Current Plan: 22
 Total Plans in Phase: 27
 Status: Plan 21 完成（UAT 第三轮九条反馈固化为 30 项新名字、6 项 .eevent-chip* 退役与三处契约改写，用户回复「可以执行」全部通过）。Phase 06.1 还剩 Plan 22…27 六个实现计划
 Next step: 汇报 06.1-21 执行结果并简报 06.1-22-PLAN.md（侧栏可拖宽），等用户批准后执行
@@ -288,6 +288,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P18 | 26min | 3 tasks | 6 files |
 | Phase 06.1 P20 | 25 min | 3 tasks | 7 files |
 | Phase 06.1 P21 | 88 min | 3 tasks | 4 files |
+| Phase 06.1 P22 | 25min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -790,6 +791,9 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-21: 删除带 = 树容器左边界减 EVENT_DELETE_ZONE_MARGIN(24) 的整高竖带，带内删除优先、带外取消优先；叠加层留白与命中判定共用同一 24px
 - [Phase 06.1]: 06.1-21: 分组标题字号 24→20，字号白名单收敛为 12/13/14/16/20；分类底色只作用于调色板、不参与块 tone
 - [Phase 06.1]: 06.1-21: 含子块删除先弹受控 antd Modal 二次确认，取消不产生撤销项；旧 Plan 16 契约只加 superseded 注记、原文保留
+- [Phase 06.1]: 06.1-22：侧栏宽度是 EventPanelView 的本地 useState，不进面板数据 / 撤销 / 存储；三个新 props 全部可选，缺省 220
+- [Phase 06.1]: 06.1-22：拖宽夹取只在 JS（180–480），预览 / 松手 / 键盘三处共用 clampSidebarWidth，CSS 不写 min-width / max-width
+- [Phase 06.1]: 06.1-22：手柄不阻止冒泡，pointerup 仍到 .eevent-main；jsdom 无 PointerEvent，用例改用同坐标 MouseEvent 派发 pointerdown / move / up
 
 ### Pending Todos
 
@@ -840,7 +844,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-20T07:49:24.622Z
-Stopped at: Completed 06.1-21-PLAN.md
+Last session: 2026-11-20T08:08:06.811Z
+Stopped at: Completed 06.1-22-PLAN.md
 Resume file: None
 Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
