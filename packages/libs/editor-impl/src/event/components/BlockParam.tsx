@@ -401,10 +401,7 @@ function EditTextChip(props: IEditTextChipProps): ReactElement {
         }}
       />
       {error !== '' && (
-        <span
-          data-test-id="event-json-param-error"
-          style={{ fontSize: 12, color: 'var(--editor-danger, #cf1322)' }}
-        >
+        <span data-test-id="event-json-param-error" style={{ fontSize: 12, color: 'var(--editor-danger, #cf1322)' }}>
           {`JSON 解析失败：${error}。未写入参数。`}
         </span>
       )}
