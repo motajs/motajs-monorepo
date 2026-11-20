@@ -945,14 +945,14 @@ Plans:
   2. Phase 6 的 UAT gap `G-06-1` 关闭；原 5 项 UAT 在新界面下重新验收通过。
   3. 三包测试、typecheck、四条结构门禁、lint、format 保持全绿。
 
-**Plans:** 23/27 plans executed；另加 10 个 UAT 修复轮计划（06.1-11…06.1-20，已全部执行）
+**Plans:** 24/27 plans executed；另加 10 个 UAT 修复轮计划（06.1-11…06.1-20，已全部执行）
 
 Plans:
 
 - [x] 06.1-21-PLAN.md
 - [x] 06.1-22-PLAN.md
 - [x] 06.1-23-PLAN.md
-- [ ] 06.1-24-PLAN.md
+- [x] 06.1-24-PLAN.md
 - [ ] 06.1-25-PLAN.md
 - [ ] 06.1-26-PLAN.md
 - [ ] 06.1-27-PLAN.md
@@ -1100,7 +1100,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 5. 代码编辑 | 13/13 | Complete    | 2026-11-12 |
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
 | 6. 事件编辑器 | 23/23 | In Progress|  |
-| 6.1. 事件编辑器视觉重做 (INSERTED) | 23/27 | In Progress|  |
+| 6.1. 事件编辑器视觉重做 (INSERTED) | 24/27 | In Progress|  |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 
