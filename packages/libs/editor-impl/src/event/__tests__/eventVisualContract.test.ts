@@ -256,6 +256,38 @@ describe('事件编辑器视觉契约', () => {
     expect(body).not.toContain('opacity');
   });
 
+  // 分类整块有底色：分组容器与五套分类类都只读 --eevent-palette-cat-* 变量
+  it('.eevent-palette-group 的底色来自分类底色变量', () => {
+    const body = readRuleBody('.eevent-palette-group');
+
+    expect(body).toContain('background');
+    expect(body).toContain('var(--eevent-palette-cat-');
+  });
+
+  // 分组之间同时有 16px 间距与一条分隔线
+  it('相邻分组之间是 16px 间距加 border-top', () => {
+    const body = readRuleBody('.eevent-palette-group + .eevent-palette-group');
+
+    expect(body).toMatch(/margin-top:\s*16px/);
+    expect(body).toContain('border-top');
+  });
+
+  // 五个分类类各写两级底色：主体较浅 -bg、标题行较深 -head
+  it('五个分类底色类各提供主体与标题行两档颜色', () => {
+    for (const key of ['flow', 'data', 'call', 'comment', 'default']) {
+      expect(readRuleBody(`.eevent-palette-group-${key}`)).toContain(`var(--eevent-palette-cat-${key}-bg`);
+      expect(readRuleBody(`.eevent-palette-group-${key} > .eevent-palette-group-label`)).toContain(
+        `var(--eevent-palette-cat-${key}-head`,
+      );
+    }
+  });
+
+  // 积木项是普通指针；分组标题用正文深色而不是继承色
+  it('.eevent-palette-item 用 pointer 且分组标题是正文深色', () => {
+    expect(readRuleBody('.eevent-palette-item')).toContain('cursor: pointer');
+    expect(readRuleBody('.eevent-palette-group-label')).toContain('color: var(--editor-fg');
+  });
+
   // 参数标签是正文深色：不再降透明度，也不再退回弱化灰
   it('.eevent-param-label 用正文深色且没有半透明', () => {
     const body = readRuleBody('.eevent-param-label');

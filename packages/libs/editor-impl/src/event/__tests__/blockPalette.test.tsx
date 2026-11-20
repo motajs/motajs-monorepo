@@ -299,6 +299,19 @@ describe('调色板分组与搜索', () => {
     ]);
   });
 
+  // 每个分组带分类底色类；宿主注入的「演示」分类落到兜底类
+  it('每个分组带分类底色类，注入分类落到兜底', () => {
+    renderPalette();
+
+    const flow = screen.getByTestId('event-palette-group-流程');
+    const demo = screen.getByTestId('event-palette-group-演示');
+
+    expect(flow.className).toContain('eevent-palette-group-flow');
+    expect(flow.classList.contains('eevent-palette-group')).toBe(true);
+    expect(demo.className).toContain('eevent-palette-group-default');
+    expect(demo.classList.contains('eevent-palette-group')).toBe(true);
+  });
+
   // 默认全部展开；收起一个分类只影响它自己，多个分类可同时收起
   it('分组可折叠，且可同时收起多个', () => {
     renderPalette();
