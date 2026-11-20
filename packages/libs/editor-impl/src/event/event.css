@@ -1,6 +1,7 @@
 /* 事件编辑器样式：类名一律 `.eevent-` 前缀，颜色只读 `var(--editor-*, 字面量 fallback)`。
-   唯一例外是半透明 hover 覆盖层 `rgba(0,0,0,0.04)`；字号只用 13 / 12 / 14 / 16，字重只用 400 / 600；
-   间距取 4 的倍数。面板根 / 工具栏 / 视图条 overflow: hidden；滚动容器只有积木树、文本视图与调色板分组区。 */
+   唯一例外是半透明 hover 覆盖层 `rgba(0,0,0,0.04)`；字号只用 13 / 12 / 14 / 16 / 20（20 仅用于调色板分组标题），
+   字重只用 400 / 600；间距取 4 的倍数。面板根 / 工具栏 / 视图条 overflow: hidden；
+   滚动容器只有积木树、文本视图与调色板分组区。 */
 
 /* ==================== 面板骨架 ==================== */
 
@@ -83,6 +84,12 @@
 
 .eevent-palette-group {
   display: block;
+  background: var(--eevent-palette-cat-default-bg, var(--editor-surface, #ffffff));
+}
+
+.eevent-palette-group + .eevent-palette-group {
+  margin-top: 16px;
+  border-top: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
 }
 
 .eevent-palette-group-label {
@@ -93,11 +100,51 @@
   padding: 0 8px;
   border: none;
   background: none;
-  color: inherit;
-  font-size: var(--eevent-palette-group-font-size, 24px);
+  color: var(--editor-fg, #202124);
+  font-size: var(--eevent-palette-group-font-size, 20px);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+}
+
+.eevent-palette-group-flow {
+  background: var(--eevent-palette-cat-flow-bg, #f0f6ff);
+}
+
+.eevent-palette-group-flow > .eevent-palette-group-label {
+  background: var(--eevent-palette-cat-flow-head, #dfeafb);
+}
+
+.eevent-palette-group-data {
+  background: var(--eevent-palette-cat-data-bg, #f1faf4);
+}
+
+.eevent-palette-group-data > .eevent-palette-group-label {
+  background: var(--eevent-palette-cat-data-head, #e0f3e7);
+}
+
+.eevent-palette-group-call {
+  background: var(--eevent-palette-cat-call-bg, #f6f2fd);
+}
+
+.eevent-palette-group-call > .eevent-palette-group-label {
+  background: var(--eevent-palette-cat-call-head, #ebe2fa);
+}
+
+.eevent-palette-group-comment {
+  background: var(--eevent-palette-cat-comment-bg, #f7f7f8);
+}
+
+.eevent-palette-group-comment > .eevent-palette-group-label {
+  background: var(--eevent-palette-cat-comment-head, #ececee);
+}
+
+.eevent-palette-group-default {
+  background: var(--eevent-palette-cat-default-bg, var(--editor-surface, #ffffff));
+}
+
+.eevent-palette-group-default > .eevent-palette-group-label {
+  background: var(--eevent-palette-cat-default-head, var(--editor-bg, #f5f6f8));
 }
 
 .eevent-palette-group-label:focus-visible {
@@ -112,7 +159,7 @@
   min-height: 24px;
   padding: 0 8px 0 20px;
   font-size: 13px;
-  cursor: grab;
+  cursor: pointer;
 }
 
 .eevent-palette-item:hover {

@@ -1,10 +1,21 @@
 import { KeyboardEvent, ReactElement, useState } from 'react';
+import { EVENT_PALETTE_GROUP_CLASS } from '../constants';
 import { groupEventSearchItems, highlightEventSearchLabel } from '../model/search';
 import { IBlockPaletteProps, IEventSearchGroup, IEventSearchItem } from '../types';
 
 // 积木调色板：顶部搜索框、按分类分组、分组可折叠且可同时展开多个。
 // 积木项既是拖拽源（按下指针交给编辑组件）也是「点一下进入待插入」的点击源；
 // 分组顺序、过滤与高亮全部复用 model/search 的纯函数，本组件不读 store、不写模型。
+// 分类底色只作用于调色板，与块 tone 无关；未登记分类一律落到兜底类。
+
+/**
+ * 把分类原字符串映射成分组底色类名；只做白名单查表，宿主串绝不进入选择器
+ * @param key 分类原字符串（宿主注入的 `category`）
+ * @returns 命中的底类名，未登记时返回兜底类名
+ */
+function resolvePaletteGroupClassName(key: string): string {
+  return EVENT_PALETTE_GROUP_CLASS[key] ?? 'eevent-palette-group-default';
+}
 
 /**
  * 把名称片段渲染成文本节点与 <mark>，保持纯 React 结构，绝不拼 HTML
@@ -84,7 +95,11 @@ export function BlockPalette(props: IBlockPaletteProps): ReactElement {
     const folded = collapsed.has(group.key);
 
     return (
-      <div key={group.key} className="eevent-palette-group" data-test-id={`event-palette-group-${group.key}`}>
+      <div
+        key={group.key}
+        className={`eevent-palette-group ${resolvePaletteGroupClassName(group.key)}`}
+        data-test-id={`event-palette-group-${group.key}`}
+      >
         <button
           type="button"
           className="eevent-palette-group-label"
