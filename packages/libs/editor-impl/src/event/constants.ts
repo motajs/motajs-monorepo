@@ -54,6 +54,9 @@ export const EVENT_SIDEBAR_MAX_WIDTH = 480;
 /** 侧栏活动栏宽度（像素） */
 export const EVENT_ACTIVITY_BAR_WIDTH = 40;
 
+/** 删除带右侧留白（像素），同时是叠加层右边距；命中判定与视觉共用这一个数字 */
+export const EVENT_DELETE_ZONE_MARGIN = 24;
+
 /** 积木调色板分组标题的字号（像素）；UAT G-06.1-12：24 偏大，20 更合适 */
 export const EVENT_PALETTE_GROUP_FONT_SIZE = 20;
 

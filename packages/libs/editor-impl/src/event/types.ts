@@ -1113,6 +1113,18 @@ export interface IEventEditorRenderExtras {
    * @param target 插入落点
    */
   onInsertAt(type: string, target: IEventSlotTarget): void;
+
+  /**
+   * 树把「指针是否在删除带内」上抛给编辑组件，由它决定是否画叠加层
+   * @param active 指针当前是否在删除带内
+   */
+  onDeleteZoneChange?(active: boolean): void;
+
+  /**
+   * 「先问后删」的唯一入口：按钮删除与树内拖拽删除都在这里汇合
+   * @param path 要删除的行路径
+   */
+  onRequestDeleteBlock?(path: EventBlockPath): void;
 }
 
 export interface IEventSidebarRenderExtras {
@@ -1617,6 +1629,12 @@ export interface IBlockTreeProps {
 
   /** 宿主注入的异步选项能力，原样转发给块与 body */
   readonly optionsProvider?: IEventParamOptionsProvider;
+
+  /**
+   * 指针进出删除带时上报；只用于渲染叠加层，不参与删除判定
+   * @param active 指针当前是否在删除带内
+   */
+  onDeleteZoneChange?(active: boolean): void;
 }
 
 export interface IBlockParamProps {
@@ -1747,6 +1765,20 @@ export interface IEventSwitchDialogProps {
 export interface IEventDeleteDialogProps {
   /** 删除确认弹窗状态 */
   readonly state: IEventDeleteDialogState;
+
+  /** 确认删除 */
+  onConfirm(): void;
+
+  /** 取消删除 */
+  onCancel(): void;
+}
+
+export interface IBlockDeleteDialogProps {
+  /** 弹窗是否打开 */
+  readonly open: boolean;
+
+  /** 将被一并删除的子块数量 */
+  readonly childCount: number;
 
   /** 确认删除 */
   onConfirm(): void;
