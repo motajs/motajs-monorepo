@@ -6,6 +6,7 @@ import { EventDeleteDialog } from './EventDeleteDialog';
 import { EventEditorView } from './EventEditorView';
 import { EventSideBar } from './EventSideBar';
 import { EventSwitchDialog } from './EventSwitchDialog';
+import { EVENT_SIDEBAR_WIDTH } from '../constants';
 import { EventSidebarView, IEventListProps, IEventPanelViewProps } from '../types';
 
 // 专用事件面板根视图：左侧单侧栏（活动栏 + 事件列表 / 积木调色板）+ 右侧可复用编辑组件，外加删除 /
@@ -19,6 +20,8 @@ import { EventSidebarView, IEventListProps, IEventPanelViewProps } from '../type
 export function EventPanelView(props: IEventPanelViewProps): ReactElement {
   const state = useStore(props.store, (snapshot) => snapshot);
   const [sidebarView, setSidebarView] = useState<EventSidebarView>(EventSidebarView.Events);
+  // 侧栏宽度只属于视图：不进面板快照、不进撤销、不落盘
+  const [sidebarWidth, setSidebarWidth] = useState<number>(EVENT_SIDEBAR_WIDTH);
   const list: IEventListProps = {
     status: state.listStatus,
     events: state.events,
@@ -85,6 +88,9 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
               pendingType={extras.pendingType}
               onPick={extras.onPick}
               onDragItemPointerDown={extras.onDragItemPointerDown}
+              width={sidebarWidth}
+              onWidthChange={setSidebarWidth}
+              onWidthCommit={setSidebarWidth}
             />
           )}
         />
