@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 30
+current_plan: 31
 status: Plan 30 完成（R-12 落地：同 id 点击当前事件改为彻底空操作，强制重读只剩 retryLoad；四条同 id 用例迁移 + 屏障用例迁到强制路径；src/event 22 files / 457 tests 绿）。后续 06.1-31…06.1-33 待执行
-stopped_at: Completed 06.1-30-PLAN.md
-last_updated: "2026-11-21T10:39:56.719Z"
+stopped_at: Completed 06.1-31-PLAN.md
+last_updated: "2026-11-21T10:56:18.656Z"
 last_activity: 2026-11-21
 last_activity_desc: 06.1-30 完成，同 id 点击改空操作（脏状态短路删除）、强制重读只留 retryLoad、四条用例迁移 + 屏障迁移，src/event 457 tests 绿、四条 core 门禁 exit 0
-state_head: a03b1fb6fd836e3bfa3a8a355a028e98c2f58d08
+state_head: 5ab32825492ea8e7d80d4238334e48a7a0329635
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 309
-  completed_plans: 304
+  completed_plans: 305
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,7 +32,7 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 30
+Current Plan: 31
 Total Plans in Phase: 33
 Status: Plan 30 完成（`EventPanel.loadEvent` 短路收窄为 `reopening && !force && !failed`；同 id 普通点击不弹窗、不重读、脏状态保留；强制重读只剩 `EventPanel.retryLoad`）。下一步按序执行 06.1-31…06.1-33
 Next step: 汇报 06.1-30 执行结果并简报 06.1-31；经用户批准后开工
@@ -297,6 +297,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P28 | 20m | 3 tasks | 10 files |
 | Phase 06.1 P29 | ~30m | 3 tasks | 7 files |
 | Phase 06.1 P30 | 40 | 3 tasks | 3 files |
+| Phase 06.1 P31 | 15m | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -820,6 +821,8 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-29：18 个新名字与 7 项退役经用户「可以执行」逐条确认，无改名、无保留旧名；退役状态留待 06.1-33 回填
 - [Phase 06.1]: 同 id 普通点击一律空操作，不再看脏状态：用户原话「自己切换自己不应该弹出确认框」（R-12）
 - [Phase 06.1]: failed 半边保留：错误态下点列表里的同一事件是唯一不经过重试按钮的出路
+- [Phase 06.1]: R-13：侧栏宽度只由鼠标拖动——手柄上的方向键与焦点环退役，role=separator 与 aria-value* 保留
+- [Phase 06.1]: 退役键盘入口必须配反向锁（四个键派发后回调 0 次 + 无 tabindex），只删不补将来无人发现
 
 ### Pending Todos
 
@@ -870,7 +873,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-21T10:39:53.644Z
-Stopped at: Completed 06.1-30-PLAN.md
+Last session: 2026-11-21T10:56:15.581Z
+Stopped at: Completed 06.1-31-PLAN.md
 Resume file: None
 Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
