@@ -327,6 +327,14 @@ export interface IEventSlotRect {
   readonly bottom: number;
 }
 
+// 删除区的横向边界：纵向不设限，因为调色板本身就是整列
+export interface IEventDeleteZoneBounds {
+  /** 删除区左边界（视口坐标，未扣安全留白） */
+  readonly left: number;
+  /** 删除区右边界（视口坐标，未扣安全留白） */
+  readonly right: number;
+}
+
 export interface IEventBlockParamOption {
   /** 候选值；写回参数的就是它 */
   readonly value: string;
@@ -1095,6 +1103,18 @@ export interface IEventEditorViewProps {
    * @returns 侧栏元素
    */
   renderSidebar?(extras: IEventSidebarRenderExtras): ReactNode;
+
+  /**
+   * 侧栏此刻是否显示积木调色板；缺省 true（单独内嵌时没有侧栏，删除区按内置调色板算）。
+   * 为 false 时整条删除区停用：拖到左侧一律取消，不画叠加层、不删除
+   */
+  readonly paletteViewActive?: boolean;
+
+  /**
+   * 面板注入的删除区左右边界（视口坐标，未扣安全留白）；缺省时编辑组件自己量侧栏宿主
+   * @returns 删除区边界；null 表示本次没有删除区
+   */
+  getDeleteZoneBounds?: () => IEventDeleteZoneBounds | null;
 }
 
 export interface IEventEditorRenderExtras {
@@ -1113,10 +1133,16 @@ export interface IEventEditorRenderExtras {
   onInsertAt(type: string, target: IEventSlotTarget): void;
 
   /**
-   * 树把「指针是否在删除带内」上抛给编辑组件，由它决定是否画叠加层
-   * @param active 指针当前是否在删除带内
+   * 删除叠加层该不该显示：拖拽一开始报 true，松手 / 取消 / 卸载报 false；只驱动叠加层，不参与命中判定
+   * @param visible 叠加层是否应当显示
    */
-  onDeleteZoneChange?(active: boolean): void;
+  onDeleteOverlayChange?(visible: boolean): void;
+
+  /**
+   * 拖拽开始时量一次删除区；不传＝沿用旧的树左边界几何，传了但返回 null＝本次没有删除区
+   * @returns 删除区左右边界；null 表示本次没有删除区
+   */
+  getDeleteZoneBounds?: () => IEventDeleteZoneBounds | null;
 
   /**
    * 「先问后删」的唯一入口：按钮删除与树内拖拽删除都在这里汇合
@@ -1272,6 +1298,9 @@ export interface IEventSideBarProps {
    * @param width 最终宽度（像素）
    */
   onWidthCommit?(width: number): void;
+
+  /** 视图区（活动栏右侧那一列，也就是调色板所在的那一列）的 DOM 引用；面板据此量删除区左右边界，不传也能渲染 */
+  readonly viewAreaRef?: Ref<HTMLDivElement>;
 }
 
 export interface IEventListItemProps {
@@ -1629,10 +1658,17 @@ export interface IBlockTreeProps {
   readonly optionsProvider?: IEventParamOptionsProvider;
 
   /**
-   * 指针进出删除带时上报；只用于渲染叠加层，不参与删除判定
-   * @param active 指针当前是否在删除带内
+   * 删除叠加层该不该显示：拖拽一开始报 true，松手 / 取消 / 卸载报 false；只驱动叠加层，不参与命中判定
+   * @param visible 叠加层是否应当显示
    */
-  onDeleteZoneChange?(active: boolean): void;
+  onDeleteOverlayChange?(visible: boolean): void;
+
+  /**
+   * 拖拽开始时量一次删除区；不传＝沿用旧的「树容器左边界减留白」几何（单独内嵌与第三方保持原行为），
+   * 传了但返回 null＝本次没有删除区
+   * @returns 删除区左右边界；null 表示本次没有删除区
+   */
+  getDeleteZoneBounds?: () => IEventDeleteZoneBounds | null;
 }
 
 export interface IBlockParamProps {
