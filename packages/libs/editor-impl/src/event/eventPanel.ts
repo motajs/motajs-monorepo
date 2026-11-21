@@ -826,17 +826,19 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 打开一个事件：同 id、不强制且不在错误态时先看脏状态——干净直接返回、脏时走切换三态；随后读端口、转译、规范化成功后发布树与基线，任一失败只进通知行，不写模型
+   * 打开一个事件：同 id 的普通点击直接返回，不弹三态；不同 id 或强制重读时先看脏状态走切换三态；随后读端口、转译、规范化成功后发布树与基线，任一失败只进通知行，不写模型
    * @param id 要打开的事件 id
-   * @param force 是否绕过「同 id 且干净就返回」的短路；正文读取失败后的重试传 true
+   * @param force 是否绕过「同 id 就不重读」的短路；只有正文读取失败后的重试传 true
    * @returns 打开完成的 Promise
    */
   private async loadEvent(id: string, force: boolean): Promise<void> {
+    // 同 id 判定
     const reopening = id === this.currentEventId;
     // 错误态下 currentEventId 仍是上次成功读到的 id：此时同 id 点击是「重试」，不能被短路吞掉
     const failed = this.store.state.status === EventPanelStatus.Error;
 
-    if (reopening && !force && !failed && !this.isDirty()) return;
+    // 同 id 的普通点击是彻底空操作：不弹窗、不重读、脏状态原样保留（R-12）
+    if (reopening && !force && !failed) return;
 
     if (this.isDirty()) {
       const choice = await this.requestSwitchChoice();
@@ -890,7 +892,7 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 打开一个事件；再次点击当前事件时与切换事件共用 `EventPanel.loadEvent` 的脏检查
+   * 打开一个事件；再次点击当前事件是空操作，这里只是不强制的那条入口
    * @param id 要打开的事件 id
    * @returns 打开完成的 Promise
    */
