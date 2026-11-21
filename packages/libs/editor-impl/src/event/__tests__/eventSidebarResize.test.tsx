@@ -7,7 +7,7 @@ import { EventPanelStatus, IEventListProps, EventSidebarView } from '../types';
 
 configure({ testIdAttribute: 'data-test-id' });
 
-// 侧栏拖宽：jsdom 不做布局，手柄的拖动 / 键盘都直接派发事件，断言的是回调收到的具体像素值。
+// 侧栏拖宽：jsdom 不做布局，手柄的拖动事件直接派发，断言的是回调收到的具体像素值。
 // jsdom 没有 PointerEvent，同坐标的 MouseEvent 顶替指针事件派发。
 
 /** 空列表：只为了把 EventSideBar 渲染起来 */
@@ -28,7 +28,7 @@ const EMPTY_LIST: IEventListProps = {
  * 渲染侧栏（事件列表视图）
  * @param width 受控宽度；省略时不传，视图区按默认值渲染
  * @param onWidthChange 拖动过程中的预览回调
- * @param onWidthCommit 松手与键盘调整的提交回调
+ * @param onWidthCommit 拖动松手（含手势丢失的兜底提交）时的最终宽度回调
  */
 function renderSidebar(
   width?: number,
@@ -104,27 +104,23 @@ describe('侧栏拖宽手柄', () => {
     expect(onWidthChange).toHaveBeenLastCalledWith(EVENT_SIDEBAR_MAX_WIDTH);
   });
 
-  // 键盘每次 8px；已经在下限时向左再按不会降到 172
-  it('键盘左右各 8px 且到边界不再变', () => {
+  // R-13 / G-06.1-24：方向键调宽已退役；这条锁的是「不再提交」，不是「提交到同一个值」
+  it('方向键不再调宽、手柄也不可聚焦', () => {
+    const onWidthChange = vi.fn();
     const onWidthCommit = vi.fn();
 
-    renderSidebar(EVENT_SIDEBAR_WIDTH, undefined, onWidthCommit);
+    renderSidebar(EVENT_SIDEBAR_WIDTH, onWidthChange, onWidthCommit);
 
-    fireEvent.keyDown(screen.getByTestId('event-sidebar-resize'), { key: 'ArrowRight' });
+    const handle = screen.getByTestId('event-sidebar-resize');
 
-    expect(onWidthCommit).toHaveBeenCalledTimes(1);
-    expect(onWidthCommit).toHaveBeenLastCalledWith(EVENT_SIDEBAR_WIDTH + 8);
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+    fireEvent.keyDown(handle, { key: 'ArrowUp' });
+    fireEvent.keyDown(handle, { key: 'Home' });
 
-    cleanup();
-
-    const atMin = vi.fn();
-
-    renderSidebar(EVENT_SIDEBAR_MIN_WIDTH, undefined, atMin);
-
-    fireEvent.keyDown(screen.getByTestId('event-sidebar-resize'), { key: 'ArrowLeft' });
-
-    expect(atMin).toHaveBeenCalledTimes(1);
-    expect(atMin).toHaveBeenLastCalledWith(EVENT_SIDEBAR_MIN_WIDTH);
+    expect(onWidthCommit).toHaveBeenCalledTimes(0);
+    expect(onWidthChange).toHaveBeenCalledTimes(0);
+    expect(handle.hasAttribute('tabindex')).toBe(false);
   });
 
   // WR-05：丢失指针捕获（失焦 / alt-tab / 甩出窗口）后按最后预览宽度提交一次并停手，
