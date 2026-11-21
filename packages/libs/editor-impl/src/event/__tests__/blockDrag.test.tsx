@@ -615,11 +615,11 @@ describe('指针拖动', () => {
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
   });
 
-  // WR-01 回归锁：删除带里不算落点——没有 onDeleteBlock 时也不得退化成「搬运到最近槽位」
-  it('删除带里不画插入线，没有删除回调时也不移动', () => {
+  // WR-01 回归锁：删除区里不算落点——没有 onDeleteBlock 时也不得退化成「搬运到最近槽位」
+  it('删除区里不画插入线，没有删除回调时也不移动', () => {
     const rows = flattenEventTree(threeTextBlocks());
     const onMoveBlockTo = vi.fn();
-    const onDeleteZoneChange = vi.fn();
+    const onDeleteOverlayChange = vi.fn();
     const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
 
     stubRects([
@@ -633,15 +633,15 @@ describe('指针拖动', () => {
         schemas={EVENT_TEST_SCHEMAS}
         onParamChange={vi.fn()}
         onMoveBlockTo={onMoveBlockTo}
-        onDeleteZoneChange={onDeleteZoneChange}
+        onDeleteOverlayChange={onDeleteOverlayChange}
       />,
     );
 
     fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
     fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
 
-    // 带内：叠加层出现，但树里不出现任何落点提示
-    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(true);
+    // 删除区内：叠加层整场显示，但树里不出现任何落点提示
+    expect(onDeleteOverlayChange).toHaveBeenLastCalledWith(true);
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
 
     fireEvent.pointerUp(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
@@ -714,10 +714,10 @@ describe('指针拖动', () => {
     expect(screen.queryByTestId('event-block-insert')).toBeNull();
   });
 
-  // 指针进出删除带时只上报变化：进带 true，回到树内 false，松手后仍是 false
-  it('指针进出删除带会上报布尔', () => {
+  // G-06.1-23：叠加层整场可见——拖拽一开始就报 true，指针在树内外移动都不再改，松手才收起
+  it('拖拽一开始就上报叠加层、松手才收起', () => {
     const rows = flattenEventTree(threeTextBlocks());
-    const onDeleteZoneChange = vi.fn();
+    const onDeleteOverlayChange = vi.fn();
     const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
 
     stubRects([
@@ -732,28 +732,29 @@ describe('指针拖动', () => {
         onParamChange={vi.fn()}
         onMoveBlockTo={vi.fn()}
         onDeleteBlock={vi.fn()}
-        onDeleteZoneChange={onDeleteZoneChange}
+        onDeleteOverlayChange={onDeleteOverlayChange}
       />,
     );
 
     fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
-    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
 
-    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(true);
+    expect(onDeleteOverlayChange).toHaveBeenLastCalledWith(true);
+    expect(onDeleteOverlayChange).toHaveBeenCalledTimes(1);
 
     fireEvent.pointerMove(handle(), { clientY: 30, clientX: 20, pointerId: 1 });
 
-    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(false);
+    expect(onDeleteOverlayChange).toHaveBeenLastCalledWith(true);
+    expect(onDeleteOverlayChange).toHaveBeenCalledTimes(1);
 
     fireEvent.pointerUp(handle(), { clientY: 30, clientX: 20, pointerId: 1 });
 
-    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(false);
+    expect(onDeleteOverlayChange).toHaveBeenLastCalledWith(false);
   });
 
   // IN-02：叠加层显示期间树被卸载，也必须通知父组件收起，不能只复位内部 ref
-  it('卸载时把删除带上报复位为 false', () => {
+  it('卸载时把删除叠加层复位为 false', () => {
     const rows = flattenEventTree(threeTextBlocks());
-    const onDeleteZoneChange = vi.fn();
+    const onDeleteOverlayChange = vi.fn();
     const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
 
     stubRects([
@@ -767,18 +768,132 @@ describe('指针拖动', () => {
         schemas={EVENT_TEST_SCHEMAS}
         onParamChange={vi.fn()}
         onMoveBlockTo={vi.fn()}
-        onDeleteZoneChange={onDeleteZoneChange}
+        onDeleteOverlayChange={onDeleteOverlayChange}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+
+    expect(onDeleteOverlayChange).toHaveBeenLastCalledWith(true);
+
+    unmount();
+
+    expect(onDeleteOverlayChange).toHaveBeenLastCalledWith(false);
+  });
+
+  // G-06.1-23：给了 getter 就只认它——活动栏所在的一列（-230）不是删除区，调色板区内（-40）才删
+  it('传了删除区 getter 就只认它的左右边界', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onDeleteBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+        onDeleteBlock={onDeleteBlock}
+        getDeleteZoneBounds={(): { left: number; right: number } => ({ left: -220, right: 0 })}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -230, pointerId: 1 });
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -230, pointerId: 1 });
+
+    expect(onDeleteBlock).not.toHaveBeenCalled();
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+
+    expect(onDeleteBlock).toHaveBeenCalledTimes(1);
+    expect(onDeleteBlock).toHaveBeenCalledWith('0');
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+  });
+
+  // G-06.1-23 选项 A：getter 返回 null 就是「本次没有删除区」，拖到左侧一律取消、也不画叠加层
+  it('getter 返回 null 时左侧一律取消', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onDeleteBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
+    const onDeleteOverlayChange = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+        onDeleteBlock={onDeleteBlock}
+        onDeleteOverlayChange={onDeleteOverlayChange}
+        getDeleteZoneBounds={(): null => null}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+
+    expect(onDeleteOverlayChange).not.toHaveBeenCalled();
+
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+
+    expect(onDeleteOverlayChange).not.toHaveBeenCalled();
+    expect(onDeleteBlock).not.toHaveBeenCalled();
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+  });
+
+  // G-06.1-23：不传 getter 时沿用旧的树边界几何——单独内嵌 BlockTree 与第三方嵌入行为不变
+  it('不传 getter 时沿用旧的树边界几何', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onDeleteBlock = vi.fn();
+    const onMoveBlockTo = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+        onDeleteBlock={onDeleteBlock}
       />,
     );
 
     fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
     fireEvent.pointerMove(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -40, pointerId: 1 });
 
-    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(true);
+    expect(onDeleteBlock).toHaveBeenCalledTimes(1);
+    expect(onDeleteBlock).toHaveBeenCalledWith('0');
 
-    unmount();
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 30, clientX: -10, pointerId: 1 });
+    fireEvent.pointerUp(handle(), { clientY: 30, clientX: -10, pointerId: 1 });
 
-    expect(onDeleteZoneChange).toHaveBeenLastCalledWith(false);
+    expect(onDeleteBlock).toHaveBeenCalledTimes(1);
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
   });
 
   // 带外取消：先滑出上边界、再移到删除带右侧留白，松手仍是取消（带内才删除）

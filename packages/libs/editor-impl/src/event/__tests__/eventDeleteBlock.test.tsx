@@ -55,23 +55,35 @@ interface IHarness {
 }
 
 /**
- * 造一个矩形替身
+ * 造一个可指定左右边界的矩形替身
+ * @param left 左边
+ * @param right 右边
+ * @param top 上边
+ * @param bottom 下边
+ * @returns 矩形替身
+ */
+function makeRectOf(left: number, right: number, top: number, bottom: number): IRectLike {
+  return {
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+    top,
+    left,
+    right,
+    bottom,
+    toJSON: (): Record<string, never> => ({}),
+  };
+}
+
+/**
+ * 造一个矩形替身（树容器与行用的 400px 定宽）
  * @param top 上边
  * @param bottom 下边
  * @returns 矩形替身
  */
 function makeRect(top: number, bottom: number): IRectLike {
-  return {
-    x: 0,
-    y: top,
-    width: 400,
-    height: bottom - top,
-    top,
-    left: 0,
-    right: 400,
-    bottom,
-    toJSON: (): Record<string, never> => ({}),
-  };
+  return makeRectOf(0, 400, top, bottom);
 }
 
 /**
@@ -85,7 +97,19 @@ function makeDomRect(top: number, bottom: number): DOMRect {
 }
 
 /**
- * 按行布局给树容器与每行造矩形；树容器左边界固定为 0，删除带因此落在 x < -24
+ * 把可指定左右边界的矩形替身当作 DOMRect 交给实现
+ * @param left 左边
+ * @param right 右边
+ * @param top 上边
+ * @param bottom 下边
+ * @returns DOMRect 形状的矩形
+ */
+function makeDomRectOf(left: number, right: number, top: number, bottom: number): DOMRect {
+  return makeRectOf(left, right, top, bottom);
+}
+
+/**
+ * 按行布局给树容器、每行与调色板视图区造矩形；树容器左边界固定为 0，调色板视图区是 -220 到 0
  * @param layout 行路径与高度
  */
 function stubRects(layout: readonly IRowLayout[]): void {
@@ -104,6 +128,9 @@ function stubRects(layout: readonly IRowLayout[]): void {
     const testId = this.getAttribute('data-test-id') ?? '';
 
     if (testId === 'event-block-tree') return makeDomRect(0, containerBottom);
+
+    // 调色板视图区：活动栏占左侧 40px，因此视图区是 -220 到 0；删除区再让出右侧 24px
+    if (testId === 'event-sidebar-view') return makeDomRectOf(-220, 0, 0, containerBottom);
 
     const scrollTop = this.closest('.eevent-tree')?.scrollTop ?? 0;
     const match = /^event-block-row-(.+)$/.exec(testId);
@@ -364,41 +391,45 @@ describe('删除积木的二次确认', () => {
     expect(screen.queryByTestId('event-block-row-0')).toBeNull();
   });
 
-  // 叠加层由「指针是否在删除带内」驱动：进带出现、回树内消失、松手后仍为空
-  it('叠加层只在删除带内出现', async () => {
+  // G-06.1-23：叠加层从拖拽一开始就出现、松手才消失，中途移到树内也不收起
+  it('叠加层从拖拽一开始就出现、松手才消失', async () => {
     await createHarness(fixtureWithChildren());
     stubRects([
       { path: '0', height: 24 },
       { path: '1', height: 24 },
       { path: '1.0', height: 24 },
     ]);
+
+    // 面板默认是事件列表视图，删除区默认停用；先切到积木调色板视图
+    fireEvent.click(screen.getByTestId('event-activity-toggle-palette'));
 
     expect(screen.queryByTestId('event-block-delete-zone')).toBeNull();
 
     const handle = screen.getByTestId('event-block-drag-1');
 
     fireEvent.pointerDown(handle, { clientY: 40, clientX: 0, pointerId: 1 });
-    fireEvent.pointerMove(handle, { clientY: 40, clientX: -40, pointerId: 1 });
 
     expect(screen.queryByTestId('event-block-delete-zone')).not.toBeNull();
 
     fireEvent.pointerMove(handle, { clientY: 40, clientX: 20, pointerId: 1 });
 
-    expect(screen.queryByTestId('event-block-delete-zone')).toBeNull();
+    expect(screen.queryByTestId('event-block-delete-zone')).not.toBeNull();
 
     fireEvent.pointerUp(handle, { clientY: 40, clientX: 20, pointerId: 1 });
 
     expect(screen.queryByTestId('event-block-delete-zone')).toBeNull();
   });
 
-  // 拖拽入口同样经过确认点：拖到删除带松手先弹窗，确认后子树才消失
-  it('拖到删除带松手同样会先弹确认', async () => {
+  // 拖拽入口同样经过确认点：拖到调色板删除区松手先弹窗，确认后子树才消失
+  it('拖到删除区松手同样会先弹确认', async () => {
     await createHarness(fixtureWithChildren());
     stubRects([
       { path: '0', height: 24 },
       { path: '1', height: 24 },
       { path: '1.0', height: 24 },
     ]);
+
+    fireEvent.click(screen.getByTestId('event-activity-toggle-palette'));
 
     const handle = screen.getByTestId('event-block-drag-1');
 
@@ -415,5 +446,28 @@ describe('删除积木的二次确认', () => {
 
     expect(screen.queryByTestId('event-block-delete-dialog')).toBeNull();
     expect(screen.queryByTestId('event-block-row-1')).toBeNull();
+  });
+
+  // G-06.1-23 选项 A：侧栏停在事件列表视图时，拖到左侧一律取消——不提示、不删除、不移动
+  it('侧栏停在事件列表时拖到左侧不删也不提示', async () => {
+    await createHarness(fixtureWithChildren());
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '1.0', height: 24 },
+    ]);
+
+    const handle = screen.getByTestId('event-block-drag-1');
+
+    fireEvent.pointerDown(handle, { clientY: 40, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 40, clientX: -40, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-delete-zone')).toBeNull();
+
+    fireEvent.pointerUp(handle, { clientY: 40, clientX: -40, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-delete-zone')).toBeNull();
+    expect(screen.queryByTestId('event-block-delete-dialog')).toBeNull();
+    expect(screen.queryByTestId('event-block-row-1')).not.toBeNull();
   });
 });
