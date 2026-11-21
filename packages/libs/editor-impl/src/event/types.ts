@@ -1268,7 +1268,7 @@ export interface IEventSideBarProps {
   onWidthChange?(width: number): void;
 
   /**
-   * 松手或键盘调整结束时提交一次宽度
+   * 拖动松手（含手势丢失的兜底提交）时提交一次最终宽度
    * @param width 最终宽度（像素）
    */
   onWidthCommit?(width: number): void;

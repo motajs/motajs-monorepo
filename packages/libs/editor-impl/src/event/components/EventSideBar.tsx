@@ -1,4 +1,4 @@
-import { KeyboardEvent, PointerEvent, ReactElement, useRef } from 'react';
+import { PointerEvent, ReactElement, useRef } from 'react';
 import { EVENT_SIDEBAR_MAX_WIDTH, EVENT_SIDEBAR_MIN_WIDTH, EVENT_SIDEBAR_WIDTH } from '../constants';
 import { EventSidebarView, IEventSideBarProps } from '../types';
 import { BlockPalette } from './BlockPalette';
@@ -10,9 +10,7 @@ import { EventList } from './EventList';
 // EVENT_SIDEBAR_MIN_WIDTH..EVENT_SIDEBAR_MAX_WIDTH 夹取，CSS 不写 min-width / max-width。
 // 手柄的四个指针处理都挂在手柄自己身上且不阻止冒泡：拖宽过程中的 pointerup 仍会冒泡到 `.eevent-main`，
 // 但那时调色板拖拽状态是 null，不会误插入。
-
-/** 键盘调整侧栏宽度时每次的步长（像素） */
-const SIDEBAR_WIDTH_STEP = 8;
+// 手柄只响应指针拖动：方向键不调宽、手柄不可聚焦（R-13，UAT G-06.1-24）。
 
 /**
  * 把宽度夹到侧栏允许的范围
@@ -102,20 +100,6 @@ export function EventSideBar(props: IEventSideBarProps): ReactElement {
     commitDrag(dragWidth.current);
   };
 
-  /**
-   * 缩放手柄的键盘调整：左右方向键每次 ±8px
-   * @param event 键盘事件
-   */
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-
-    event.preventDefault();
-
-    const delta = event.key === 'ArrowLeft' ? -SIDEBAR_WIDTH_STEP : SIDEBAR_WIDTH_STEP;
-
-    props.onWidthCommit?.(clampSidebarWidth(width + delta));
-  };
-
   return (
     <div className="eevent-sidebar" data-test-id="event-sidebar">
       <EventActivityBar view={props.view} onChange={props.onChangeView} />
@@ -140,13 +124,11 @@ export function EventSideBar(props: IEventSideBarProps): ReactElement {
           aria-valuemin={EVENT_SIDEBAR_MIN_WIDTH}
           aria-valuemax={EVENT_SIDEBAR_MAX_WIDTH}
           title="调整侧栏宽度"
-          tabIndex={0}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerCancel}
           onLostPointerCapture={handleLostCapture}
-          onKeyDown={handleKeyDown}
         />
       </div>
     </div>
