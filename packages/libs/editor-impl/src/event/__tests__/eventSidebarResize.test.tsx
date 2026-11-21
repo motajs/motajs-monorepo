@@ -121,6 +121,33 @@ describe('侧栏拖宽手柄', () => {
     expect(onWidthCommit).toHaveBeenCalledTimes(0);
     expect(onWidthChange).toHaveBeenCalledTimes(0);
     expect(handle.hasAttribute('tabindex')).toBe(false);
+    // IN-05：不可聚焦的分隔条把「不可操作」显式化，读屏不会误以为可以调宽
+    expect(handle.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  // IN-05：非主键（右键）按下不进入拖宽，后续移动也不改宽度
+  it('右键按下不拖宽', () => {
+    const onWidthChange = vi.fn();
+    const onWidthCommit = vi.fn();
+
+    renderSidebar(EVENT_SIDEBAR_WIDTH, onWidthChange, onWidthCommit);
+
+    const handle = screen.getByTestId('event-sidebar-resize');
+
+    fireEvent(
+      handle,
+      new MouseEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 300,
+        buttons: 2,
+        button: 2,
+      }),
+    );
+    firePointer(handle, 'pointermove', 340);
+
+    expect(onWidthChange).not.toHaveBeenCalled();
+    expect(onWidthCommit).not.toHaveBeenCalled();
   });
 
   // WR-05：丢失指针捕获（失焦 / alt-tab / 甩出窗口）后按最后预览宽度提交一次并停手，

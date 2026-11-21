@@ -50,6 +50,8 @@ export function EventSideBar(props: IEventSideBarProps): ReactElement {
    * @param event 指针按下事件
    */
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
+    if (event.button !== 0) return;
+
     dragStartX.current = event.clientX;
     dragStartWidth.current = width;
     dragWidth.current = width;
@@ -123,6 +125,7 @@ export function EventSideBar(props: IEventSideBarProps): ReactElement {
           aria-valuenow={width}
           aria-valuemin={EVENT_SIDEBAR_MIN_WIDTH}
           aria-valuemax={EVENT_SIDEBAR_MAX_WIDTH}
+          aria-disabled="true"
           title="调整侧栏宽度"
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
