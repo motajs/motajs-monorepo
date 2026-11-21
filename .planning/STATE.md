@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 31
-status: Plan 30 完成（R-12 落地：同 id 点击当前事件改为彻底空操作，强制重读只剩 retryLoad；四条同 id 用例迁移 + 屏障用例迁到强制路径；src/event 22 files / 457 tests 绿）。后续 06.1-31…06.1-33 待执行
-stopped_at: Completed 06.1-31-PLAN.md
-last_updated: "2026-11-21T10:56:18.656Z"
+current_plan: 32
+status: Plan 32 完成（R-14 落地：删除区只等于积木调色板视图区、右侧让出 24px，叠加层从拖拽一开始就显示，侧栏不是积木列表视图时整条停用；src/event 22 files / 462 tests 绿）。后续 06.1-33 待执行
+stopped_at: Completed 06.1-32-PLAN.md
+last_updated: "2026-11-21T11:20:32.655Z"
 last_activity: 2026-11-21
-last_activity_desc: 06.1-30 完成，同 id 点击改空操作（脏状态短路删除）、强制重读只留 retryLoad、四条用例迁移 + 屏障迁移，src/event 457 tests 绿、四条 core 门禁 exit 0
-state_head: 5ab32825492ea8e7d80d4238334e48a7a0329635
+last_activity_desc: 06.1-32 完成，删除区改成调色板那一列（活动栏不可删、右 24px 安全区）、叠加层整场可见、事件列表视图下拖左一律取消，src/event 462 tests 绿、typecheck 与四条 core 门禁 exit 0
+state_head: f387f32860eec47a66f97e7ff93ffec180fce4e9
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 309
-  completed_plans: 305
+  completed_plans: 306
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,10 +32,10 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 31
+Current Plan: 32
 Total Plans in Phase: 33
-Status: Plan 30 完成（`EventPanel.loadEvent` 短路收窄为 `reopening && !force && !failed`；同 id 普通点击不弹窗、不重读、脏状态保留；强制重读只剩 `EventPanel.retryLoad`）。下一步按序执行 06.1-31…06.1-33
-Next step: 汇报 06.1-30 执行结果并简报 06.1-31；经用户批准后开工
+Status: Plan 32 完成（删除区 = 积木调色板视图区 − 右 24px；叠加层从拖拽开始就在、松手收起；侧栏不是积木列表视图时整条停用；单独内嵌 `BlockTree` 与第三方嵌入保留旧几何）。下一步执行 06.1-33
+Next step: 汇报 06.1-32 执行结果并简报 06.1-33；经用户批准后开工
 Last activity: 2026-11-21 — 06.1-30 完成，同 id 点击空操作 + 四条用例迁移 + 屏障迁移，src/event 457 tests 绿、typecheck 与四条 core 门禁 exit 0
 
 Progress: [██████░░░░] 55%
@@ -298,6 +298,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P29 | ~30m | 3 tasks | 7 files |
 | Phase 06.1 P30 | 40 | 3 tasks | 3 files |
 | Phase 06.1 P31 | 15m | 3 tasks | 5 files |
+| Phase 06.1 P32 | ~35m | 3 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -823,6 +824,7 @@ Recent decisions affecting current work:
 - [Phase 06.1]: failed 半边保留：错误态下点列表里的同一事件是唯一不经过重试按钮的出路
 - [Phase 06.1]: R-13：侧栏宽度只由鼠标拖动——手柄上的方向键与焦点环退役，role=separator 与 aria-value* 保留
 - [Phase 06.1]: 退役键盘入口必须配反向锁（四个键派发后回调 0 次 + 无 tabindex），只删不补将来无人发现
+- [Phase 06.1]: R-14 / G-06.1-23：删除区横向基准从树容器左边界搬到积木调色板视图区，活动栏与侧栏其它部分不可删；叠加层从拖拽一开始就显示；侧栏不是积木列表视图时整条停用
 
 ### Pending Todos
 
@@ -873,7 +875,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-21T10:56:15.581Z
-Stopped at: Completed 06.1-31-PLAN.md
+Last session: 2026-11-21T11:20:29.655Z
+Stopped at: Completed 06.1-32-PLAN.md
 Resume file: None
 Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
