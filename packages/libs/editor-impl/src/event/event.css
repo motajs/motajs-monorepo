@@ -301,7 +301,8 @@
   width: var(--eevent-sidebar-width, 220px);
 }
 
-/* 删除叠加层：只做提示，不吃指针事件；右侧留白由组件按同一常量写成内联 right */
+/* 删除叠加层：只做提示，不吃指针事件。它从拖拽一开始就显示，覆盖积木调色板视图区（
+   右侧让出 EVENT_DELETE_ZONE_MARGIN）；左右由组件按视图区与宿主的矩形差写成内联样式 */
 .eevent-delete-zone {
   position: absolute;
   top: 0;

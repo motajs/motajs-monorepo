@@ -103,7 +103,7 @@ export function EventSideBar(props: IEventSideBarProps): ReactElement {
   return (
     <div className="eevent-sidebar" data-test-id="event-sidebar">
       <EventActivityBar view={props.view} onChange={props.onChangeView} />
-      <div className="eevent-sidebar-view" data-test-id="event-sidebar-view" style={{ width }}>
+      <div className="eevent-sidebar-view" data-test-id="event-sidebar-view" ref={props.viewAreaRef} style={{ width }}>
         {props.view === EventSidebarView.Events ? (
           <EventList {...props.list} />
         ) : (

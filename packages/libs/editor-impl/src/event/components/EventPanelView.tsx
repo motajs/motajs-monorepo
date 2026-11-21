@@ -1,13 +1,13 @@
 import '../event.css';
 import { useStore } from '@tanstack/react-store';
-import { ReactElement, useState } from 'react';
+import { ReactElement, useRef, useState } from 'react';
 import { PanelCloseDialog } from '../../shared/panelDialogs';
 import { EventDeleteDialog } from './EventDeleteDialog';
 import { EventEditorView } from './EventEditorView';
 import { EventSideBar } from './EventSideBar';
 import { EventSwitchDialog } from './EventSwitchDialog';
 import { EVENT_SIDEBAR_WIDTH } from '../constants';
-import { EventSidebarView, IEventListProps, IEventPanelViewProps } from '../types';
+import { EventSidebarView, IEventDeleteZoneBounds, IEventListProps, IEventPanelViewProps } from '../types';
 
 // 专用事件面板根视图：左侧单侧栏（活动栏 + 事件列表 / 积木调色板）+ 右侧可复用编辑组件，外加删除 /
 // 切换 / 关闭弹窗。工具栏、视图条与正文都归 EventEditorView；本文件只负责组合与把全部回调原样透传。
@@ -22,6 +22,22 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
   const [sidebarView, setSidebarView] = useState<EventSidebarView>(EventSidebarView.Events);
   // 侧栏宽度只属于视图：不进面板快照、不进撤销、不落盘
   const [sidebarWidth, setSidebarWidth] = useState<number>(EVENT_SIDEBAR_WIDTH);
+  // 视图区引用：删除区左右边界以它为准，因此活动栏不会被算进可删范围
+  const viewAreaRef = useRef<HTMLDivElement | null>(null);
+
+  // 把「侧栏现在是不是积木调色板」连同量到的视图区左右边界一起交给编辑组件；
+  // 不是调色板视图时返回 null，整条删除区停用（拖到左侧一律取消）
+  const resolveDeleteZoneBounds = (): IEventDeleteZoneBounds | null => {
+    if (sidebarView !== EventSidebarView.Palette) return null;
+
+    const area = viewAreaRef.current;
+
+    if (area === null) return null;
+
+    const rect = area.getBoundingClientRect();
+
+    return { left: rect.left, right: rect.right };
+  };
   const list: IEventListProps = {
     status: state.listStatus,
     events: state.events,
@@ -73,6 +89,8 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           onRetryTranslate={props.onRetryTranslate}
           onSetViewMode={props.onSetViewMode}
           onRetryLoad={props.onRetryLoad}
+          paletteViewActive={sidebarView === EventSidebarView.Palette}
+          getDeleteZoneBounds={resolveDeleteZoneBounds}
           renderSidebar={(extras): ReactElement => (
             <EventSideBar
               view={sidebarView}
@@ -91,6 +109,7 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
               width={sidebarWidth}
               onWidthChange={setSidebarWidth}
               onWidthCommit={setSidebarWidth}
+              viewAreaRef={viewAreaRef}
             />
           )}
         />

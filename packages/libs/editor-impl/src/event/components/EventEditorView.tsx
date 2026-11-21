@@ -19,6 +19,7 @@ import {
   EventViewMode,
   IEventBlockSchema,
   IEventBlockNode,
+  IEventDeleteZoneBounds,
   IEventEditorRenderExtras,
   IEventEditorViewProps,
   IEventExternalInsertState,
@@ -212,7 +213,8 @@ function renderContent(
       onInsertAt={extras.onInsertAt}
       optionsProvider={props.optionsProvider}
       onDeleteBlock={extras.onRequestDeleteBlock}
-      onDeleteZoneChange={extras.onDeleteZoneChange}
+      onDeleteOverlayChange={extras.onDeleteOverlayChange}
+      getDeleteZoneBounds={extras.getDeleteZoneBounds}
       containerRef={extras.containerRef}
       pendingInsertType={extras.pendingType}
       externalInsert={extras.externalInsert}
@@ -228,9 +230,11 @@ function renderContent(
 export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const state = useStore(props.store, (snapshot) => snapshot);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const sidebarHostRef = useRef<HTMLDivElement | null>(null);
   const [pendingType, setPendingType] = useState<string | null>(null);
   const [paletteDrag, setPaletteDrag] = useState<IEventPaletteDragState | null>(null);
-  const [deleteZone, setDeleteZone] = useState(false);
+  // 叠加层的左右偏移：坐标相对侧栏宿主，null 表示此刻不显示
+  const [deleteOverlay, setDeleteOverlay] = useState<IEventDeleteZoneBounds | null>(null);
   // 待确认删除的节点身份：只记节点对象本身，确认时再按身份在当前行里重新定位，
   // 这样弹窗打开期间路径重排也不会删错块（路径只是打开时的快照）
   const [pendingDelete, setPendingDelete] = useState<IEventBlockNode | null>(null);
@@ -469,12 +473,57 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     cancelPaletteDrag();
   };
 
+  // 算出此刻有没有删除区、左右到哪：侧栏没在显示积木调色板时返回 null（整个删除区停用）；
+  // 面板没注入 getter 时量侧栏宿主，等价于旧的内置调色板宽度范围（第三方侧栏同样适用）
+  const resolveDeleteZoneBounds = (): IEventDeleteZoneBounds | null => {
+    if (props.paletteViewActive === false) return null;
+
+    if (props.getDeleteZoneBounds !== undefined) return props.getDeleteZoneBounds();
+
+    const host = sidebarHostRef.current;
+
+    if (host === null) return null;
+
+    const rect = host.getBoundingClientRect();
+
+    return { left: rect.left, right: rect.right };
+  };
+
+  /**
+   * 把「叠加层该不该显示」换算成宿主相对的左右偏移；位置由量到的矩形差给出，不写死活动栏宽度
+   * @param visible 叠加层是否应当显示
+   */
+  const handleDeleteOverlayChange = (visible: boolean): void => {
+    if (!visible) {
+      setDeleteOverlay(null);
+
+      return;
+    }
+
+    const bounds = resolveDeleteZoneBounds();
+    const host = sidebarHostRef.current;
+
+    if (bounds === null || host === null) {
+      setDeleteOverlay(null);
+
+      return;
+    }
+
+    const rect = host.getBoundingClientRect();
+
+    setDeleteOverlay({
+      left: bounds.left - rect.left,
+      right: rect.right - (bounds.right - EVENT_DELETE_ZONE_MARGIN),
+    });
+  };
+
   const extras: IEventEditorRenderExtras = {
     containerRef,
     pendingType,
     externalInsert: toExternalInsert(paletteDrag, rectsRef.current),
     onInsertAt: handleInsertAt,
-    onDeleteZoneChange: setDeleteZone,
+    onDeleteOverlayChange: handleDeleteOverlayChange,
+    getDeleteZoneBounds: resolveDeleteZoneBounds,
     onRequestDeleteBlock: handleRequestDeleteBlock,
   };
 
@@ -524,18 +573,18 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
       }}
     >
       {sidebar === null ? null : (
-        <div className="eevent-sidebar-host" data-test-id="event-sidebar-host">
+        <div className="eevent-sidebar-host" data-test-id="event-sidebar-host" ref={sidebarHostRef}>
           {sidebar}
-          {deleteZone ? (
+          {deleteOverlay === null ? null : (
             <div
               className="eevent-delete-zone"
               data-test-id="event-block-delete-zone"
               aria-hidden="true"
-              style={{ right: EVENT_DELETE_ZONE_MARGIN }}
+              style={{ left: deleteOverlay.left, right: deleteOverlay.right }}
             >
               拖入以删除
             </div>
-          ) : null}
+          )}
         </div>
       )}
       <div

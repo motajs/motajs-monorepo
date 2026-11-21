@@ -15,6 +15,7 @@ import {
   EventSearchAnchorKind,
   IBlockTreeProps,
   IEventBlockNode,
+  IEventDeleteZoneBounds,
   IEventFlattenedRow,
   IEventSlotRect,
   IEventSlotTarget,
@@ -26,14 +27,35 @@ import { collectSlotRects } from './slotRects';
 // 积木树：唯一滚动容器，按视觉行模型递归渲染嵌套块容器；折叠集合只属于视图，不写模型、不进撤销。
 // 拖动落点全部交给纯函数 resolveEventSlotDropTarget：本组件只负责测量槽位矩形、指针捕获、插入线、自动滚动与键盘重排。
 // 调色板拖拽时容器引用与外部插入线由外层传入（containerRef / externalInsert），树内拖拽逻辑保持不变。
-// 删除带＝树容器左边界减 EVENT_DELETE_ZONE_MARGIN 的整高竖带；带内松手即删掉整棵子树，带外仍按取消处理。
-// 带内删除优先、带外取消优先；指针重新回到树内或带内时取消态会恢复。判定只用矩形几何，不查 DOM 命中。
+// 删除区由调用方量：面板给出积木调色板视图区的左右边界，树只按左右两条边判定；没给 getter 时沿用「树左边界减留白」的旧几何。
+// 叠加层从拖拽一开始就显示，松手 / 取消 / 卸载收起；判定只用矩形几何，不查 DOM 命中。
 
 /** 拖出树容器上下边界的容差（像素） */
 const DRAG_OUT_TOLERANCE = 2;
 
 /** 拖动说明元素的稳定 id */
 const DRAG_HINT_ID = 'event-block-drag-hint';
+
+/**
+ * 判断指针横坐标是否落在删除区内
+ * @param enabled 本次拖拽有没有删除区；false 时一律不算删除区
+ * @param bounds 拖拽开始时量到的左右边界；null 表示调用方没给 getter，沿用旧的树左边界几何
+ * @param treeLeft 树容器左边界（视口坐标）
+ * @param clientX 指针横坐标（视口坐标）
+ * @returns 指针是否落在删除区内
+ */
+function isInsideDeleteZone(
+  enabled: boolean,
+  bounds: IEventDeleteZoneBounds | null,
+  treeLeft: number,
+  clientX: number,
+): boolean {
+  if (!enabled) return false;
+
+  if (bounds === null) return clientX < treeLeft - EVENT_DELETE_ZONE_MARGIN;
+
+  return clientX >= bounds.left && clientX < bounds.right - EVENT_DELETE_ZONE_MARGIN;
+}
 
 interface IEventDragState {
   /** 被拖动子树的根路径 */
@@ -234,14 +256,18 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   const autoScrollRef = useRef<number | undefined>(undefined);
   const keyMapRef = useRef<WeakMap<object, string>>(new WeakMap<object, string>());
   const keyCounterRef = useRef<IRowKeyCounter>({ next: 0 });
-  /** 上一帧是否在删除带内；只在值变化时上报 */
-  const deleteZoneRef = useRef(false);
-  /** 最新的删除带上报回调；卸载清理经 ref 读取，避免把整个 props 塞进依赖数组 */
-  const onDeleteZoneChangeRef = useRef(props.onDeleteZoneChange);
+  /** 叠加层此刻是否已上报为显示；只在值变化时上报 */
+  const deleteOverlayRef = useRef(false);
+  /** 本次拖拽有没有删除区；用来区分「调用方没给 getter」与「给了但返回 null」 */
+  const deleteZoneEnabledRef = useRef(false);
+  /** 拖拽开始时量到的删除区左右边界；移动过程中不再重测 */
+  const deleteBoundsRef = useRef<IEventDeleteZoneBounds | null>(null);
+  /** 最新的叠加层上报回调；卸载清理经 ref 读取，避免把整个 props 塞进依赖数组 */
+  const onDeleteOverlayChangeRef = useRef(props.onDeleteOverlayChange);
 
   useEffect((): void => {
-    onDeleteZoneChangeRef.current = props.onDeleteZoneChange;
-  }, [props.onDeleteZoneChange]);
+    onDeleteOverlayChangeRef.current = props.onDeleteOverlayChange;
+  }, [props.onDeleteOverlayChange]);
 
   // 折叠只影响渲染：命中的行保留，子孙行暂时不渲染
   const handleToggle = (path: string): void => {
@@ -305,30 +331,32 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     autoScrollRef.current = undefined;
   };
 
-  // 卸载时取消动画帧，并把删除带叠加层一并复位：只清 ref 会让父组件的虚线区一直挂着
+  // 卸载时取消动画帧，并把删除叠加层一并复位：只清 ref 会让父组件的虚线区一直挂着
   useEffect((): (() => void) => {
     return (): void => {
       const frame = autoScrollRef.current;
-      const wasInDeleteZone = deleteZoneRef.current;
+      const wasVisible = deleteOverlayRef.current;
 
       if (frame !== undefined) cancelAnimationFrame(frame);
       autoScrollRef.current = undefined;
       draggingRef.current = false;
-      deleteZoneRef.current = false;
+      deleteOverlayRef.current = false;
+      deleteZoneEnabledRef.current = false;
+      deleteBoundsRef.current = null;
 
-      if (wasInDeleteZone) onDeleteZoneChangeRef.current?.(false);
+      if (wasVisible) onDeleteOverlayChangeRef.current?.(false);
     };
   }, []);
 
   /**
-   * 同步「当前是否在删除带内」：只在新旧值不同时回调，避免每次指针移动都触发父组件重渲染
-   * @param active 指针当前是否在删除带内
+   * 同步叠加层是否显示：只在新旧值不同时回调，避免每次指针移动都触发父组件重渲染
+   * @param visible 叠加层是否应当显示
    */
-  const updateDeleteZone = (active: boolean): void => {
-    if (deleteZoneRef.current === active) return;
+  const updateDeleteOverlay = (visible: boolean): void => {
+    if (deleteOverlayRef.current === visible) return;
 
-    deleteZoneRef.current = active;
-    props.onDeleteZoneChange?.(active);
+    deleteOverlayRef.current = visible;
+    props.onDeleteOverlayChange?.(visible);
   };
 
   /**
@@ -354,7 +382,6 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
     if (typeof event.pointerId === 'number') container.setPointerCapture?.(event.pointerId);
 
-    updateDeleteZone(false);
     draggingRef.current = true;
     pointerClientYRef.current = event.clientY;
     setDrag({
@@ -366,6 +393,14 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       valid: hit.valid,
       cancelled: false,
     });
+
+    // 删除区在拖拽一开始量一次：拖动过程中侧栏宽度不变，重测只会引入抖动
+    const getBounds = props.getDeleteZoneBounds;
+    const bounds = getBounds === undefined ? null : getBounds();
+
+    deleteZoneEnabledRef.current = getBounds === undefined || bounds !== null;
+    deleteBoundsRef.current = bounds;
+    updateDeleteOverlay(deleteZoneEnabledRef.current);
     startAutoScroll();
   };
 
@@ -383,14 +418,12 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     pointerClientYRef.current = event.clientY;
 
     const rect = container.getBoundingClientRect();
-    const inBand = event.clientX < rect.left - EVENT_DELETE_ZONE_MARGIN;
+    const inZone = isInsideDeleteZone(deleteZoneEnabledRef.current, deleteBoundsRef.current, rect.left, event.clientX);
     const leftOfTree = event.clientX < rect.left;
     const outsideY = event.clientY < rect.top - DRAG_OUT_TOLERANCE || event.clientY > rect.bottom + DRAG_OUT_TOLERANCE;
 
-    updateDeleteZone(inBand);
-
-    // 带内直接短路成取消态：不算落点、不画插入线、不跑自动滚动；松手时 inBand 优先判删除，因此仍可删。
-    if (inBand || outsideY || leftOfTree) {
+    // 删除区内直接短路成取消态：不算落点、不画插入线、不跑自动滚动；松手时删除区优先判删除，因此仍可删。
+    if (inZone || outsideY || leftOfTree) {
       stopAutoScroll();
       setDrag({ ...drag, target: null, valid: false, cancelled: true });
       return;
@@ -410,8 +443,8 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     startAutoScroll();
   };
 
-  // 松手：先判带内删除（指针横坐标小于树容器左边界减留白），再判取消（带外左侧或上下越界），最后才是普通落点。
-  // 带内删除优先于取消：把积木拖到侧栏最上面的第一个分类处同样能删；带外取消优先，指针回到树内或带内时取消态会恢复。
+  // 松手：先按拖拽开始时量到的删除区判删除，再判取消（带外左侧或上下越界），最后才是普通落点。
+  // 删除区内删除优先于取消：把积木拖到调色板最上面的第一个分类处同样能删；带外取消优先，指针回到树内或删除区时取消态会恢复。
   // 删除只走既有的 props.onDeleteBlock（EventPanel.deleteBlock 会登记可撤销的删除），不另开写模型路径。
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>): void => {
     if (drag === undefined) return;
@@ -419,15 +452,19 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     const tree = treeRef.current;
     const treeRect = tree === null ? null : tree.getBoundingClientRect();
     const target = drag.target;
-    const inBand = treeRect !== null && event.clientX < treeRect.left - EVENT_DELETE_ZONE_MARGIN;
+    const inZone =
+      treeRect !== null &&
+      isInsideDeleteZone(deleteZoneEnabledRef.current, deleteBoundsRef.current, treeRect.left, event.clientX);
 
-    updateDeleteZone(false);
+    updateDeleteOverlay(false);
     stopAutoScroll();
     draggingRef.current = false;
+    deleteZoneEnabledRef.current = false;
+    deleteBoundsRef.current = null;
 
     setDrag(undefined);
 
-    if (inBand && props.onDeleteBlock !== undefined) {
+    if (inZone && props.onDeleteBlock !== undefined) {
       props.onDeleteBlock(drag.fromPath);
 
       return;
@@ -446,9 +483,11 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
   // 指针被系统取消：清掉视觉状态，不写模型
   const handlePointerCancel = (): void => {
-    updateDeleteZone(false);
+    updateDeleteOverlay(false);
     stopAutoScroll();
     draggingRef.current = false;
+    deleteZoneEnabledRef.current = false;
+    deleteBoundsRef.current = null;
     setDrag(undefined);
   };
 
