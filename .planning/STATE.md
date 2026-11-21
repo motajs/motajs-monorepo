@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v1.0
 current_phase: "06.1"
 current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 28
-status: Plan 28 完成（UAT 第四轮两条 G-06.1-20 / G-06.1-21：4px 只落在参数行、花括号与冒号退役；三条任务门禁与 src/event 全绿）。Phase 06.1 的 28 个计划已全部执行，等待 /gsd-verify-work 与第四轮人工复验
-stopped_at: Completed 06.1-28-PLAN.md
-last_updated: "2026-11-20T14:25:47.981Z"
-last_activity: 2026-11-20
-last_activity_desc: 06.1-21 完成，第三轮命名登记与契约改写落盘，两条自动门禁 pass，packages/** 零改动，用户已「可以执行」确认该批次
-state_head: 66a88ad627c9b452f1804b5a49576ac3a96bcbd0
+current_plan: 29
+status: Plan 29 完成（文档层：18 个新名字 + 7 项退役登记、R-12 / R-13 / R-14 三条决定落盘、UI-SPEC 与三个旧计划挂取代指针；用户「可以执行」逐条通过，零源码改动）。后续 06.1-30…06.1-33 待执行
+stopped_at: Completed 06.1-29-PLAN.md
+last_updated: "2026-11-21T09:06:08.022Z"
+last_activity: 2026-11-21
+last_activity_desc: 06.1-29 完成，第四轮补漏的命名登记与三条决定落盘，卡点经用户「可以执行」逐条确认，两条自动门禁 pass，packages/** 零改动
+state_head: 695e3809
 progress:
   total_phases: 15
   completed_phases: 3
   total_plans: 304
-  completed_plans: 302
+  completed_plans: 303
 milestone_name: editor-core 空壳 + editor-impl 重做
 ---
 
@@ -32,11 +32,11 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 ## Current Position
 
 Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 28
-Total Plans in Phase: 28
-Status: Plan 28 完成（UAT 第四轮两条：内边距搬到参数行、花括号与冒号退役）。Phase 06.1 的 28 个计划已全部执行，等待 `/gsd-verify-work` 与第四轮人工复验
-Next step: 汇报 06.1-28 执行结果；计划全部完成，等用户运行 `/gsd-verify-work` 并做第四轮浏览器复验
-Last activity: 2026-11-20 — 06.1-28 完成，参数行内边距 + 花括号退役 + 四条锁与四份文档回写，三条任务门禁 pass
+Current Plan: 29
+Total Plans in Phase: 33
+Status: Plan 29 完成（文档层：18 个新名字 + 7 项退役、R-12 / R-13 / R-14 落盘、五处取代指针；用户已「可以执行」逐条确认）。下一步按序执行 06.1-30…06.1-33
+Next step: 汇报 06.1-29 执行结果并简报 06.1-30（同 id 点击彻底空操作）；经用户批准后开工
+Last activity: 2026-11-21 — 06.1-29 完成，命名登记 + 三条决定 + 取代指针 + 决策卡点，两条门禁 pass，零源码改动
 
 Progress: [██████░░░░] 55%
 
@@ -295,6 +295,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | Phase 06.1 P26 | 18min | 2 tasks | 2 files |
 | Phase 06.1 P27 | 15 | 3 tasks | 4 files |
 | Phase 06.1 P28 | 20m | 3 tasks | 10 files |
+| Phase 06.1 P29 | ~30m | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -812,6 +813,10 @@ Recent decisions affecting current work:
 - [Phase 06.1]: 06.1-27：分组标题现行预期统一为约 20px；历史 24px 行保留原文并加取代指针，VERIFICATION 计分 43/48、VALIDATION 73 行
 - [Phase 06.1]: 4px 纵向内边距只加在 .eevent-block-param-row；多行参数之间 4+4=8px 是明确接受的代价
 - [Phase 06.1]: .eevent-value-brace 先登记退役，再删组件 span 与 CSS 规则
+- [Phase 06.1]: R-12：事件列表再次点击当前事件一律空操作（不弹三态、不重读、脏状态保留），强制重读只留在 EventPanel.retryLoad
+- [Phase 06.1]: R-13：侧栏宽度只由鼠标手柄调整，方向键与焦点环退役（role 与 aria-valuenow/min/max 保留）
+- [Phase 06.1]: R-14：删除区 = 调色板视图区右侧让出 24，叠加层从拖拽开始即显示；选项 A——侧栏不在积木列表视图时整条删除区停用
+- [Phase 06.1]: 06.1-29：18 个新名字与 7 项退役经用户「可以执行」逐条确认，无改名、无保留旧名；退役状态留待 06.1-33 回填
 
 ### Pending Todos
 
