@@ -468,8 +468,9 @@ describe('正文读取失败重试', () => {
     await start(harness);
     harness.panel.setParam('0', 'name', 'hero');
 
+    // 进入错误态用的是强制重读（R-12：普通点击不再触发重读）
     await act(async (): Promise<void> => {
-      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+      harness.panel.retryLoad();
     });
 
     await act(async (): Promise<void> => {
@@ -524,6 +525,7 @@ function countEventSetCalls(port: IFakeEventSetPort): IEventSetCallCounters {
 }
 
 describe('再次打开当前事件', () => {
+  // 这一组锁两件事：同 id 的普通点击一律是空操作；强制重读（retryLoad）仍然先走三态
   // 没有改动时再点当前事件：不弹窗、不重读、状态不变
   it('没有改动时再次点击当前事件不重读', async () => {
     const harness = createHarness({ records: [createRecord('custom-1', 'on-enter')] });
@@ -543,8 +545,8 @@ describe('再次打开当前事件', () => {
     expect(harness.panel['store'].state.dirty).toBe(false);
   });
 
-  // 有改动时先弹三态；取消后不重读，树与脏状态保持原样
-  it('有改动时先弹三态、取消后一切不变', async () => {
+  // 有改动时再点当前事件仍然是空操作：不弹三态、不重读、脏状态与改动都原样保留
+  it('有改动时再次点击当前事件仍然什么都不发生', async () => {
     const harness = createHarness({
       records: [createRecord('custom-1', 'on-enter', [paramBlock('data.variable', 'name', '')])],
     });
@@ -559,20 +561,15 @@ describe('再次打开当前事件', () => {
       fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
     });
 
-    expect(screen.queryByTestId('event-switch-dialog')).not.toBeNull();
-
-    await act(async (): Promise<void> => {
-      fireEvent.click(screen.getByTestId('event-switch-cancel'));
-    });
-
+    expect(screen.queryByTestId('event-switch-dialog')).toBeNull();
+    expect(harness.panel['store'].state.switchDialog.open).toBe(false);
     expect(counters.reads).toBe(1);
     expect(harness.panel['store'].state.dirty).toBe(true);
     expect(harness.panel['store'].state.rows[0]?.node.params.name).toBe('hero');
-    expect(screen.queryByTestId('event-switch-dialog')).toBeNull();
   });
 
-  // 放弃后按磁盘内容重读一次，脏状态归零，改动消失
-  it('放弃后重读且脏状态归零', async () => {
+  // 强制重读：有改动时先弹三态，放弃后按磁盘内容重读一次，脏状态归零，改动消失
+  it('强制重读时先弹三态、放弃后按磁盘内容重读', async () => {
     const harness = createHarness({
       records: [createRecord('custom-1', 'on-enter', [paramBlock('data.variable', 'name', '')])],
     });
@@ -582,8 +579,10 @@ describe('再次打开当前事件', () => {
     harness.panel.setParam('0', 'name', 'hero');
 
     await act(async (): Promise<void> => {
-      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+      harness.panel.retryLoad();
     });
+
+    expect(screen.queryByTestId('event-switch-dialog')).not.toBeNull();
 
     await act(async (): Promise<void> => {
       fireEvent.click(screen.getByTestId('event-switch-discard'));
@@ -594,8 +593,8 @@ describe('再次打开当前事件', () => {
     expect(harness.panel['store'].state.rows[0]?.node.params.name).toBe('');
   });
 
-  // 保存后先写回一次再重读一次，脏状态归零
-  it('保存后先写回再重读', async () => {
+  // 强制重读：有改动时先弹三态，保存后先写回一次再重读一次，脏状态归零
+  it('强制重读时保存后先写回再重读', async () => {
     const harness = createHarness({
       records: [createRecord('custom-1', 'on-enter', [paramBlock('data.variable', 'name', '')])],
     });
@@ -605,7 +604,7 @@ describe('再次打开当前事件', () => {
     harness.panel.setParam('0', 'name', 'hero');
 
     await act(async (): Promise<void> => {
-      fireEvent.click(screen.getByTestId('event-list-item-custom-1'));
+      harness.panel.retryLoad();
     });
 
     await act(async (): Promise<void> => {
