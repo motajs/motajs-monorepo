@@ -327,11 +327,10 @@ export interface IEventSlotRect {
   readonly bottom: number;
 }
 
-// 删除区的横向边界：纵向不设限，因为调色板本身就是整列
 export interface IEventDeleteZoneBounds {
-  /** 删除区左边界（视口坐标，未扣安全留白） */
+  /** 删除区左边界（视口坐标，未扣安全留白）；只关心横向，纵向覆盖整列 */
   readonly left: number;
-  /** 删除区右边界（视口坐标，未扣安全留白） */
+  /** 删除区右边界（视口坐标，未扣安全留白）；只关心横向，纵向覆盖整列 */
   readonly right: number;
 }
 
