@@ -429,6 +429,41 @@ describe('删除积木的二次确认', () => {
     expect(screen.queryByTestId('event-block-delete-zone')).toBeNull();
   });
 
+  // WR-02 / R-14 反向锁：调色板拖的是模板，没有可删对象——拖到删除区内也不显示叠加层、不插入、不改树
+  it('调色板拖拽不显示删除叠加层、也不插入', async () => {
+    await createHarness(fixtureWithChildren());
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '1.0', height: 24 },
+    ]);
+
+    fireEvent.click(screen.getByTestId('event-activity-toggle-palette'));
+
+    const item = screen.getByTestId('event-palette-item-data.text');
+    const before = screen.queryAllByTestId(/^event-block-row-/).length;
+
+    // clientX = -40 落在调色板视图区（-220..0）内，也落在树内拖拽的删除区里
+    fireEvent.pointerDown(item, { clientY: 40, clientX: 0, pointerId: 1 });
+
+    // 先证明这次调色板拖拽真的在进行：指针在树内（20）时外部插入线会出现
+    fireEvent.pointerMove(item, { clientY: 40, clientX: 20, pointerId: 1 });
+
+    expect(screen.queryAllByTestId('event-block-insert')).toHaveLength(1);
+
+    // 再移进调色板 / 删除区：resolveTarget 因指针在树左侧而返回 null，插入线消失，叠加层始终不出现
+    fireEvent.pointerMove(item, { clientY: 40, clientX: -40, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-delete-zone')).toBeNull();
+    expect(screen.queryAllByTestId('event-block-insert')).toHaveLength(0);
+
+    fireEvent.pointerUp(item, { clientY: 40, clientX: -40, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-delete-zone')).toBeNull();
+    expect(screen.queryAllByTestId('event-block-insert')).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^event-block-row-/).length).toBe(before);
+  });
+
   // 拖拽入口同样经过确认点：拖到调色板删除区松手先弹窗，确认后子树才消失
   it('拖到删除区松手同样会先弹确认', async () => {
     await createHarness(fixtureWithChildren());
