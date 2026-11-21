@@ -109,7 +109,8 @@ function makeDomRectOf(left: number, right: number, top: number, bottom: number)
 }
 
 /**
- * 按行布局给树容器、每行与调色板视图区造矩形；树容器左边界固定为 0，调色板视图区是 -220 到 0
+ * 按行布局给树容器、每行、侧栏宿主与调色板视图区造矩形；树容器左边界固定为 0，
+ * 侧栏宿主是 -260 到 0（活动栏 40 + 视图区 220），调色板视图区是 -220 到 0
  * @param layout 行路径与高度
  */
 function stubRects(layout: readonly IRowLayout[]): void {
@@ -128,6 +129,9 @@ function stubRects(layout: readonly IRowLayout[]): void {
     const testId = this.getAttribute('data-test-id') ?? '';
 
     if (testId === 'event-block-tree') return makeDomRect(0, containerBottom);
+
+    // 侧栏宿主 = 活动栏 40px + 视图区 220px：左侧比视图区多 40，右侧与视图区同沿
+    if (testId === 'event-sidebar-host') return makeDomRectOf(-260, 0, 0, containerBottom);
 
     // 调色板视图区：活动栏占左侧 40px，因此视图区是 -220 到 0；删除区再让出右侧 24px
     if (testId === 'event-sidebar-view') return makeDomRectOf(-220, 0, 0, containerBottom);
@@ -409,7 +413,12 @@ describe('删除积木的二次确认', () => {
 
     fireEvent.pointerDown(handle, { clientY: 40, clientX: 0, pointerId: 1 });
 
-    expect(screen.queryByTestId('event-block-delete-zone')).not.toBeNull();
+    const zone = screen.getByTestId('event-block-delete-zone') as HTMLElement;
+
+    // 叠加层相对宿主定位：左沿 = 视图区左沿（宿主左侧 40px 活动栏被排除 ≈ bounds.left - host.left = 40）；
+    // 右沿 = 宿主右沿 -（视图区右沿 - 24）。写死 40 / 24，公式漏扣留白或把左右写反都会变红
+    expect(zone.style.left).toBe('40px');
+    expect(zone.style.right).toBe('24px');
 
     fireEvent.pointerMove(handle, { clientY: 40, clientX: 20, pointerId: 1 });
 
