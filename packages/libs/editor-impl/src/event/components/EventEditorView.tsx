@@ -474,7 +474,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   };
 
   // 算出此刻有没有删除区、左右到哪：侧栏没在显示积木调色板时返回 null（整个删除区停用）；
-  // 面板没注入 getter 时量侧栏宿主，等价于旧的内置调色板宽度范围（第三方侧栏同样适用）
+  // 面板没注入 getter 时按侧栏宿主的左右边界判定（左侧以宿主左沿为界，比旧的半平面更窄，面板之外一律取消）
   const resolveDeleteZoneBounds = (): IEventDeleteZoneBounds | null => {
     if (props.paletteViewActive === false) return null;
 

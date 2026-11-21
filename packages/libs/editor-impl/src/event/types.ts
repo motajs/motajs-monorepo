@@ -1110,7 +1110,8 @@ export interface IEventEditorViewProps {
   readonly paletteViewActive?: boolean;
 
   /**
-   * 面板注入的删除区左右边界（视口坐标，未扣安全留白）；缺省时编辑组件自己量侧栏宿主
+   * 面板注入的删除区左右边界（视口坐标，未扣安全留白）；缺省时编辑组件按侧栏宿主的左右边界判定
+   * （左侧以宿主左沿为界，比旧的半平面更窄，面板之外一律取消）
    * @returns 删除区边界；null 表示本次没有删除区
    */
   getDeleteZoneBounds?: () => IEventDeleteZoneBounds | null;
