@@ -387,15 +387,16 @@ describe('屏障与跨事件守卫', () => {
     expect(textValues(panel)).toEqual(before);
   });
 
-  // 同 id 放弃重读后，被丢弃的旧树不能被撤销复原
-  it('同 id 放弃重读后旧树不能被撤销复原', async () => {
+  // 同 id 强制重读（retryLoad）后，被丢弃的旧树不能被撤销复原
+  // 普通点击当前事件已经不会重读（R-12），所以屏障只能从强制路径验证
+  it('同 id 强制重读后旧树不能被撤销复原', async () => {
     const { panel, system } = await createHarness([createRecord('event-a', [variableBlock('')])]);
 
     panel.setParam('0', 'name', 'edited');
 
     expect(currentRows(panel)[0].node.params.name).toBe('edited');
 
-    const reopening = panel.openEvent('event-a');
+    const reopening = panel.retryLoad();
 
     await panel.resolveSwitch(PanelCloseChoice.Discard);
     await reopening;
