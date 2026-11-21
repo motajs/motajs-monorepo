@@ -365,7 +365,8 @@
 }
 
 /* 拖宽手柄：命中热区是手柄本体 8px（整块都落在视图的 overflow: hidden 之内，不会被裁掉），
-   可见的 4px 分隔条由伪元素画在热区右缘；宽度夹取只在 JS 里做，这里不写 min-width / max-width */
+   可见的 4px 分隔条由伪元素画在热区右缘；宽度夹取只在 JS 里做，这里不写 min-width / max-width。
+   手柄只响应指针拖动，没有键盘调整，因此也不再需要焦点环（R-13） */
 .eevent-sidebar-resize {
   position: absolute;
   top: 0;
@@ -384,11 +385,6 @@
   height: 100%;
   content: '';
   background: var(--eevent-separator, var(--editor-border, #d0d7de));
-}
-
-.eevent-sidebar-resize:focus-visible {
-  outline: 2px solid var(--editor-accent, #1677ff);
-  outline-offset: -2px;
 }
 
 .eevent-list-header {

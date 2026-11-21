@@ -212,6 +212,11 @@ describe('事件编辑器视觉契约', () => {
     expect(bar).toContain('var(--eevent-separator');
   });
 
+  // R-13 / G-06.1-24：手柄不再可聚焦，焦点环规则随之退役；有人加回去就变红
+  it('退役的手柄焦点环零残留', () => {
+    expect(eventCss).not.toContain('eevent-sidebar-resize:focus-visible');
+  });
+
   // 行内值槽格：与参数格同一条左竖线，且可收缩不撑破参数区
   it('.eevent-block-value-cell 有左竖线且可收缩', () => {
     const body = readRuleBody('.eevent-block-value-cell');
