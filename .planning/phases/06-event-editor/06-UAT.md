@@ -1,5 +1,5 @@
 ---
-status: partial
+status: complete
 phase: 06-event-editor
 source: 06-01…06-23 SUMMARYs + 06-VERIFICATION.md human_verification
 started: 2026-11-16T00:00:00Z
@@ -45,9 +45,13 @@ blocked: 0
 
 ## Gaps
 
+> 2026-11-21 关闭：用户在新界面下按 Test 27–31 逐条复验原 5 项 UAT，全部通过；G-06-1 结案。
+
 - gap_id: G-06-1
   truth: "事件编辑器界面符合用户确认的视觉形式：块底色覆盖整块矩形、类型格自动变宽、参数区有底色、类型格与块之间分隔线明显、每个块之间都有分隔线、子块提示与子块一起缩进、子块左侧有竖线、事件结尾与每个 body 结尾都有可拖入空行、左侧为积木分类侧栏、代码/坐标双击编辑、body 使用父块底色。"
-  status: failed
+  status: resolved
+  resolved_at: 2026-11-21
+  resolved_by: "06.1 视觉重做；原 5 项 UAT 在 06.1-UAT.md Test 27–31 逐条复验通过"
   reason: "User reported: 操作逻辑没看懂；界面不像 Blockly 简单易懂；底色、分隔线、子块包裹、布局、入口等都需要按新的视觉形式重做。"
   severity: major
   test: 1
