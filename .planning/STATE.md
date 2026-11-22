@@ -1,18 +1,18 @@
 ---
 gsd_state_version: "1.0"
 milestone: v1.0
-current_phase: "06.1"
-current_phase_name: 事件编辑器视觉重做 (INSERTED)
-current_plan: 33
-status: Plan 32 完成（R-14 落地：删除区只等于积木调色板视图区、右侧让出 24px，叠加层从拖拽一开始就显示，侧栏不是积木列表视图时整条停用；src/event 22 files / 462 tests 绿）。后续 06.1-33 待执行
-stopped_at: Completed 06.1-33-PLAN.md（第五轮台账回写完成，等待人工复验）
-last_updated: "2026-11-21T11:43:59.605Z"
-last_activity: 2026-11-21
-last_activity_desc: 06.1-32 完成，删除区改成调色板那一列（活动栏不可删、右 24px 安全区）、叠加层整场可见、事件列表视图下拖左一律取消，src/event 462 tests 绿、typecheck 与四条 core 门禁 exit 0
-state_head: 6f2fff50d4bb56d9ca8f63b7bf09b17d126ade8d
+current_phase: 6
+current_phase_name: 事件编辑器
+current_plan: Not started
+status: planning
+stopped_at: Phase 6.1 complete, ready to plan Phase 6
+last_updated: "2026-11-22T13:33:38.001Z"
+last_activity: 2026-11-22
+last_activity_desc: Phase 6.1 complete, transitioned to Phase 6
+state_head: aeb456b8cca19465f3a6ed62d1c89f078bf83bc5
 progress:
   total_phases: 15
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 309
   completed_plans: 307
 milestone_name: editor-core 空壳 + editor-impl 重做
@@ -31,12 +31,12 @@ See: .planning/PROJECT.md (updated 2026-10-09)
 
 ## Current Position
 
-Phase: 06.1 (事件编辑器视觉重做 (INSERTED)) — EXECUTING
-Current Plan: 33
+Phase: 6 — 事件编辑器
+Current Plan: Not started
 Total Plans in Phase: 33
-Status: Plan 32 完成（删除区 = 积木调色板视图区 − 右 24px；叠加层从拖拽开始就在、松手收起；侧栏不是积木列表视图时整条停用；单独内嵌 `BlockTree` 与第三方嵌入保留旧几何）。下一步执行 06.1-33
+Status: Ready to plan
 Next step: 汇报 06.1-32 执行结果并简报 06.1-33；经用户批准后开工
-Last activity: 2026-11-21 — 06.1-30 完成，同 id 点击空操作 + 四条用例迁移 + 屏障迁移，src/event 457 tests 绿、typecheck 与四条 core 门禁 exit 0
+Last activity: 2026-11-22 — Phase 6.1 complete, transitioned to Phase 6
 
 Progress: [██████░░░░] 55%
 
@@ -62,7 +62,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 
 **Velocity:**
 
-- Total plans completed: 151 (this milestone)
+- Total plans completed: 184 (this milestone)
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -85,6 +85,7 @@ I / J / K 三组人工验收清单已写入 `04.4.1-18-SUMMARY.md`；用户 2026
 | 5 | 13 | - | - |
 | 04.3 | 25 | - | - |
 | 04.2 | 23 | - | - |
+| 6.1 | 33 | - | - |
 
 **Recent Trend:**
 
@@ -880,6 +881,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-11-21T11:43:56.989Z
-Stopped at: Completed 06.1-33-PLAN.md（第五轮台账回写完成，等待人工复验）
+Stopped at: Phase 6.1 complete, ready to plan Phase 6
 Resume file: None
 Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
