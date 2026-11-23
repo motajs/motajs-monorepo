@@ -5,14 +5,14 @@ current_phase: 6
 current_phase_name: 事件编辑器
 current_plan: Not started
 status: planning
-stopped_at: Phase 6.1 complete, ready to plan Phase 6
-last_updated: "2026-11-22T13:33:38.001Z"
+stopped_at: Phase 6.2 context gathered
+last_updated: "2026-11-23T14:31:24.437Z"
 last_activity: 2026-11-22
 last_activity_desc: Phase 6.1 complete, transitioned to Phase 6
-state_head: aeb456b8cca19465f3a6ed62d1c89f078bf83bc5
+state_head: 2de453053f70724649daccb64def9ed5d36064e0
 progress:
-  total_phases: 15
-  completed_phases: 4
+  total_phases: 16
+  completed_phases: 14
   total_plans: 309
   completed_plans: 307
 milestone_name: editor-core 空壳 + editor-impl 重做
@@ -27,7 +27,7 @@ Total Phases: 9
 See: .planning/PROJECT.md (updated 2026-10-09)
 
 **Core value:** 把编辑器内核与引擎细节彻底解耦——`editor-core` 只给接口、`editor-impl` 写默认实现，让新旧引擎共用同一套编辑能力，第三方可高自由度定制。
-**Current focus:** Phase 06.1 — 事件编辑器视觉重做 (INSERTED)
+**Current focus:** Phase 06.2 — 事件编辑器细节调整与定型 (INSERTED)
 
 ## Current Position
 
@@ -35,7 +35,7 @@ Phase: 6 — 事件编辑器
 Current Plan: Not started
 Total Plans in Phase: 33
 Status: Ready to plan
-Next step: 汇报 06.1-32 执行结果并简报 06.1-33；经用户批准后开工
+Next step: /gsd-plan-phase 6.2（先出接口与命名计划）
 Last activity: 2026-11-22 — Phase 6.1 complete, transitioned to Phase 6
 
 Progress: [██████░░░░] 55%
@@ -869,6 +869,7 @@ Recent decisions affecting current work:
 - Phase 04.4.1 inserted after Phase 04.4: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (URGENT)
 - Phase 05.1 inserted after Phase 5: 代码编辑 UAT 修复：片段跳转并选中、主题跟随外壳、开发宿主外部修改入口 (URGENT)
 - Phase 06.1 inserted after Phase 6: 事件编辑器视觉重做 (URGENT)
+- Phase 6.2 inserted after Phase 6.1: 事件编辑器细节调整与定型 (URGENT)
 
 ## Deferred Items
 
@@ -880,7 +881,7 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-11-21T11:43:56.989Z
-Stopped at: Phase 6.1 complete, ready to plan Phase 6
-Resume file: None
-Next action: 汇报 06.1-16 完成情况并简报 06.1-17-PLAN.md，等用户批准后执行 Plan 17
+Last session: 2026-11-23T12:36:58.371Z
+Stopped at: Phase 6.2 context gathered
+Resume file: .planning/phases/06.2-event-polish/06.2-CONTEXT.md
+Next action: /gsd-plan-phase 6.2（先出接口与命名计划）

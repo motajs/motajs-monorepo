@@ -1049,6 +1049,16 @@ Plans:
 
 - [x] 06.1-28-PLAN.md — 上下 4px 搬到参数行、花括号与冒号退役、四份文档回写（G-06.1-20 / G-06.1-21）
 
+### Phase 06.2: 事件编辑器细节调整与定型 (INSERTED)
+
+**Goal**: 对事件编辑器做细节层面的调整（包括但不限于参数视觉效果、细节交互逻辑），并把事件编辑器基本定型。**具体范围在 discuss-phase 中确定**。
+**Requirements**: TBD（讨论后确认）
+**Depends on**: Phase 6.1
+**Plans**: 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 6.2 to break down)
+
 ### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
 
 **Goal**: 把地图编辑器遗留的细节问题收口并完成阶段收尾。**具体范围在 discuss-phase 中确定**；已知线索见 `04.1-UAT.md` 末尾的未验收项、`04.1-31-SUMMARY.md` 的「未验收」表与 `04.1-map-render-layout/deferred-items.md`。
@@ -1095,7 +1105,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 → 4.2 → 4.3 → 5 → 6 → 6.1
+Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 → 4.2 → 4.3 → 5 → 6 → 6.1 → 6.2
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -1114,6 +1124,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
 | 6. 事件编辑器 | 23/23 | In Progress|  |
 | 6.1. 事件编辑器视觉重做 (INSERTED) | 33/33 | Complete    | 2026-11-22 |
+| 6.2. 事件编辑器细节调整与定型 (INSERTED) | 0/0 | Not planned |  |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 
