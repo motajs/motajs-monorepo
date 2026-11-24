@@ -5,7 +5,7 @@ export class TextParam implements ITextParam {
   readonly kind: BlockParamKind.Text = BlockParamKind.Text;
 
   /** 固定文字不占事件数据下标 */
-  readonly mutable: false = false;
+  readonly mutable = false as const;
 
   /** 固定文字内容 */
   readonly text: string;

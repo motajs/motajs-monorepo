@@ -6,13 +6,6 @@ import { IAssetPickerOpener, ICopyCapability, IPointSelectOpener } from '../reac
 // 事件编辑器的域类型：中立树、积木注册表、事件集端口、双向转译器、只读查询面、注入能力、
 // 面板视图状态、撤销载荷与各组件入参。本文件只做声明，不含任何函数体或运行时逻辑。
 
-export const enum EventSlotKind {
-  /** 值槽里是结构化子块 */
-  Blocks,
-  /** 值槽里是手写 JS 原文 */
-  Code,
-}
-
 export const enum BlockParamKind {
   /** 不变参数：一段固定文字，颜色可配，缺省跟随主题文字色；不进事件数据 */
   Text,
@@ -120,70 +113,42 @@ export const enum EventUndoType {
 export const enum EventSearchAnchorKind {
   /** 插入到选中行之后、与选中行同深度；无选中时追加根末尾 */
   AfterRow,
-  /** 插入到指定 body 的末尾 */
+  /** 插入到指定子块参数的末尾 */
   BodyEnd,
-  /** 插入到指定值槽里 */
-  ValueSlot,
 }
 
 export const enum EventVisualNodeKind {
   /** 视觉树里的一个积木块 */
   Block,
-  /** 视觉树里的具名子块区 */
+  /** 视觉树里的子块参数区 */
   Body,
   /** 视觉树里的一条插入行 */
   Slot,
-  /** 视觉树里的一个值槽 */
-  ValueSlot,
 }
 
-export const enum EventLayoutItemKind {
-  /** 一个标量参数 */
+export const enum EventVisualCellKind {
+  /** 一个参数控件格 */
   Param,
-  /** 一个具名子事件区 */
-  Body,
-  /** 一个值槽 */
-  Value,
+  /** 一段固定文字格 */
+  Text,
+  /** 一条竖向分隔线格 */
+  Divider,
 }
 
 /**
- * 行路径字符串：从根到某个节点的段链，段之间用 `.` 分隔。
- * 数字段表示在「合并 body 序列」（父节点的全部具名子块按 schema 顺序拼成的一条序列）或值槽数组里的下标。
- * 值槽段写成 `#<转义后的值槽 id>`，表示进入该节点的具名值槽；其后必须紧跟一个数字段表示槽内子块下标。
- * 示例：`0`、`0.1`、`0#value.0`、`0#value.0#inner.1`。
- * 值槽 id 写入路径前按 `%` → `%25`、`#` → `%23`、`.` → `%2E` 转义，因此路径可以按 `.` 与 `#` 无歧义拆分。
- * 值槽段只能作为非首段出现，且只能进入 `EventSlotKind.Blocks` 的槽。
+ * 行路径字符串：从根到某个节点的纯整数下标链，段之间用 `.` 分隔。
+ * 每一段都是该节点在父容器的参数数组或子块数组里的下标；根节点直接用根数组下标。
+ * 示例：`0`、`0.1`、`0.1.2`。
  */
 export type EventBlockPath = string;
-
-/** 值槽的两态联合：结构化子块或手写 JS；模型层解析时先把两态并存归一为 Code */
-export type IEventSlot = IEventSlotOfBlocks | IEventSlotOfCode;
 
 export interface IEventBlockNode {
   /** 注册表里的块类型 id */
   readonly type: string;
-  /** 标量参数；键是 schema 声明的参数 id */
-  readonly params: Readonly<Record<string, unknown>>;
-  /** 具名子块；键是 schema 声明的 body id */
-  readonly bodies: Readonly<Record<string, readonly IEventBlockNode[]>>;
-  /** 具名值槽；键是 schema 声明的值槽 id */
-  readonly values: Readonly<Record<string, IEventSlot>>;
+  /** 按顺序存放的可变参数值；可选参数缺值就是 undefined 空位；子块参数的值是节点数组 */
+  readonly params: readonly unknown[];
   /** 未注册块的原样载荷；存在时只允许移动 / 删除，不允许改参数 */
   readonly raw?: unknown;
-}
-
-export interface IEventSlotOfBlocks {
-  /** 槽状态判别键：结构化子块 */
-  readonly kind: EventSlotKind.Blocks;
-  /** 槽里的子块数组 */
-  readonly blocks: readonly IEventBlockNode[];
-}
-
-export interface IEventSlotOfCode {
-  /** 槽状态判别键：手写 JS 原文 */
-  readonly kind: EventSlotKind.Code;
-  /** 手写 JS 原文；不透明叶子，只保留原文、绝不反向解析 */
-  readonly code: string;
 }
 
 export interface INeutralEvent {
@@ -204,7 +169,7 @@ export interface IEventFlattenedRow {
   readonly path: EventBlockPath;
   /** 父行的路径；根行为 null */
   readonly parentPath: EventBlockPath | null;
-  /** 在父 body（或根数组）里的下标 */
+  /** 在父容器（或根数组）里的下标 */
   readonly indexInParent: number;
 }
 
@@ -227,50 +192,39 @@ export interface IEventVisualSlot extends IEventSlotTarget {
 export interface IEventVisualBody {
   /** 节点判别键：子块区 */
   readonly kind: EventVisualNodeKind.Body;
-  /** body id，对应 schema 声明的 body */
+  /** 子块参数标识 */
   readonly bodyId: string;
-  /** body 显示文案 */
+  /** 子块显示文案 */
   readonly label: string;
-  /** 该 body 的嵌套深度 */
+  /** 该子块区的嵌套深度 */
   readonly depth: number;
-  /** 该 body 里的块 */
+  /** 该子块区里的块 */
   readonly blocks: readonly IEventVisualBlock[];
-  /** 该 body 末尾的插入行 */
+  /** 该子块区末尾的插入行 */
   readonly slot: IEventVisualSlot;
 }
 
-export interface IEventVisualValueSlot {
-  /** 节点判别键：值槽 */
-  readonly kind: EventVisualNodeKind.ValueSlot;
-  /** 值槽 id，对应 schema 声明的值槽 */
-  readonly slotId: string;
-  /** 值槽显示文案 */
-  readonly label: string;
-  /** 该值槽的嵌套深度 */
-  readonly depth: number;
-  /** 当前值槽内容；未设置时为 undefined */
-  readonly slot: IEventSlot | undefined;
-  /** 结构化值槽里的块；代码或空槽时为空数组 */
-  readonly blocks: readonly IEventVisualBlock[];
-}
-
 export interface IEventVisualFlowCell {
-  /** 格子种类：参数格或值槽格 */
-  readonly kind: EventLayoutItemKind.Param | EventLayoutItemKind.Value;
-  /** 参数说明书；`Param` 格存在 */
-  readonly param?: IEventBlockParamSchema;
-  /** 值槽 id；`Value` 格存在 */
-  readonly slotId?: string;
-  /** 值槽显示文案；`Value` 格存在 */
-  readonly label?: string;
-  /** 该格是否另起一行；`Param` 格透传参数的 breakBefore */
-  readonly breakBefore?: boolean;
+  /** 格子种类：参数控件 / 固定文字 / 竖向分隔线 */
+  readonly kind: EventVisualCellKind;
+  /** 该格对应的参数实例；`Param` 格存在 */
+  readonly param?: IEventBlockParam;
+  /** 该格要显示的文字；`Text` 格存在 */
+  readonly text?: string;
+  /** 文字颜色；缺省时渲染端用主题文字色 */
+  readonly textColor?: string;
+  /** 分割线左外边距；`Divider` 格存在 */
+  readonly marginLeft?: number;
+  /** 分割线右外边距；`Divider` 格存在 */
+  readonly marginRight?: number;
 }
 
 export interface IEventVisualFlowLine {
   /** 该行的横向格；子事件行是空数组 */
   readonly cells: readonly IEventVisualFlowCell[];
-  /** 子事件行携带的 body；参数 / 值槽行没有 */
+  /** 本行前是否画一条横向分隔线 */
+  readonly separator: boolean;
+  /** 子事件行携带的子块区；参数行没有 */
   readonly body?: IEventVisualBody;
 }
 
@@ -283,19 +237,17 @@ export interface IEventVisualBlock {
   readonly depth: number;
   /** 父块路径；根块为 null */
   readonly parentPath: EventBlockPath | null;
-  /** 该块所在 body；根块为 null */
+  /** 该块所在子块参数；根块为 null */
   readonly bodyId: string | null;
-  /** 在父 body 或根数组里的下标 */
+  /** 在父容器或根数组里的下标 */
   readonly indexInParent: number;
   /** 该块对应的中立节点 */
   readonly node: IEventBlockNode;
   /** 该块的 schema；未注册时为 null */
   readonly schema: IEventBlockSchema | null;
-  /** 按 schema 的 layout 编译出的块内流水线 */
+  /** 按参数定义顺序编译出的块内流水线 */
   readonly flow: readonly IEventVisualFlowLine[];
-  /** 该块的值槽 */
-  readonly values: readonly IEventVisualValueSlot[];
-  /** 该块的具名子块区 */
+  /** 该块的子块参数区 */
   readonly bodies: readonly IEventVisualBody[];
 }
 
@@ -365,14 +317,163 @@ export interface ITextParam extends IEventBlockParam {
   readonly textColor?: string;
 }
 
+export interface IDividerParam extends IEventBlockParam {
+  /** 参数类型标签：竖向分隔线 */
+  readonly kind: BlockParamKind.Divider;
+  /** 竖向分隔线不占事件数据下标 */
+  readonly mutable: false;
+  /** 左外边距 */
+  readonly marginLeft?: number;
+  /** 右外边距 */
+  readonly marginRight?: number;
+}
+
+export interface ILineBreakParam extends IEventBlockParam {
+  /** 参数类型标签：强制后续参数换行 */
+  readonly kind: BlockParamKind.LineBreak;
+  /** 换行不占事件数据下标 */
+  readonly mutable: false;
+}
+
+export interface IInputParam extends IEventBlockParam {
+  /** 参数类型标签：单行输入 */
+  readonly kind: BlockParamKind.Input;
+  /** 单行输入占事件数据下标 */
+  readonly mutable: true;
+  /** 控件宽度（像素） */
+  readonly width?: number;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: string;
+}
+
+export interface IMultiLineInputParam extends IEventBlockParam {
+  /** 参数类型标签：多行输入 */
+  readonly kind: BlockParamKind.MultiLineInput;
+  /** 多行输入占事件数据下标 */
+  readonly mutable: true;
+  /** 控件宽度（像素） */
+  readonly width?: number;
+  /** 最高显示行数 */
+  readonly maxLines?: number;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: string;
+}
+
+export interface ICodeParam extends IEventBlockParam {
+  /** 参数类型标签：单行代码 */
+  readonly kind: BlockParamKind.Code;
+  /** 单行代码占事件数据下标 */
+  readonly mutable: true;
+  /** 控件宽度（像素） */
+  readonly width?: number;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: string;
+}
+
+export interface IMultiLineCodeParam extends IEventBlockParam {
+  /** 参数类型标签：多行代码 */
+  readonly kind: BlockParamKind.MultiLineCode;
+  /** 多行代码占事件数据下标 */
+  readonly mutable: true;
+  /** 控件宽度（像素） */
+  readonly width?: number;
+  /** 最高显示行数 */
+  readonly maxLines?: number;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: string;
+}
+
+export interface ICheckboxParam extends IEventBlockParam {
+  /** 参数类型标签：复选框 */
+  readonly kind: BlockParamKind.Checkbox;
+  /** 复选框占事件数据下标 */
+  readonly mutable: true;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: boolean;
+}
+
+export interface IColorParam extends IEventBlockParam {
+  /** 参数类型标签：调色板 */
+  readonly kind: BlockParamKind.Color;
+  /** 调色板占事件数据下标 */
+  readonly mutable: true;
+  /** 控件宽度（像素） */
+  readonly width?: number;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: string;
+}
+
+export interface ISelectParam extends IEventBlockParam {
+  /** 参数类型标签：单选 */
+  readonly kind: BlockParamKind.Select;
+  /** 单选占事件数据下标 */
+  readonly mutable: true;
+  /** 候选清单函数 */
+  readonly options: EventParamOptionsFunction;
+  /** 控件宽度（像素） */
+  readonly width?: number;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: string;
+}
+
+export interface IMultiSelectParam extends IEventBlockParam {
+  /** 参数类型标签：多选 */
+  readonly kind: BlockParamKind.MultiSelect;
+  /** 多选占事件数据下标 */
+  readonly mutable: true;
+  /** 候选清单函数 */
+  readonly options: EventParamOptionsFunction;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: string[];
+}
+
+export interface ISubBlockParam extends IEventBlockParam {
+  /** 参数类型标签：子块 */
+  readonly kind: BlockParamKind.SubBlock;
+  /** 子块占事件数据下标 */
+  readonly mutable: true;
+  /** 子块提示词，如「那么 / 否则 / 循环体」 */
+  readonly label?: string;
+}
+
+/**
+ * 地图点元组：横坐标、纵坐标，按定义可带第三项楼层 id
+ */
+export type EventMapPointValue = readonly [x: number, y: number, floorId?: string];
+
+/**
+ * 地图多点值：地图点元组的数组
+ */
+export type EventMapPointListValue = readonly EventMapPointValue[];
+
+export interface IPointParam extends IEventBlockParam {
+  /** 参数类型标签：地图单点 */
+  readonly kind: BlockParamKind.Point;
+  /** 地图单点占事件数据下标 */
+  readonly mutable: true;
+  /** 是否需要楼层 id */
+  readonly requiresFloorId?: boolean;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: EventMapPointValue;
+}
+
+export interface IMultiPointParam extends IEventBlockParam {
+  /** 参数类型标签：地图多点 */
+  readonly kind: BlockParamKind.MultiPoint;
+  /** 地图多点占事件数据下标 */
+  readonly mutable: true;
+  /** 是否需要楼层 id */
+  readonly requiresFloorId?: boolean;
+  /** 默认值；不写 = 可选参数 */
+  readonly defaultValue?: EventMapPointListValue;
+}
+
 export interface IEventParamOptionsRequest {
-  /** 哪个块类型的参数 */
+  /** 当前块类型 id */
   readonly blockType: string;
-  /** 哪个参数 */
-  readonly paramId: string;
-  /** schema 声明的选项来源 id */
-  readonly source: string;
-  /** 行路径；需要按行变化时使用 */
+  /** 参数在块定义 params 数组中的下标（含不变参数，不是数据数组下标） */
+  readonly paramIndex: number;
+  /** 当前块节点的行路径 */
   readonly path: EventBlockPath;
 }
 
@@ -385,47 +486,13 @@ export interface IEventParamOptionsProvider {
   load(request: IEventParamOptionsRequest): Promise<readonly IEventBlockParamOption[]>;
 }
 
-export interface IEventBlockParamSchema {
-  /** 参数 id，作为 `IEventBlockNode.params` 的键 */
-  readonly id: string;
-  /** 参数控件种类 */
-  readonly kind: BlockParamKind;
-  /** 参数显示文案；缺省时渲染参数 id */
-  readonly label?: string;
-  /** 参数默认值，新建块时使用 */
-  readonly defaultValue?: unknown;
-  /** 枚举参数的候选清单；仅 `Enum` 种类使用 */
-  readonly options?: readonly IEventBlockParamOption[];
-  /** 控件宽度（像素）；缺省时按参数种类查默认宽度表 */
-  readonly width?: number;
-  /** 该参数另起一行，只影响视觉、不进数据 */
-  readonly breakBefore?: boolean;
-  /** 异步选项来源 id，配合 `IEventParamOptionsProvider` */
-  readonly optionsSource?: string;
-}
-
-export interface IEventBlockBodySchema {
-  /** body id，作为 `IEventBlockNode.bodies` 的键 */
-  readonly id: string;
-  /** body 显示文案；缺省时渲染 body id */
-  readonly label?: string;
-}
-
-export interface IEventBlockValueSchema {
-  /** 值槽 id，作为 `IEventBlockNode.values` 的键 */
-  readonly id: string;
-  /** 值槽显示文案；缺省时渲染值槽 id */
-  readonly label?: string;
-}
-
-export interface IEventBlockLayoutItem {
-  /** 版面项种类：参数 / 子事件区 / 值槽 */
-  readonly kind: EventLayoutItemKind;
-  /** 对应 params / bodies / values 里的 id */
-  readonly id: string;
-  /** 该参数另起一行，只影响视觉、不进数据；仅 `Param` 有意义 */
-  readonly breakBefore?: boolean;
-}
+/**
+ * 参数选项函数：按本次请求与宿主注入的 provider 取候选清单，同步或异步均可
+ */
+export type EventParamOptionsFunction = (
+  request: IEventParamOptionsRequest,
+  provider: IEventParamOptionsProvider,
+) => readonly IEventBlockParamOption[] | Promise<readonly IEventBlockParamOption[]>;
 
 export interface IEventBlockSchema {
   /** 积木类型 id，作为 `IEventBlockNode.type` 的值 */
@@ -436,14 +503,8 @@ export interface IEventBlockSchema {
   readonly category?: string;
   /** 搜索关键字；按名称 / 类型 id 之外额外命中 */
   readonly keywords?: readonly string[];
-  /** 标量参数清单 */
-  readonly params?: readonly IEventBlockParamSchema[];
-  /** 具名子块槽清单 */
-  readonly bodies?: readonly IEventBlockBodySchema[];
-  /** 具名值槽清单 */
-  readonly values?: readonly IEventBlockValueSchema[];
-  /** 块内版面顺序；缺省时按参数行 → 子事件 → 值槽的旧顺序 */
-  readonly layout?: readonly IEventBlockLayoutItem[];
+  /** 参数定义有序列表；列表顺序即渲染顺序，可混合不变与可变参数 */
+  readonly params?: readonly IEventBlockParam[];
   /** 块底色色板；缺省按 Neutral */
   readonly tone?: EventBlockTone;
   /** 自定义底色；宿主或 pack 给的颜色字面量，落地时按白名单校验 */
@@ -710,10 +771,8 @@ export interface IEventSearchAnchor {
   readonly kind: EventSearchAnchorKind;
   /** 锚点关联的行路径；无关联时为 null */
   readonly targetPath: EventBlockPath | null;
-  /** 显式指定的 body id；缺省时才回退到「第一个空 body」的旧启发式 */
+  /** 显式指定的子块参数标识；缺省时才回退到「第一个空子块」的启发式 */
   readonly bodyId?: string;
-  /** 显式指定的值槽 id；缺省时才回退到「第一个空槽」的旧启发式 */
-  readonly slotId?: string;
 }
 
 export interface IEventSearchItem {
@@ -810,10 +869,10 @@ export interface IEventPanelViewProps {
   /**
    * 提交一个标量参数
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    * @param value 新参数值
    */
-  onParamChange(path: EventBlockPath, paramId: string, value: unknown): void;
+  onParamChange(path: EventBlockPath, paramIndex: number, value: unknown): void;
 
   /**
    * 选中 / 取消选中一行积木
@@ -822,26 +881,18 @@ export interface IEventPanelViewProps {
   onSelectRow(path: EventBlockPath | null): void;
 
   /**
-   * 提交一个值槽
-   * @param path 行路径
-   * @param slotId 值槽 id
-   * @param slot 新值槽内容
-   */
-  onValueChange?(path: EventBlockPath, slotId: string, slot: IEventSlot): void;
-
-  /**
    * 为坐标参数打开选点
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickPoint?(path: EventBlockPath, paramId: string): void;
+  onPickPoint?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 为素材参数打开素材选择
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickAsset?(path: EventBlockPath, paramId: string): void;
+  onPickAsset?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 打开积木搜索并设置插入锚点
@@ -981,10 +1032,10 @@ export interface IEventEditorViewProps {
   /**
    * 提交一个标量参数
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    * @param value 新参数值
    */
-  onParamChange(path: EventBlockPath, paramId: string, value: unknown): void;
+  onParamChange(path: EventBlockPath, paramIndex: number, value: unknown): void;
 
   /**
    * 选中 / 取消选中一行积木
@@ -993,26 +1044,18 @@ export interface IEventEditorViewProps {
   onSelectRow(path: EventBlockPath | null): void;
 
   /**
-   * 提交一个值槽
-   * @param path 行路径
-   * @param slotId 值槽 id
-   * @param slot 新值槽内容
-   */
-  onValueChange?(path: EventBlockPath, slotId: string, slot: IEventSlot): void;
-
-  /**
    * 为坐标参数打开选点
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickPoint?(path: EventBlockPath, paramId: string): void;
+  onPickPoint?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 为素材参数打开素材选择
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickAsset?(path: EventBlockPath, paramId: string): void;
+  onPickAsset?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 打开积木搜索并设置插入锚点
@@ -1392,10 +1435,10 @@ export interface IBlockNodeProps {
   /**
    * 提交一个标量参数
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    * @param value 新参数值
    */
-  onParamChange(path: EventBlockPath, paramId: string, value: unknown): void;
+  onParamChange(path: EventBlockPath, paramIndex: number, value: unknown): void;
 
   /**
    * 选中 / 取消选中该块
@@ -1410,26 +1453,18 @@ export interface IBlockNodeProps {
   onToggleCollapse?(path: EventBlockPath): void;
 
   /**
-   * 提交一个值槽
-   * @param path 行路径
-   * @param slotId 值槽 id
-   * @param slot 新值槽内容
-   */
-  onValueChange?(path: EventBlockPath, slotId: string, slot: IEventSlot): void;
-
-  /**
    * 为坐标参数打开选点
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickPoint?(path: EventBlockPath, paramId: string): void;
+  onPickPoint?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 为素材参数打开素材选择
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickAsset?(path: EventBlockPath, paramId: string): void;
+  onPickAsset?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 打开积木搜索并设置插入锚点
@@ -1482,10 +1517,10 @@ export interface IBlockBodyProps {
   /**
    * 提交一个标量参数
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    * @param value 新参数值
    */
-  onParamChange(path: EventBlockPath, paramId: string, value: unknown): void;
+  onParamChange(path: EventBlockPath, paramIndex: number, value: unknown): void;
 
   /**
    * 选中 / 取消选中一行
@@ -1494,26 +1529,18 @@ export interface IBlockBodyProps {
   onSelectRow?(path: EventBlockPath | null): void;
 
   /**
-   * 提交一个值槽
-   * @param path 行路径
-   * @param slotId 值槽 id
-   * @param slot 新值槽内容
-   */
-  onValueChange?(path: EventBlockPath, slotId: string, slot: IEventSlot): void;
-
-  /**
    * 为坐标参数打开选点
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickPoint?(path: EventBlockPath, paramId: string): void;
+  onPickPoint?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 为素材参数打开素材选择
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickAsset?(path: EventBlockPath, paramId: string): void;
+  onPickAsset?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 打开积木搜索并设置插入锚点
@@ -1599,10 +1626,10 @@ export interface IBlockTreeProps {
   /**
    * 提交一个标量参数
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    * @param value 新参数值
    */
-  onParamChange(path: EventBlockPath, paramId: string, value: unknown): void;
+  onParamChange(path: EventBlockPath, paramIndex: number, value: unknown): void;
 
   /** 当前选中的行路径；未选中时为 null */
   readonly selectedPath?: EventBlockPath | null;
@@ -1614,26 +1641,18 @@ export interface IBlockTreeProps {
   onSelectRow?(path: EventBlockPath | null): void;
 
   /**
-   * 提交一个值槽
-   * @param path 行路径
-   * @param slotId 值槽 id
-   * @param slot 新值槽内容
-   */
-  onValueChange?(path: EventBlockPath, slotId: string, slot: IEventSlot): void;
-
-  /**
    * 为坐标参数打开选点
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickPoint?(path: EventBlockPath, paramId: string): void;
+  onPickPoint?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 为素材参数打开素材选择
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickAsset?(path: EventBlockPath, paramId: string): void;
+  onPickAsset?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 打开积木搜索并设置插入锚点
@@ -1698,8 +1717,10 @@ export interface IBlockTreeProps {
 export interface IBlockParamProps {
   /** 该参数所在的行路径 */
   readonly path: EventBlockPath;
-  /** 参数说明书 */
-  readonly param: IEventBlockParamSchema;
+  /** 参数实例 */
+  readonly param: IEventBlockParam;
+  /** 参数在块定义 params 数组中的下标（含不变参数） */
+  readonly paramIndex: number;
   /** 当前参数值 */
   readonly value: unknown;
 
@@ -1712,16 +1733,16 @@ export interface IBlockParamProps {
   /**
    * 为坐标参数打开选点
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickPoint?(path: EventBlockPath, paramId: string): void;
+  onPickPoint?(path: EventBlockPath, paramIndex: number): void;
 
   /**
    * 为素材参数打开素材选择
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  onPickAsset?(path: EventBlockPath, paramId: string): void;
+  onPickAsset?(path: EventBlockPath, paramIndex: number): void;
 
   /** 事件引用参数的候选事件列表 */
   readonly events?: readonly IEventMeta[];
