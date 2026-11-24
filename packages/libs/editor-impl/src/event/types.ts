@@ -298,7 +298,7 @@ export interface IEventBlockParamOption {
 }
 
 export interface IEventBlockParam {
-  /** 参数类型标签；判定类型只看它，不看 instanceof */
+  /** 参数类型标签；判定类型只看它，不看类身份 */
   readonly kind: BlockParamKind;
   /** 可变参数占事件数据下标；不变参数不占 */
   readonly mutable: boolean;
