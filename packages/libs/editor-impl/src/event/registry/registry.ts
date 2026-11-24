@@ -49,7 +49,7 @@ const PARAM_CONFIG_KEYS: Readonly<Record<BlockParamKind, readonly string[]>> = O
 });
 
 /** 所有参数共有的基础字段 */
-const PARAM_BASE_KEYS: readonly string[] = ['kind', 'mutable', 'defaultValue'];
+const PARAM_BASE_KEYS: readonly string[] = Object.freeze(['kind', 'mutable', 'defaultValue']);
 
 /**
  * 造一条 error 级注册诊断
