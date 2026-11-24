@@ -1,18 +1,21 @@
-import { EVENT_MAX_BLOCKS } from '../constants';
+import { EVENT_MAX_BLOCKS, EVENT_PARAM_MAX_LINES_MAX, EVENT_PARAM_MAX_LINES_MIN } from '../constants';
 import {
   BlockParamKind,
-  EventLayoutItemKind,
   IBlockRegistry,
   IEventBlockPack,
+  IEventBlockParam,
   IEventBlockSchema,
   IEventRegistryDiagnostic,
   IRegisterPackResult,
   RegistryDiagnosticLevel,
 } from '../types';
+import { isKnownParamKind, isMutableEventParamKind } from '../params/guards';
 import { validateEventParamValue } from '../model/validation';
 
 // 事件积木注册表：schema 表与 pack 表都是实例字段；注册先校验后提交，任何 error 都不落块。
 // 校验阶段只读、提交阶段才写，因此失败不会留下半可用状态；replacePack 在移除旧 pack 前完成校验。
+// 参数由类实例表达：校验 kind 合法、mutable 与 kind 一致、必填配置齐全、默认值位置与类型正确、
+// 数值配置在范围内、且实例上没有该 kind 未声明的字段。
 
 interface IDiagnosticInit {
   /** 稳定诊断码 */
@@ -23,9 +26,30 @@ interface IDiagnosticInit {
   readonly packId: string;
   /** 关联的积木类型 id */
   readonly blockType?: string;
-  /** 关联的参数 / body / value 槽 id */
+  /** 关联的参数下标；无关联时为空 */
   readonly input?: string;
 }
+
+/** 每种参数 kind 允许出现的额外配置字段（基础字段 kind / mutable / defaultValue 之外） */
+const PARAM_CONFIG_KEYS: Readonly<Record<BlockParamKind, readonly string[]>> = Object.freeze({
+  [BlockParamKind.Text]: ['text', 'textColor'],
+  [BlockParamKind.Divider]: ['marginLeft', 'marginRight'],
+  [BlockParamKind.LineBreak]: [],
+  [BlockParamKind.Input]: ['width'],
+  [BlockParamKind.MultiLineInput]: ['width', 'maxLines'],
+  [BlockParamKind.Code]: ['width'],
+  [BlockParamKind.MultiLineCode]: ['width', 'maxLines'],
+  [BlockParamKind.Checkbox]: [],
+  [BlockParamKind.Color]: ['width'],
+  [BlockParamKind.Select]: ['options', 'width'],
+  [BlockParamKind.MultiSelect]: ['options'],
+  [BlockParamKind.SubBlock]: ['label'],
+  [BlockParamKind.Point]: ['requiresFloorId'],
+  [BlockParamKind.MultiPoint]: ['requiresFloorId'],
+});
+
+/** 所有参数共有的基础字段 */
+const PARAM_BASE_KEYS: readonly string[] = ['kind', 'mutable', 'defaultValue'];
 
 /**
  * 造一条 error 级注册诊断
@@ -44,44 +68,12 @@ function createErrorDiagnostic(init: IDiagnosticInit): IEventRegistryDiagnostic 
 }
 
 /**
- * 判断参数 kind 是否为已登记的参数控件种类
- * @param kind 待判断的参数 kind
- * @returns 属于十二种已知 kind 时为 true
+ * 判断一个未知值是否为普通对象（非 null、非数组）
+ * @param value 待判断的值
+ * @returns 是普通对象时为 true
  */
-function isKnownParamKind(kind: BlockParamKind): boolean {
-  switch (kind) {
-    case BlockParamKind.Bool:
-    case BlockParamKind.Enum:
-    case BlockParamKind.Number:
-    case BlockParamKind.Text:
-    case BlockParamKind.Code:
-    case BlockParamKind.Point:
-    case BlockParamKind.Asset:
-    case BlockParamKind.EventRef:
-    case BlockParamKind.EventRefList:
-    case BlockParamKind.Json:
-    case BlockParamKind.Color:
-    case BlockParamKind.MultiSelect:
-      return true;
-    default:
-      return false;
-  }
-}
-
-/**
- * 判断版面项 kind 是否为已登记的三种之一
- * @param kind 待判断的版面项 kind
- * @returns 属于参数 / 子事件区 / 值槽时为 true
- */
-function isKnownLayoutItemKind(kind: EventLayoutItemKind): boolean {
-  switch (kind) {
-    case EventLayoutItemKind.Param:
-    case EventLayoutItemKind.Body:
-    case EventLayoutItemKind.Value:
-      return true;
-    default:
-      return false;
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export class BlockRegistry implements IBlockRegistry {
@@ -91,7 +83,177 @@ export class BlockRegistry implements IBlockRegistry {
   private readonly packs: Map<string, IEventBlockPack> = new Map();
 
   /**
-   * 校验一个积木的参数清单：id 不重复、kind 已知、默认值符合 kind
+   * 校验单个参数实例，返回诊断或 null
+   * @param packId 所属 pack id
+   * @param blockType 所属积木类型 id
+   * @param paramIndex 参数在 params 数组里的下标
+   * @param param 待校验的参数实例
+   * @returns 该参数的诊断列表
+   */
+  private validateParam(
+    packId: string,
+    blockType: string,
+    paramIndex: number,
+    param: unknown,
+  ): IEventRegistryDiagnostic[] {
+    const diagnostics: IEventRegistryDiagnostic[] = [];
+    const input = `${paramIndex}`;
+
+    if (!isRecord(param)) {
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.invalid-param',
+          message: `积木 ${blockType} 的参数 ${input} 必须是参数实例`,
+          packId,
+          blockType,
+          input,
+        }),
+      );
+
+      return diagnostics;
+    }
+
+    const kind = param.kind;
+    if (typeof kind !== 'number' || !isKnownParamKind(kind as BlockParamKind)) {
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.invalid-param-kind',
+          message: `积木 ${blockType} 的参数 ${input} 使用了未知 kind`,
+          packId,
+          blockType,
+          input,
+        }),
+      );
+
+      return diagnostics;
+    }
+
+    const typedKind = kind as BlockParamKind;
+    const mutable = isMutableEventParamKind(typedKind);
+
+    if (param.mutable !== mutable) {
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.invalid-param-mutability',
+          message: `积木 ${blockType} 的参数 ${input} 的 mutable 与 kind 不一致`,
+          packId,
+          blockType,
+          input,
+        }),
+      );
+    }
+
+    if (typedKind === BlockParamKind.Text && typeof param.text !== 'string') {
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.missing-param-config',
+          message: `积木 ${blockType} 的文本参数 ${input} 缺少 text`,
+          packId,
+          blockType,
+          input,
+        }),
+      );
+    }
+
+    if (
+      (typedKind === BlockParamKind.Select || typedKind === BlockParamKind.MultiSelect) &&
+      typeof param.options !== 'function'
+    ) {
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.missing-param-config',
+          message: `积木 ${blockType} 的选择参数 ${input} 缺少 options 函数`,
+          packId,
+          blockType,
+          input,
+        }),
+      );
+    }
+
+    if (param.defaultValue !== undefined) {
+      if (!mutable) {
+        diagnostics.push(
+          createErrorDiagnostic({
+            code: 'block.invalid-default',
+            message: `积木 ${blockType} 的参数 ${input} 不允许带默认值`,
+            packId,
+            blockType,
+            input,
+          }),
+        );
+      } else {
+        const result = validateEventParamValue(param as unknown as IEventBlockParam, param.defaultValue);
+
+        if (!result.ok) {
+          diagnostics.push(
+            createErrorDiagnostic({
+              code: 'block.invalid-default',
+              message: `积木 ${blockType} 的参数 ${input} 默认值不符合类型：${result.reason ?? '类型不符'}`,
+              packId,
+              blockType,
+              input,
+            }),
+          );
+        }
+      }
+    }
+
+    const numericKeys = ['width', 'maxLines', 'marginLeft', 'marginRight'];
+
+    for (const key of numericKeys) {
+      const value = param[key];
+
+      if (value === undefined) continue;
+
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+        diagnostics.push(
+          createErrorDiagnostic({
+            code: 'block.invalid-param-config',
+            message: `积木 ${blockType} 的参数 ${input} 的 ${key} 必须是非负有限数`,
+            packId,
+            blockType,
+            input,
+          }),
+        );
+      }
+    }
+
+    if (
+      typeof param.maxLines === 'number' &&
+      (param.maxLines < EVENT_PARAM_MAX_LINES_MIN || param.maxLines > EVENT_PARAM_MAX_LINES_MAX)
+    ) {
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.invalid-param-config',
+          message: `积木 ${blockType} 的参数 ${input} 的 maxLines 超出范围`,
+          packId,
+          blockType,
+          input,
+        }),
+      );
+    }
+
+    const allowed = new Set([...PARAM_BASE_KEYS, ...PARAM_CONFIG_KEYS[typedKind]]);
+
+    for (const key of Object.keys(param)) {
+      if (allowed.has(key)) continue;
+
+      diagnostics.push(
+        createErrorDiagnostic({
+          code: 'block.invalid-param-config',
+          message: `积木 ${blockType} 的参数 ${input} 出现未知配置 ${key}`,
+          packId,
+          blockType,
+          input,
+        }),
+      );
+    }
+
+    return diagnostics;
+  }
+
+  /**
+   * 校验一个积木的参数清单：每个参数实例都要通过校验
    * @param packId 所属 pack id
    * @param blockType 所属积木类型 id
    * @param schema 待校验的积木
@@ -105,6 +267,7 @@ export class BlockRegistry implements IBlockRegistry {
   ): void {
     const params = schema.params;
     if (params === undefined) return;
+
     if (!Array.isArray(params)) {
       diagnostics.push(
         createErrorDiagnostic({
@@ -114,312 +277,19 @@ export class BlockRegistry implements IBlockRegistry {
           blockType,
         }),
       );
+
       return;
     }
 
-    const seenIds = new Set<string>();
-    for (const param of params) {
-      if (!param || typeof param.id !== 'string' || param.id.length === 0) {
-        diagnostics.push(
-          createErrorDiagnostic({
-            code: 'block.invalid-param-id',
-            message: `积木 ${blockType} 存在空参数 id`,
-            packId,
-            blockType,
-          }),
-        );
-        continue;
-      }
-      if (seenIds.has(param.id)) {
-        diagnostics.push(
-          createErrorDiagnostic({
-            code: 'block.duplicate-param',
-            message: `积木 ${blockType} 的参数 id ${param.id} 重复`,
-            packId,
-            blockType,
-            input: param.id,
-          }),
-        );
-      }
-      seenIds.add(param.id);
-
-      if (!isKnownParamKind(param.kind)) {
-        diagnostics.push(
-          createErrorDiagnostic({
-            code: 'block.invalid-param-kind',
-            message: `积木 ${blockType} 的参数 ${param.id} 使用了未知 kind`,
-            packId,
-            blockType,
-            input: param.id,
-          }),
-        );
-        continue;
-      }
-      if (param.defaultValue !== undefined) {
-        const result = validateEventParamValue(param, param.defaultValue);
-        if (!result.ok) {
-          diagnostics.push(
-            createErrorDiagnostic({
-              code: 'block.invalid-default',
-              message: `积木 ${blockType} 的参数 ${param.id} 默认值不符合类型：${result.reason ?? '类型不符'}`,
-              packId,
-              blockType,
-              input: param.id,
-            }),
-          );
-        }
+    for (let paramIndex = 0; paramIndex < params.length; paramIndex++) {
+      for (const diagnostic of this.validateParam(packId, blockType, paramIndex, params[paramIndex])) {
+        diagnostics.push(diagnostic);
       }
     }
   }
 
   /**
-   * 校验块内版面声明：形状、引用存在性、重复项与完整性；漏列任何既有项都阻断注册
-   * @param packId 所属 pack id
-   * @param blockType 所属积木类型 id
-   * @param schema 待校验的积木
-   * @param diagnostics 诊断收集数组
-   */
-  private validateLayout(
-    packId: string,
-    blockType: string,
-    schema: IEventBlockSchema,
-    diagnostics: IEventRegistryDiagnostic[],
-  ): void {
-    const layout = schema.layout;
-    if (layout === undefined) return;
-    if (!Array.isArray(layout)) {
-      diagnostics.push(
-        createErrorDiagnostic({
-          code: 'block.invalid-layout',
-          message: `积木 ${blockType} 的 layout 必须是数组`,
-          packId,
-          blockType,
-        }),
-      );
-      return;
-    }
-
-    const paramIds = new Set<string>();
-    if (Array.isArray(schema.params)) for (const param of schema.params) paramIds.add(param.id);
-    const bodyIds = new Set<string>();
-    if (Array.isArray(schema.bodies)) for (const body of schema.bodies) bodyIds.add(body.id);
-    const valueIds = new Set<string>();
-    if (Array.isArray(schema.values)) for (const value of schema.values) valueIds.add(value.id);
-
-    const listedParamIds = new Set<string>();
-    const listedBodyIds = new Set<string>();
-    const listedValueIds = new Set<string>();
-    const seenKeys = new Set<string>();
-
-    for (const item of layout) {
-      if (!item || typeof item.id !== 'string' || item.id.length === 0 || !isKnownLayoutItemKind(item.kind)) {
-        diagnostics.push(
-          createErrorDiagnostic({
-            code: 'block.invalid-layout',
-            message: `积木 ${blockType} 的 layout 存在空 id 或未知种类的项`,
-            packId,
-            blockType,
-          }),
-        );
-        continue;
-      }
-
-      const key = `${item.kind}:${item.id}`;
-      if (seenKeys.has(key)) {
-        diagnostics.push(
-          createErrorDiagnostic({
-            code: 'block.duplicate-layout-item',
-            message: `积木 ${blockType} 的 layout 项 ${item.id} 重复`,
-            packId,
-            blockType,
-            input: item.id,
-          }),
-        );
-        continue;
-      }
-      seenKeys.add(key);
-
-      if (item.kind === EventLayoutItemKind.Param) {
-        if (!paramIds.has(item.id)) {
-          diagnostics.push(
-            createErrorDiagnostic({
-              code: 'block.unknown-layout-item',
-              message: `积木 ${blockType} 的 layout 引用了不存在的参数 ${item.id}`,
-              packId,
-              blockType,
-              input: item.id,
-            }),
-          );
-          continue;
-        }
-        listedParamIds.add(item.id);
-      } else if (item.kind === EventLayoutItemKind.Body) {
-        if (!bodyIds.has(item.id)) {
-          diagnostics.push(
-            createErrorDiagnostic({
-              code: 'block.unknown-layout-item',
-              message: `积木 ${blockType} 的 layout 引用了不存在的子事件 ${item.id}`,
-              packId,
-              blockType,
-              input: item.id,
-            }),
-          );
-          continue;
-        }
-        listedBodyIds.add(item.id);
-      } else {
-        if (!valueIds.has(item.id)) {
-          diagnostics.push(
-            createErrorDiagnostic({
-              code: 'block.unknown-layout-item',
-              message: `积木 ${blockType} 的 layout 引用了不存在的值槽 ${item.id}`,
-              packId,
-              blockType,
-              input: item.id,
-            }),
-          );
-          continue;
-        }
-        listedValueIds.add(item.id);
-      }
-    }
-
-    for (const id of paramIds) {
-      if (listedParamIds.has(id)) continue;
-      diagnostics.push(
-        createErrorDiagnostic({
-          code: 'block.incomplete-layout',
-          message: `积木 ${blockType} 的 layout 漏列参数 ${id}`,
-          packId,
-          blockType,
-          input: id,
-        }),
-      );
-    }
-    for (const id of bodyIds) {
-      if (listedBodyIds.has(id)) continue;
-      diagnostics.push(
-        createErrorDiagnostic({
-          code: 'block.incomplete-layout',
-          message: `积木 ${blockType} 的 layout 漏列子事件 ${id}`,
-          packId,
-          blockType,
-          input: id,
-        }),
-      );
-    }
-    for (const id of valueIds) {
-      if (listedValueIds.has(id)) continue;
-      diagnostics.push(
-        createErrorDiagnostic({
-          code: 'block.incomplete-layout',
-          message: `积木 ${blockType} 的 layout 漏列值槽 ${id}`,
-          packId,
-          blockType,
-          input: id,
-        }),
-      );
-    }
-  }
-
-  /**
-   * 校验一个积木的 body / value 槽清单：id 非空且不重复
-   * @param packId 所属 pack id
-   * @param blockType 所属积木类型 id
-   * @param schema 待校验的积木
-   * @param diagnostics 诊断收集数组
-   */
-  private validateSlots(
-    packId: string,
-    blockType: string,
-    schema: IEventBlockSchema,
-    diagnostics: IEventRegistryDiagnostic[],
-  ): void {
-    const bodies = schema.bodies;
-    if (bodies !== undefined) {
-      if (!Array.isArray(bodies)) {
-        diagnostics.push(
-          createErrorDiagnostic({
-            code: 'block.invalid-bodies',
-            message: `积木 ${blockType} 的 bodies 必须是数组`,
-            packId,
-            blockType,
-          }),
-        );
-      } else {
-        const seenBodies = new Set<string>();
-        for (const body of bodies) {
-          if (!body || typeof body.id !== 'string' || body.id.length === 0) {
-            diagnostics.push(
-              createErrorDiagnostic({
-                code: 'block.invalid-body-id',
-                message: `积木 ${blockType} 存在空 body id`,
-                packId,
-                blockType,
-              }),
-            );
-            continue;
-          }
-          if (seenBodies.has(body.id)) {
-            diagnostics.push(
-              createErrorDiagnostic({
-                code: 'block.duplicate-body',
-                message: `积木 ${blockType} 的 body id ${body.id} 重复`,
-                packId,
-                blockType,
-                input: body.id,
-              }),
-            );
-          }
-          seenBodies.add(body.id);
-        }
-      }
-    }
-
-    const values = schema.values;
-    if (values !== undefined) {
-      if (!Array.isArray(values)) {
-        diagnostics.push(
-          createErrorDiagnostic({
-            code: 'block.invalid-values',
-            message: `积木 ${blockType} 的 values 必须是数组`,
-            packId,
-            blockType,
-          }),
-        );
-      } else {
-        const seenValues = new Set<string>();
-        for (const value of values) {
-          if (!value || typeof value.id !== 'string' || value.id.length === 0) {
-            diagnostics.push(
-              createErrorDiagnostic({
-                code: 'block.invalid-value-id',
-                message: `积木 ${blockType} 存在空 value id`,
-                packId,
-                blockType,
-              }),
-            );
-            continue;
-          }
-          if (seenValues.has(value.id)) {
-            diagnostics.push(
-              createErrorDiagnostic({
-                code: 'block.duplicate-value',
-                message: `积木 ${blockType} 的 value id ${value.id} 重复`,
-                packId,
-                blockType,
-                input: value.id,
-              }),
-            );
-          }
-          seenValues.add(value.id);
-        }
-      }
-    }
-  }
-
-  /**
-   * 校验单个积木：type 非空且不与同包 / 已注册 schema 冲突，并校验参数与槽位
+   * 校验单个积木：type 非空且不与同包 / 已注册 schema 冲突，并校验参数
    * @param packId 所属 pack id
    * @param schema 待校验的积木
    * @param previousTypes 被替换 pack 已占用的 type 集合
@@ -472,8 +342,6 @@ export class BlockRegistry implements IBlockRegistry {
     }
 
     this.validateParams(packId, type, schema, diagnostics);
-    this.validateLayout(packId, type, schema, diagnostics);
-    this.validateSlots(packId, type, schema, diagnostics);
   }
 
   /**

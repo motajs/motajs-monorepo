@@ -10,7 +10,7 @@ export const EVENT_PANEL_NAME = '事件编辑器';
 export const EVENT_INTERNAL_ID_PREFIX = '@internal';
 
 /** 中立结构当前版本号，供将来迁移识别 */
-export const EVENT_NEUTRAL_VERSION = 1;
+export const EVENT_NEUTRAL_VERSION = 2;
 
 /** 每级缩进的像素数，也用于水平拖拽吸附（视觉缩进与吸附同值） */
 export const EVENT_INDENT_STEP = 24;
@@ -80,32 +80,49 @@ export const EVENT_PARAM_WIDTH_MIN = 40;
 /** 参数宽度配置上限（像素） */
 export const EVENT_PARAM_WIDTH_MAX = 600;
 
+/** 单行输入与代码的缺省宽度（像素） */
+export const EVENT_PARAM_TEXT_WIDTH_DEFAULT = 240;
+
+/** 多行参数最高行数的缺省值 */
+export const EVENT_PARAM_MAX_LINES_DEFAULT = 3;
+
+/** 多行参数最高行数的下限 */
+export const EVENT_PARAM_MAX_LINES_MIN = 1;
+
+/** 多行参数最高行数的上限 */
+export const EVENT_PARAM_MAX_LINES_MAX = 20;
+
 /**
  * 各参数种类的默认控件宽度表，键以参数种类穷尽登记；新增种类必须同时补键。
- * BlockParamKind.Bool: 40
- * BlockParamKind.Enum: 96
- * BlockParamKind.Number: 64
- * BlockParamKind.Text: 160
- * BlockParamKind.Code: 160
- * BlockParamKind.Point: 96
- * BlockParamKind.Asset: 120
- * BlockParamKind.EventRef: 120
- * BlockParamKind.EventRefList: 160
- * BlockParamKind.Json: 160
- * BlockParamKind.Color: 96
+ * 3 个不变参数（Text / Divider / LineBreak）不占宽度，保留键并记 0。
+ * BlockParamKind.Text: 0
+ * BlockParamKind.Divider: 0
+ * BlockParamKind.LineBreak: 0
+ * BlockParamKind.Input: 240
+ * BlockParamKind.MultiLineInput: 240
+ * BlockParamKind.Code: 240
+ * BlockParamKind.MultiLineCode: 240
+ * BlockParamKind.Checkbox: 40
+ * BlockParamKind.Color: 240
+ * BlockParamKind.Select: 240
  * BlockParamKind.MultiSelect: 160
+ * BlockParamKind.SubBlock: 0
+ * BlockParamKind.Point: 96
+ * BlockParamKind.MultiPoint: 96
  */
 export const EVENT_PARAM_DEFAULT_WIDTH: Readonly<Record<BlockParamKind, number>> = Object.freeze({
-  [BlockParamKind.Bool]: 40,
-  [BlockParamKind.Enum]: 96,
-  [BlockParamKind.Number]: 64,
-  [BlockParamKind.Text]: 160,
-  [BlockParamKind.Code]: 160,
-  [BlockParamKind.Point]: 96,
-  [BlockParamKind.Asset]: 120,
-  [BlockParamKind.EventRef]: 120,
-  [BlockParamKind.EventRefList]: 160,
-  [BlockParamKind.Json]: 160,
-  [BlockParamKind.Color]: 96,
+  [BlockParamKind.Text]: 0,
+  [BlockParamKind.Divider]: 0,
+  [BlockParamKind.LineBreak]: 0,
+  [BlockParamKind.Input]: 240,
+  [BlockParamKind.MultiLineInput]: 240,
+  [BlockParamKind.Code]: 240,
+  [BlockParamKind.MultiLineCode]: 240,
+  [BlockParamKind.Checkbox]: 40,
+  [BlockParamKind.Color]: 240,
+  [BlockParamKind.Select]: 240,
   [BlockParamKind.MultiSelect]: 160,
+  [BlockParamKind.SubBlock]: 0,
+  [BlockParamKind.Point]: 96,
+  [BlockParamKind.MultiPoint]: 96,
 });

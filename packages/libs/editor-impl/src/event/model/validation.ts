@@ -1,9 +1,9 @@
 import { EVENT_INTERNAL_ID_PREFIX } from '../constants';
-import { BlockParamKind, IEventBlockParamSchema } from '../types';
+import { BlockParamKind, IEventBlockParam } from '../types';
 
-// 事件 id、触发器与参数值的可读校验：全部返回 { ok, reason }，不抛异常、不写模型。
+// 事件 id、触发器、参数颜色与参数值的可读校验：全部返回 { ok, reason } 或原样字符串，不抛异常、不写模型。
 
-/** `#rgb` / `#rrggbb` 颜色字面量的形状 */
+/** `#rgb` / `#rrggbb` 块底色字面量的形状 */
 const COLOR_HEX_PATTERN = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /** `rgb(r, g, b)` 颜色字面量的形状，分量允许两侧空格 */
@@ -11,6 +11,15 @@ const COLOR_RGB_PATTERN = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*
 
 /** `hsl(h, s%, l%)` 颜色字面量的形状，分量允许两侧空格 */
 const COLOR_HSL_PATTERN = /^hsl\(\s*(\d{1,3})\s*,\s*(\d{1,3})%\s*,\s*(\d{1,3})%\s*\)$/;
+
+/** 参数颜色接受的 `#RRGGBB`：恰好六位，拒绝 `#RRGGBBAA` 与三位缩写 */
+const PARAM_COLOR_HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+/** 参数颜色接受的 `rgb(...)`：三分量、每项不超过 255 */
+const PARAM_COLOR_RGB_PATTERN = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/;
+
+/** 参数颜色接受的 `rgba(...)`：三分量 + alpha（0 ~ 1） */
+const PARAM_COLOR_RGBA_PATTERN = /^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(0|1|0?\.\d+)\s*\)$/;
 
 export interface IEventValidationResult {
   /** 校验是否通过 */
@@ -26,6 +35,17 @@ export interface IEventValidationResult {
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 判断一个未知值是否是中立节点（含非空 type 与数组 params）
+ * @param value 待判断的值
+ * @returns 形状符合中立节点时为 true
+ */
+function isEventBlockNodeLike(value: unknown): value is { readonly type: string; readonly params: readonly unknown[] } {
+  if (!isRecord(value)) return false;
+
+  return typeof value.type === 'string' && Array.isArray(value.params);
 }
 
 /**
@@ -119,51 +139,80 @@ export function sanitizeEventBlockColor(value: unknown): string | undefined {
 }
 
 /**
- * 校验一个参数值是否符合 schema：类型匹配且不含非有限数
- * @param param 参数说明书
+ * 参数颜色校验：接受 `#RRGGBB` / `rgb()` / `rgba()`，拒绝 `#RRGGBBAA` 等带 Alpha 的 Hex；
+ * 与只负责块底色的 `sanitizeEventBlockColor` 是两个用途，不得混用。
+ * @param value 待校验的参数颜色
+ * @returns `trim` 后的原样颜色文本；不合法时为 undefined
+ */
+export function validateEventParamColor(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+
+  const text = value.trim();
+
+  if (PARAM_COLOR_HEX_PATTERN.test(text)) return text;
+
+  const rgb = PARAM_COLOR_RGB_PATTERN.exec(text);
+  if (rgb !== null && isWithinColorRange(rgb, [255, 255, 255])) return text;
+
+  const rgba = PARAM_COLOR_RGBA_PATTERN.exec(text);
+  if (rgba !== null && isWithinColorRange(rgba, [255, 255, 255, 1]) && Number(rgba[4]) <= 1) return text;
+
+  return undefined;
+}
+
+/**
+ * 校验一个地图点值是否是有限数元组（长度 2，或带第三项楼层 id 的字符串）
+ * @param value 待校验的点值
+ * @returns 形状符合时为 true
+ */
+function isMapPointValue(value: unknown): boolean {
+  if (!Array.isArray(value) || (value.length !== 2 && value.length !== 3)) return false;
+  if (
+    !value.every((item: unknown, index: number) => (index < 2 ? typeof item === 'number' : typeof item === 'string'))
+  ) {
+    return false;
+  }
+
+  return typeof value[0] === 'number' && typeof value[1] === 'number';
+}
+
+/**
+ * 校验一个参数值是否符合参数实例：类型匹配且不含非有限数
+ * @param param 参数实例
  * @param value 待校验的值
  * @returns 校验结果
  */
-export function validateEventParamValue(param: IEventBlockParamSchema, value: unknown): IEventValidationResult {
+export function validateEventParamValue(param: IEventBlockParam, value: unknown): IEventValidationResult {
   if (value === undefined) return createValidationOk();
   if (hasNonFiniteNumber(value)) return createValidationFailure('参数值不得为 NaN / Infinity');
 
   switch (param.kind) {
-    case BlockParamKind.Bool:
-      return typeof value === 'boolean' ? createValidationOk() : createValidationFailure('参数应为布尔值');
-    case BlockParamKind.Enum: {
-      if (typeof value !== 'string') return createValidationFailure('参数应为枚举字符串');
-
-      const options = param.options;
-      if (options !== undefined && !options.some((option) => option.value === value)) {
-        return createValidationFailure('参数值不在候选清单里');
-      }
-
-      return createValidationOk();
-    }
-    case BlockParamKind.Number:
-      return typeof value === 'number' ? createValidationOk() : createValidationFailure('参数应为数字');
-    case BlockParamKind.Text:
+    case BlockParamKind.Input:
+    case BlockParamKind.MultiLineInput:
     case BlockParamKind.Code:
-    case BlockParamKind.Asset:
-    case BlockParamKind.EventRef:
+    case BlockParamKind.MultiLineCode:
     case BlockParamKind.Color:
+    case BlockParamKind.Select:
       return typeof value === 'string' ? createValidationOk() : createValidationFailure('参数应为字符串');
-    case BlockParamKind.Point:
-      if (!isRecord(value) || typeof value.x !== 'number' || typeof value.y !== 'number') {
-        return createValidationFailure('坐标参数应为含 x / y 数字的对象');
-      }
-
-      return createValidationOk();
-    case BlockParamKind.EventRefList:
-      if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
-        return createValidationFailure('事件引用列表应为字符串数组');
-      }
-
-      return createValidationOk();
+    case BlockParamKind.Checkbox:
+      return typeof value === 'boolean' ? createValidationOk() : createValidationFailure('参数应为布尔值');
     case BlockParamKind.MultiSelect:
       if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
         return createValidationFailure('多选参数应为字符串数组');
+      }
+
+      return createValidationOk();
+    case BlockParamKind.SubBlock:
+      if (!Array.isArray(value) || !value.every((item) => isEventBlockNodeLike(item))) {
+        return createValidationFailure('子块参数应为积木节点数组');
+      }
+
+      return createValidationOk();
+    case BlockParamKind.Point:
+      return isMapPointValue(value) ? createValidationOk() : createValidationFailure('坐标参数应为 [x, y] 元组');
+    case BlockParamKind.MultiPoint:
+      if (!Array.isArray(value) || !value.every((item) => isMapPointValue(item))) {
+        return createValidationFailure('多点参数应为坐标元组数组');
       }
 
       return createValidationOk();

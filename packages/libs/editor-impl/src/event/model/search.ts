@@ -2,17 +2,17 @@ import { EVENT_BUILTIN_CATEGORIES } from '../constants';
 import {
   EventBlockPath,
   EventSearchAnchorKind,
-  EventSlotKind,
   IEventBlockNode,
   IEventBlockSchema,
   IEventFlattenedRow,
   IEventSearchGroup,
   IEventSearchItem,
-  IEventSlot,
 } from '../types';
+import { isTextParam } from '../params';
 
-// 积木搜索纯函数：按名称 / 类型 id / 关键字过滤、按分类分组、切出高亮片段、把插入锚点换算成插入位置。
+// 积木搜索纯函数：按名称 / 类型 id / 关键字 / 文字参数过滤、按分类分组、切出高亮片段、把插入锚点换算成插入位置。
 // 全部无 DOM、无 React、无模块级可变状态；高亮返回片段数组而不是 HTML，渲染端只用 React 文本节点包住命中段。
+// 只匹配块名与不变文字参数的文本，不匹配可变参数在事件数据里的当前值（值不在 schema 上）。
 
 /** 高亮片段：一段原文与它是否命中查询 */
 interface IEventSearchLabelFragment {
@@ -22,23 +22,21 @@ interface IEventSearchLabelFragment {
   readonly matched: boolean;
 }
 
-/** 插入位置：父行路径、目标 body、body 内下标与值槽 id */
+/** 插入位置：父行路径、目标子块参数的参数数组下标（字符串）与子块内插入下标 */
 interface IEventInsertLocation {
   /** 父行路径；根层为 null */
   readonly parentPath: EventBlockPath | null;
-  /** 目标 body id；根层或值槽插入为 null */
+  /** 目标子块参数的参数数组下标（字符串）；根层为 null */
   readonly bodyId: string | null;
-  /** 目标 body（或根数组）里的插入下标 */
+  /** 目标子块数组（或根数组）里的插入下标 */
   readonly index: number;
-  /** 值槽插入时的槽 id；body 插入为 null */
-  readonly slotId: string | null;
 }
 
 /** 缺失分类的兜底分组名 */
 const EVENT_SEARCH_OTHER_CATEGORY = '其他';
 
 /**
- * 判断 schema 是否命中查询串：名称 / 类型 id / 关键字任一包含即可
+ * 判断 schema 是否命中查询串：名称 / 类型 id / 关键字 / 文字参数任一包含即可
  * @param schema 积木说明书
  * @param needle 已转小写的查询串
  * @returns 命中时为 true
@@ -46,8 +44,22 @@ const EVENT_SEARCH_OTHER_CATEGORY = '其他';
 function matchesQuery(schema: IEventBlockSchema, needle: string): boolean {
   if (schema.label.toLowerCase().includes(needle)) return true;
   if (schema.type.toLowerCase().includes(needle)) return true;
+  if ((schema.keywords ?? []).some((keyword) => keyword.toLowerCase().includes(needle))) return true;
 
-  return (schema.keywords ?? []).some((keyword) => keyword.toLowerCase().includes(needle));
+  return (schema.params ?? []).some((param) => isTextParam(param) && param.text.toLowerCase().includes(needle));
+}
+
+/**
+ * 判断一个值是否是中立节点
+ * @param value 待判断的值
+ * @returns 含非空 type 与数组 params 时为 true
+ */
+function isEventBlockNodeLike(value: unknown): value is IEventBlockNode {
+  if (typeof value !== 'object' || value === null) return false;
+
+  const record = value as Record<string, unknown>;
+
+  return typeof record.type === 'string' && Array.isArray(record.params);
 }
 
 /**
@@ -61,50 +73,42 @@ function findRow(rows: readonly IEventFlattenedRow[], path: EventBlockPath): IEv
 }
 
 /**
- * 在父节点的 body 表里按对象身份找到子块所在的 body id
+ * 找某个子节点所在子块参数的参数数组下标
  * @param parent 父节点
- * @param child 子节点
- * @returns body id；不在任何 body 里时为 null
+ * @param child 待查找的子节点
+ * @returns 参数数组下标；不在任何子块数组里时为 null
  */
-function findBodyIdOfChild(parent: IEventBlockNode, child: IEventBlockNode): string | null {
-  for (const bodyId of Object.keys(parent.bodies)) {
-    if (parent.bodies[bodyId].includes(child)) return bodyId;
+function findChildParamIndex(parent: IEventBlockNode, child: IEventBlockNode): number | null {
+  for (let paramIndex = 0; paramIndex < parent.params.length; paramIndex++) {
+    const value = parent.params[paramIndex];
+
+    if (Array.isArray(value) && value.every((item) => isEventBlockNodeLike(item)) && value.includes(child)) {
+      return paramIndex;
+    }
   }
 
   return null;
 }
 
 /**
- * 在父节点的结构化值槽里按对象身份找到子块所在的值槽 id
- * @param parent 父节点
- * @param child 子节点
- * @returns 值槽 id；不在任何结构化值槽里时为 null
+ * 取一个节点的全部子块参数下标（按参数数组顺序）
+ * @param node 父节点
+ * @returns 子块参数下标数组
  */
-function findSlotIdOfChild(parent: IEventBlockNode, child: IEventBlockNode): string | null {
-  for (const slotId of Object.keys(parent.values)) {
-    const slot = parent.values[slotId];
+function getChildParamIndices(node: IEventBlockNode): number[] {
+  const indices: number[] = [];
 
-    if (slot.kind !== EventSlotKind.Blocks) continue;
-    if (slot.blocks.includes(child)) return slotId;
+  for (let paramIndex = 0; paramIndex < node.params.length; paramIndex++) {
+    const value = node.params[paramIndex];
+
+    if (Array.isArray(value) && value.every((item) => isEventBlockNodeLike(item))) indices.push(paramIndex);
   }
 
-  return null;
+  return indices;
 }
 
 /**
- * 判断一个值槽是否已经填了内容
- * @param slot 值槽；未声明时为 undefined
- * @returns 手写 JS 或非空子块数组时为 true
- */
-function isSlotFilled(slot: IEventSlot | undefined): boolean {
-  if (slot === undefined) return false;
-  if (slot.kind === EventSlotKind.Code) return true;
-
-  return slot.blocks.length > 0;
-}
-
-/**
- * 按名称 / 类型 id / 关键字过滤 schema，大小写不敏感
+ * 按名称 / 类型 id / 关键字 / 文字参数过滤 schema，大小写不敏感
  * @param schemas 注册表 schema 快照
  * @param query 搜索查询串
  * @returns 命中的 schema；空查询返回全部
@@ -198,13 +202,12 @@ export function highlightEventSearchLabel(label: string, query: string): readonl
 }
 
 /**
- * 把「选中行之后 / body 末尾 / 值槽」锚点换算成插入路径与下标
+ * 把「选中行之后 / 子块末尾」锚点换算成插入路径与下标
  * @param rows 当前树的压平行
  * @param selectedPath 当前选中行路径；无选中时为 null
  * @param kind 锚点类型
  * @param targetPath 锚点关联的行路径
- * @param bodyId 锚点指定的 body id；缺省或该 body 不存在时回退到「第一个空 body / 最后一个 body」
- * @param slotId 锚点指定的值槽 id；缺省或该槽不存在时回退到「第一个空槽 / 第一个槽」
+ * @param bodyId 锚点指定的子块参数下标（字符串）；缺省或不存在时回退到「第一个空子块 / 最后一个子块」
  * @returns 插入位置；无法换算时为 null
  */
 export function resolveEventInsertAnchor(
@@ -213,7 +216,6 @@ export function resolveEventInsertAnchor(
   kind: EventSearchAnchorKind,
   targetPath?: EventBlockPath,
   bodyId?: string,
-  slotId?: string,
 ): IEventInsertLocation | null {
   if (kind === EventSearchAnchorKind.AfterRow) {
     const row = selectedPath === null ? undefined : findRow(rows, selectedPath);
@@ -221,31 +223,20 @@ export function resolveEventInsertAnchor(
     if (row === undefined) {
       const rootCount = rows.filter((candidate) => candidate.parentPath === null).length;
 
-      return { parentPath: null, bodyId: null, index: rootCount, slotId: null };
+      return { parentPath: null, bodyId: null, index: rootCount };
     }
 
-    if (row.parentPath === null) {
-      return { parentPath: null, bodyId: null, index: row.indexInParent + 1, slotId: null };
-    }
+    if (row.parentPath === null) return { parentPath: null, bodyId: null, index: row.indexInParent + 1 };
 
     const parent = findRow(rows, row.parentPath);
 
     if (parent === undefined) return null;
 
-    const rowBodyId = findBodyIdOfChild(parent.node, row.node);
+    const paramIndex = findChildParamIndex(parent.node, row.node);
 
-    if (rowBodyId !== null) {
-      return { parentPath: row.parentPath, bodyId: rowBodyId, index: row.indexInParent + 1, slotId: null };
-    }
+    if (paramIndex === null) return null;
 
-    const rowSlotId = findSlotIdOfChild(parent.node, row.node);
-
-    if (rowSlotId === null) return null;
-
-    const rowSlot = parent.node.values[rowSlotId];
-    const slotLength = rowSlot !== undefined && rowSlot.kind === EventSlotKind.Blocks ? rowSlot.blocks.length : 0;
-
-    return { parentPath: row.parentPath, bodyId: null, index: slotLength, slotId: rowSlotId };
+    return { parentPath: row.parentPath, bodyId: `${paramIndex}`, index: row.indexInParent + 1 };
   }
 
   if (targetPath === undefined) return null;
@@ -255,28 +246,22 @@ export function resolveEventInsertAnchor(
   if (target === undefined) return null;
 
   if (kind === EventSearchAnchorKind.BodyEnd) {
-    const bodyIds = Object.keys(target.node.bodies);
+    const indices = getChildParamIndices(target.node);
 
-    if (bodyIds.length === 0) return null;
+    if (indices.length === 0) return null;
 
-    const emptyBodyId = bodyIds.find((candidate) => target.node.bodies[candidate].length === 0);
-    const targetBodyId =
-      bodyId !== undefined && bodyIds.includes(bodyId) ? bodyId : (emptyBodyId ?? bodyIds[bodyIds.length - 1]);
+    const requested = bodyId === undefined ? Number.NaN : Number(bodyId);
+    const emptyIndex = indices.find(
+      (candidate) => (target.node.params[candidate] as readonly IEventBlockNode[]).length === 0,
+    );
+    const targetParamIndex = indices.includes(requested) ? requested : (emptyIndex ?? indices[indices.length - 1]);
 
     return {
       parentPath: target.path,
-      bodyId: targetBodyId,
-      index: target.node.bodies[targetBodyId].length,
-      slotId: null,
+      bodyId: `${targetParamIndex}`,
+      index: (target.node.params[targetParamIndex] as readonly IEventBlockNode[]).length,
     };
   }
 
-  const slotIds = Object.keys(target.node.values);
-
-  if (slotIds.length === 0) return null;
-
-  const emptySlotId = slotIds.find((candidate) => !isSlotFilled(target.node.values[candidate]));
-  const targetSlotId = slotId !== undefined && slotIds.includes(slotId) ? slotId : (emptySlotId ?? slotIds[0]);
-
-  return { parentPath: target.path, bodyId: null, index: 0, slotId: targetSlotId };
+  return null;
 }

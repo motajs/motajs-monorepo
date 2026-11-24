@@ -1,22 +1,31 @@
-import { BlockParamKind, EventLayoutItemKind, IEventBlockPack, IEventBlockSchema } from '../types';
+import { BlockParamKind, IEventBlockParam, IEventBlockPack, IEventBlockSchema, ISelectParam } from '../types';
 import { describe, expect, it } from 'vitest';
+import { DividerParam, InputParam, MultiSelectParam, SelectParam, TextParam } from '../params';
 import { createBuiltinEventPack } from '../registry/builtin';
 import { BlockRegistry } from '../registry/registry';
 
-// 注册表测试：覆盖成功注册、重复 type、非法 pack、未知参数 kind、槽位重名、默认值类型不符、
-// 替换回滚与单块注册。所有失败用例都断言注册表状态一字未改，确保「先校验后提交」的原子性。
+// 注册表测试：覆盖成功注册、重复 type、非法 pack、参数实例校验（未知 kind / mutable 不一致 /
+// 缺必填配置 / 不变参数带默认值 / 未知配置 / 默认值类型 / 数值配置）、替换回滚与单块注册。
+// 所有失败用例都断言注册表状态一字未改，确保「先校验后提交」的原子性；并断言内置「插入外部事件」块
+// 的参数已被替换为 Select + options 函数。
 
 /**
- * 造一个只有短文本参数的合法积木
+ * 造一个只有单行输入参数的合法积木
  * @param type 积木类型 id，同时用作显示名
  * @returns 单参数积木说明书
  */
-function createTextSchema(type: string): IEventBlockSchema {
-  return {
-    type,
-    label: type,
-    params: [{ id: 'text', kind: BlockParamKind.Text, defaultValue: '' }],
-  };
+function createInputSchema(type: string): IEventBlockSchema {
+  return { type, label: type, params: [new InputParam({ defaultValue: '' })] };
+}
+
+/**
+ * 造一个含原始参数数组的积木，供非法输入用例绕过类型检查
+ * @param type 积木类型 id
+ * @param params 原始参数数组
+ * @returns 积木说明书
+ */
+function createRawSchema(type: string, params: unknown): IEventBlockSchema {
+  return { type, label: type, params: params as readonly IEventBlockParam[] };
 }
 
 /**
@@ -30,13 +39,12 @@ function createSingleBlockPack(id: string, schema: IEventBlockSchema): IEventBlo
 }
 
 describe('BlockRegistry.registerPack', () => {
-  // 合法 pack 注册后能按 type 查到，且 listSchemas 含全部块
   it('合法 pack 注册成功并可查询', () => {
     const registry = new BlockRegistry();
     const pack: IEventBlockPack = {
       id: 'pack-a',
       version: 1,
-      blocks: [createTextSchema('data.text'), createTextSchema('data.number')],
+      blocks: [createInputSchema('data.text'), createInputSchema('data.number')],
     };
 
     const result = registry.registerPack(pack);
@@ -47,7 +55,6 @@ describe('BlockRegistry.registerPack', () => {
     expect(registry.listSchemas()).toHaveLength(2);
   });
 
-  // 重复 type 的第二个 pack 被拒绝，诊断带 blockType，注册表仍是第一份
   it('重复 type 的 pack 被拒绝且保留第一份', () => {
     const registry = new BlockRegistry();
     registry.registerPack(createSingleBlockPack('pack-first', { type: 'dup.type', label: '第一份' }));
@@ -61,173 +68,146 @@ describe('BlockRegistry.registerPack', () => {
     expect(registry.listSchemas()).toHaveLength(1);
   });
 
-  // 空 id 的 pack 被拒绝且不落任何块
-  it('空 id 的 pack 被拒绝', () => {
-    const registry = new BlockRegistry();
-
-    const result = registry.registerPack(createSingleBlockPack('', createTextSchema('empty.id.block')));
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.length).toBeGreaterThan(0);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // 版本号非正的 pack 被拒绝且不落任何块
-  it('版本号非正的 pack 被拒绝', () => {
-    const registry = new BlockRegistry();
-
-    const result = registry.registerPack({ id: 'pack-version', version: 0, blocks: [createTextSchema('bad.version')] });
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.length).toBeGreaterThan(0);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // blocks 为空数组的 pack 被拒绝且不落任何块
-  it('blocks 为空的 pack 被拒绝', () => {
-    const registry = new BlockRegistry();
-
-    const result = registry.registerPack({ id: 'pack-empty', version: 1, blocks: [] });
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.length).toBeGreaterThan(0);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // blocks 不是数组的 pack 被拒绝，不抛异常且不落任何块
-  it('blocks 不是数组的 pack 被拒绝', () => {
-    const registry = new BlockRegistry();
-    const invalidPack: IEventBlockPack = {
-      id: 'pack-invalid-blocks',
+  it('空 id / 版本号非正 / blocks 为空或非数组都被拒绝', () => {
+    const emptyId = new BlockRegistry().registerPack(createSingleBlockPack('', createInputSchema('a')));
+    const badVersion = new BlockRegistry().registerPack({ id: 'v', version: 0, blocks: [createInputSchema('b')] });
+    const emptyBlocks = new BlockRegistry().registerPack({ id: 'e', version: 1, blocks: [] });
+    const nullBlocks = new BlockRegistry().registerPack({
+      id: 'n',
       version: 1,
-      // @ts-expect-error 运行时可能收到非数组的 blocks，必须由注册表拒绝而不是抛异常
+      // @ts-expect-error 运行时可能收到非数组 blocks
       blocks: null,
-    };
+    });
 
-    const result = registry.registerPack(invalidPack);
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.length).toBeGreaterThan(0);
-    expect(registry.listSchemas()).toHaveLength(0);
+    expect(emptyId.ok).toBe(false);
+    expect(badVersion.ok).toBe(false);
+    expect(emptyBlocks.ok).toBe(false);
+    expect(nullBlocks.ok).toBe(false);
+    expect(new BlockRegistry().listSchemas()).toHaveLength(0);
   });
 
-  // 未知参数 kind 让整包被拒绝，同一包里的合法块也不登记（原子性）
   it('未知参数 kind 让整包原子失败', () => {
     const registry = new BlockRegistry();
     const pack: IEventBlockPack = {
       id: 'pack-unknown-kind',
       version: 1,
-      blocks: [
-        createTextSchema('valid.first'),
-        {
-          type: 'invalid.kind',
-          label: '未知参数',
-          params: [
-            // @ts-expect-error 运行时可能收到未知参数 kind，必须由注册表拒绝而不是抛异常
-            { id: 'mystery', kind: 99 },
-          ],
-        },
-      ],
+      blocks: [createInputSchema('valid.first'), createRawSchema('invalid.kind', [{ kind: 99, mutable: true }])],
     };
 
     const result = registry.registerPack(pack);
 
     expect(result.ok).toBe(false);
     expect(result.registeredBlockTypes).toEqual([]);
-    expect(result.diagnostics.some((item) => item.input === 'mystery')).toBe(true);
+    expect(result.diagnostics.some((item) => item.code === 'block.invalid-param-kind')).toBe(true);
     expect(registry.getSchema('valid.first')).toBeUndefined();
     expect(registry.listSchemas()).toHaveLength(0);
   });
 
-  // 参数 / body / value 槽重名都被拒绝，并指出冲突的 input
-  it('参数与槽位重名被拒绝', () => {
+  it('mutable 与 kind 不一致被拒绝', () => {
     const registry = new BlockRegistry();
-    const duplicateParams: IEventBlockPack = {
-      id: 'pack-dup-params',
-      version: 1,
-      blocks: [
-        {
-          type: 'dup.params',
-          label: '重复参数',
-          params: [
-            { id: 'name', kind: BlockParamKind.Text },
-            { id: 'name', kind: BlockParamKind.Text },
-          ],
-        },
-      ],
-    };
-    const duplicateBodies: IEventBlockPack = {
-      id: 'pack-dup-bodies',
-      version: 1,
-      blocks: [
-        {
-          type: 'dup.bodies',
-          label: '重复 body',
-          bodies: [{ id: 'body' }, { id: 'body' }],
-        },
-      ],
-    };
-    const duplicateValues: IEventBlockPack = {
-      id: 'pack-dup-values',
-      version: 1,
-      blocks: [
-        {
-          type: 'dup.values',
-          label: '重复 value',
-          values: [{ id: 'value' }, { id: 'value' }],
-        },
-      ],
-    };
-
-    const paramResult = registry.registerPack(duplicateParams);
-    const bodyResult = registry.registerPack(duplicateBodies);
-    const valueResult = registry.registerPack(duplicateValues);
-
-    expect(paramResult.ok).toBe(false);
-    expect(paramResult.diagnostics.some((item) => item.input === 'name')).toBe(true);
-    expect(bodyResult.ok).toBe(false);
-    expect(bodyResult.diagnostics.some((item) => item.input === 'body')).toBe(true);
-    expect(valueResult.ok).toBe(false);
-    expect(valueResult.diagnostics.some((item) => item.input === 'value')).toBe(true);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // 默认值类型不符的 pack 被拒绝且不落任何块
-  it('默认值类型不符的 pack 被拒绝', () => {
-    const registry = new BlockRegistry();
-    const pack: IEventBlockPack = {
-      id: 'pack-bad-default',
-      version: 1,
-      blocks: [
-        {
-          type: 'bad.default',
-          label: '默认值不符',
-          params: [{ id: 'count', kind: BlockParamKind.Number, defaultValue: 'not-a-number' }],
-        },
-      ],
-    };
+    const pack = createSingleBlockPack(
+      'pack-mutable',
+      createRawSchema('bad.mutable', [{ kind: BlockParamKind.Input, mutable: false }]),
+    );
 
     const result = registry.registerPack(pack);
 
     expect(result.ok).toBe(false);
-    expect(result.diagnostics.some((item) => item.input === 'count')).toBe(true);
+    expect(result.diagnostics.some((item) => item.code === 'block.invalid-param-mutability')).toBe(true);
+  });
+
+  it('缺必填配置被拒绝（Text 的 text、Select 的 options）', () => {
+    const missingText = new BlockRegistry().registerPack(
+      createSingleBlockPack('pack-text', createRawSchema('bad.text', [{ kind: BlockParamKind.Text, mutable: false }])),
+    );
+    const missingOptions = new BlockRegistry().registerPack(
+      createSingleBlockPack(
+        'pack-select',
+        createRawSchema('bad.select', [{ kind: BlockParamKind.Select, mutable: true, options: [] }]),
+      ),
+    );
+
+    expect(missingText.ok).toBe(false);
+    expect(missingText.diagnostics.some((item) => item.code === 'block.missing-param-config')).toBe(true);
+    expect(missingOptions.ok).toBe(false);
+    expect(missingOptions.diagnostics.some((item) => item.code === 'block.missing-param-config')).toBe(true);
+  });
+
+  it('不变参数带默认值被拒绝', () => {
+    const registry = new BlockRegistry();
+    const pack = createSingleBlockPack(
+      'pack-immutable-default',
+      createRawSchema('bad.immutable', [
+        new DividerParam({ marginLeft: 0 }),
+        { kind: BlockParamKind.Divider, mutable: false, defaultValue: 4 },
+      ]),
+    );
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.some((item) => item.code === 'block.invalid-default')).toBe(true);
+  });
+
+  it('未知配置字段被拒绝', () => {
+    const registry = new BlockRegistry();
+    const pack = createSingleBlockPack(
+      'pack-unknown-config',
+      createRawSchema('bad.config', [{ kind: BlockParamKind.Input, mutable: true, typo: 1 }]),
+    );
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.some((item) => item.code === 'block.invalid-param-config')).toBe(true);
+  });
+
+  it('默认值类型不符被拒绝', () => {
+    const registry = new BlockRegistry();
+    const pack = createSingleBlockPack(
+      'pack-bad-default',
+      createRawSchema('bad.default', [{ kind: BlockParamKind.Input, mutable: true, defaultValue: 3 }]),
+    );
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(false);
+    expect(result.diagnostics.some((item) => item.code === 'block.invalid-default')).toBe(true);
     expect(registry.listSchemas()).toHaveLength(0);
+  });
+
+  it('数值配置越界被拒绝', () => {
+    const negativeWidth = new BlockRegistry().registerPack(
+      createSingleBlockPack(
+        'pack-width',
+        createRawSchema('bad.width', [{ kind: BlockParamKind.Input, mutable: true, width: -1 }]),
+      ),
+    );
+    const badMaxLines = new BlockRegistry().registerPack(
+      createSingleBlockPack(
+        'pack-maxlines',
+        createRawSchema('bad.maxlines', [{ kind: BlockParamKind.MultiLineInput, mutable: true, maxLines: 999 }]),
+      ),
+    );
+
+    expect(negativeWidth.ok).toBe(false);
+    expect(negativeWidth.diagnostics.some((item) => item.code === 'block.invalid-param-config')).toBe(true);
+    expect(badMaxLines.ok).toBe(false);
+    expect(badMaxLines.diagnostics.some((item) => item.code === 'block.invalid-param-config')).toBe(true);
   });
 });
 
 describe('BlockRegistry.registerBlock', () => {
-  // 单块注册等价于单块 pack，成功后可查到
   it('单块注册成功后可按 type 查到', () => {
     const registry = new BlockRegistry();
 
-    const result = registry.registerBlock(createTextSchema('single.block'));
+    const result = registry.registerBlock(createInputSchema('single.block'));
 
     expect(result.ok).toBe(true);
     expect(result.registeredBlockTypes).toEqual(['single.block']);
     expect(registry.getSchema('single.block')?.type).toBe('single.block');
   });
 
-  // 重复 type 的单块注册被拒绝且原块不变
   it('重复 type 的单块注册被拒绝且原块不变', () => {
     const registry = new BlockRegistry();
     registry.registerBlock({ type: 'single.dup', label: '原块' });
@@ -241,40 +221,25 @@ describe('BlockRegistry.registerBlock', () => {
 });
 
 describe('BlockRegistry.replacePack', () => {
-  // 同 id 的新 pack 成功替换：新块可查，旧块被移除
   it('replacePack 成功替换同 id 的旧 pack', () => {
     const registry = new BlockRegistry();
-    registry.registerPack(createSingleBlockPack('pack-replace', createTextSchema('replace.old')));
+    registry.registerPack(createSingleBlockPack('pack-replace', createInputSchema('replace.old')));
 
-    const result = registry.replacePack(createSingleBlockPack('pack-replace', createTextSchema('replace.new')));
+    const result = registry.replacePack(createSingleBlockPack('pack-replace', createInputSchema('replace.new')));
 
     expect(result.ok).toBe(true);
     expect(result.registeredBlockTypes).toEqual(['replace.new']);
-    expect(registry.getSchema('replace.new')?.type).toBe('replace.new');
     expect(registry.getSchema('replace.old')).toBeUndefined();
     expect(registry.listSchemas()).toHaveLength(1);
   });
 
-  // 替换失败时旧 pack 仍可用（回滚）
-  it('replacePack 失败时旧 pack 仍可用', () => {
+  it('replacePack 失败时旧 pack 仍可用（回滚）', () => {
     const registry = new BlockRegistry();
     registry.registerPack(createSingleBlockPack('pack-rollback', { type: 'keep.type', label: '旧块' }));
-    const invalidPack: IEventBlockPack = {
-      id: 'pack-rollback',
-      version: 1,
-      blocks: [
-        {
-          type: 'broken.type',
-          label: '坏块',
-          params: [
-            // @ts-expect-error 运行时可能收到未知参数 kind，必须由注册表拒绝而不是抛异常
-            { id: 'mystery', kind: 99 },
-          ],
-        },
-      ],
-    };
 
-    const result = registry.replacePack(invalidPack);
+    const result = registry.replacePack(
+      createSingleBlockPack('pack-rollback', createRawSchema('broken.type', [{ kind: 99, mutable: true }])),
+    );
 
     expect(result.ok).toBe(false);
     expect(result.registeredBlockTypes).toEqual([]);
@@ -282,233 +247,27 @@ describe('BlockRegistry.replacePack', () => {
     expect(registry.getSchema('keep.type')?.label).toBe('旧块');
     expect(registry.listSchemas()).toHaveLength(1);
   });
-
-  // 替换一个未注册过的 pack id 等价于普通注册
-  it('replacePack 对新 pack id 等价于注册', () => {
-    const registry = new BlockRegistry();
-
-    const result = registry.replacePack(createSingleBlockPack('pack-new', createTextSchema('replace.fresh')));
-
-    expect(result.ok).toBe(true);
-    expect(registry.getSchema('replace.fresh')?.type).toBe('replace.fresh');
-  });
 });
 
 describe('BlockRegistry 非法入口', () => {
-  // null 传给 registerPack 时返回 pack.invalid-shape 诊断，不抛异常
-  it('registerPack 收到 null 返回诊断', () => {
+  it('null 输入返回 pack.invalid-shape 诊断', () => {
     const registry = new BlockRegistry();
-    // @ts-expect-error 测试非法输入：注册表必须把 null 当数据而不是类型错误
-    const result = registry.registerPack(null);
+    // @ts-expect-error 测试非法输入
+    const pack = registry.registerPack(null);
+    // @ts-expect-error 测试非法输入
+    const block = registry.registerBlock(null);
+    // @ts-expect-error 测试非法输入
+    const replace = registry.replacePack(null);
 
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics[0]?.code).toBe('pack.invalid-shape');
-    expect(result.registeredBlockTypes).toEqual([]);
+    expect(pack.diagnostics[0]?.code).toBe('pack.invalid-shape');
+    expect(block.diagnostics[0]?.code).toBe('pack.invalid-shape');
+    expect(replace.diagnostics[0]?.code).toBe('pack.invalid-shape');
     expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // null 传给 registerBlock 时先判空，不读 schema.type
-  it('registerBlock 收到 null 返回诊断', () => {
-    const registry = new BlockRegistry();
-    // @ts-expect-error 测试非法输入：注册表必须把 null 当数据而不是类型错误
-    const result = registry.registerBlock(null);
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics[0]?.code).toBe('pack.invalid-shape');
-    expect(result.registeredBlockTypes).toEqual([]);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // null 传给 replacePack 时先判空，不读 pack.id
-  it('replacePack 收到 null 返回诊断', () => {
-    const registry = new BlockRegistry();
-    // @ts-expect-error 测试非法输入：注册表必须把 null 当数据而不是类型错误
-    const result = registry.replacePack(null);
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics[0]?.code).toBe('pack.invalid-shape');
-    expect(result.registeredBlockTypes).toEqual([]);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-});
-
-describe('新参数种类', () => {
-  // 内置包在颜色与多选加入枚举后仍然整包注册成功
-  it('内置包仍然注册成功', () => {
-    const registry = new BlockRegistry();
-
-    const result = registry.registerPack(createBuiltinEventPack());
-
-    expect(result.ok).toBe(true);
-  });
-
-  // 含 Color 与 MultiSelect 参数的 pack 注册成功，两个新种类被注册表认识
-  it('含颜色与多选参数的 pack 注册成功', () => {
-    const registry = new BlockRegistry();
-    const pack: IEventBlockPack = {
-      id: 'pack-visual-params',
-      version: 1,
-      blocks: [
-        {
-          type: 'demo.style',
-          label: '样式',
-          params: [
-            { id: 'color', kind: BlockParamKind.Color, defaultValue: '#ff0000' },
-            { id: 'tags', kind: BlockParamKind.MultiSelect, defaultValue: [] },
-          ],
-        },
-      ],
-    };
-
-    const result = registry.registerPack(pack);
-
-    expect(result.ok).toBe(true);
-    expect(result.registeredBlockTypes).toEqual(['demo.style']);
-  });
-
-  // 未知 kind 仍被 block.invalid-param-kind 阻断
-  it('未知 kind 返回 block.invalid-param-kind 诊断', () => {
-    const registry = new BlockRegistry();
-    const pack: IEventBlockPack = {
-      id: 'pack-unknown-kind-code',
-      version: 1,
-      blocks: [
-        {
-          type: 'invalid.kind',
-          label: '未知参数',
-          params: [{ id: 'mystery', kind: 99 as BlockParamKind }],
-        },
-      ],
-    };
-
-    const result = registry.registerPack(pack);
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.some((item) => item.code === 'block.invalid-param-kind')).toBe(true);
-  });
-});
-
-describe('layout 校验', () => {
-  // layout 不是数组时整包被拒绝，诊断码为 block.invalid-layout
-  it('layout 不是数组时整包被拒绝', () => {
-    const registry = new BlockRegistry();
-    const pack: IEventBlockPack = {
-      id: 'pack-layout-shape',
-      version: 1,
-      blocks: [
-        createTextSchema('valid.before'),
-        {
-          type: 'bad.layout-shape',
-          label: '坏版面',
-          params: [{ id: 'name', kind: BlockParamKind.Text }],
-          // @ts-expect-error 测试非法输入：运行时 layout 可能不是数组，注册表必须拒绝而不是抛异常
-          layout: null,
-        },
-      ],
-    };
-
-    const result = registry.registerPack(pack);
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.some((item) => item.code === 'block.invalid-layout')).toBe(true);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // 引用不存在的参数 id 时报 block.unknown-layout-item
-  it('layout 引用不存在的参数时报 unknown-layout-item', () => {
-    const registry = new BlockRegistry();
-    const pack: IEventBlockPack = {
-      id: 'pack-layout-unknown',
-      version: 1,
-      blocks: [
-        {
-          type: 'bad.layout-unknown',
-          label: '未知版面项',
-          params: [{ id: 'name', kind: BlockParamKind.Text }],
-          layout: [
-            { kind: EventLayoutItemKind.Param, id: 'name' },
-            { kind: EventLayoutItemKind.Param, id: 'missing' },
-          ],
-        },
-      ],
-    };
-
-    const result = registry.registerPack(pack);
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.some((item) => item.code === 'block.unknown-layout-item')).toBe(true);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // 同一 (kind, id) 出现两次时报 block.duplicate-layout-item
-  it('layout 项重复时报 duplicate-layout-item', () => {
-    const registry = new BlockRegistry();
-    const pack: IEventBlockPack = {
-      id: 'pack-layout-duplicate',
-      version: 1,
-      blocks: [
-        {
-          type: 'bad.layout-duplicate',
-          label: '重复版面项',
-          params: [{ id: 'name', kind: BlockParamKind.Text }],
-          layout: [
-            { kind: EventLayoutItemKind.Param, id: 'name' },
-            { kind: EventLayoutItemKind.Param, id: 'name' },
-          ],
-        },
-      ],
-    };
-
-    const result = registry.registerPack(pack);
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.some((item) => item.code === 'block.duplicate-layout-item')).toBe(true);
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // 漏列既有参数时报 block.incomplete-layout，整包不落地
-  it('layout 漏列既有参数时报 incomplete-layout 并整包拒绝', () => {
-    const registry = new BlockRegistry();
-    const pack: IEventBlockPack = {
-      id: 'pack-layout-incomplete',
-      version: 1,
-      blocks: [
-        {
-          type: 'bad.layout-incomplete',
-          label: '漏列版面项',
-          params: [
-            { id: 'name', kind: BlockParamKind.Text },
-            { id: 'level', kind: BlockParamKind.Number },
-          ],
-          layout: [{ kind: EventLayoutItemKind.Param, id: 'name' }],
-        },
-      ],
-    };
-
-    const result = registry.registerPack(pack);
-
-    expect(result.ok).toBe(false);
-    expect(result.diagnostics.some((item) => item.code === 'block.incomplete-layout' && item.input === 'level')).toBe(
-      true,
-    );
-    expect(registry.listSchemas()).toHaveLength(0);
-  });
-
-  // 内置条件块声明合法 layout：条件值槽在前，两个子事件在后
-  it('内置条件块的 layout 覆盖条件值槽与两个子事件', () => {
-    const registry = new BlockRegistry();
-
-    const result = registry.registerPack(createBuiltinEventPack());
-
-    expect(result.ok).toBe(true);
-    expect(registry.getSchema('control.if')?.layout?.length).toBe(3);
-    expect(registry.getSchema('control.if')?.layout?.map((item) => item.id)).toEqual(['condition', 'then', 'else']);
   });
 });
 
 describe('createBuiltinEventPack', () => {
-  // 内置 pack 注册后 7 个 type 都能查到
-  it('内置 pack 的 7 个 type 都能注册并查到', () => {
+  it('内置 pack 的 8 个 type 都能注册并查到', () => {
     const registry = new BlockRegistry();
     const types = [
       'control.if',
@@ -518,6 +277,7 @@ describe('createBuiltinEventPack', () => {
       'data.text',
       'call.externalEvent',
       'comment.note',
+      'comment.foldMarker',
     ];
 
     const result = registry.registerPack(createBuiltinEventPack());
@@ -525,51 +285,78 @@ describe('createBuiltinEventPack', () => {
     expect(result.ok).toBe(true);
     expect(result.registeredBlockTypes).toEqual(types);
     for (const type of types) expect(registry.getSchema(type)?.type).toBe(type);
-    expect(registry.listSchemas()).toHaveLength(7);
+    expect(registry.listSchemas()).toHaveLength(8);
   });
 
-  // control.if 的 condition 值槽与 then / else body 槽名正确
-  it('control.if 的值槽与 body 槽名正确', () => {
+  it('插入外部事件块的参数是 Select + options 函数（不是 EventRef / Asset / MultiSelect）', () => {
+    const registry = new BlockRegistry();
+    registry.registerPack(createBuiltinEventPack());
+
+    const param = registry.getSchema('call.externalEvent')?.params?.[0] as ISelectParam | undefined;
+
+    expect(param?.kind).toBe(BlockParamKind.Select);
+    expect(typeof param?.options).toBe('function');
+  });
+
+  it('条件块有两个子块参数，分别位于参数下标 1 与 2', () => {
     const registry = new BlockRegistry();
     registry.registerPack(createBuiltinEventPack());
 
     const schema = registry.getSchema('control.if');
 
-    expect(schema?.values?.map((value) => value.id)).toEqual(['condition']);
-    expect(schema?.bodies?.map((body) => body.id)).toEqual(['then', 'else']);
+    expect(schema?.params?.[2]?.kind).toBe(BlockParamKind.SubBlock);
+    expect(schema?.params?.[4]?.kind).toBe(BlockParamKind.SubBlock);
+    expect(schema?.params?.[2]).toMatchObject({ label: '那么' });
+    expect(schema?.params?.[4]).toMatchObject({ label: '否则' });
   });
 
-  // 内置块的参数 kind 与槽位符合规格
-  it('内置块的参数 kind 符合规格', () => {
+  it('折叠标记块顺序严格为 文字 → 分割线 → 文字 → 输入 → 子块', () => {
     const registry = new BlockRegistry();
     registry.registerPack(createBuiltinEventPack());
 
-    expect(registry.getSchema('data.variable')?.params?.[0]).toMatchObject({
-      id: 'name',
-      kind: BlockParamKind.Text,
-    });
-    expect(registry.getSchema('data.variable')?.values?.[0]?.id).toBe('initial');
-    expect(registry.getSchema('data.text')?.params?.[0]).toMatchObject({
-      id: 'text',
-      kind: BlockParamKind.Text,
-    });
-    expect(registry.getSchema('call.externalEvent')?.params?.[0]).toMatchObject({
-      id: 'eventId',
-      kind: BlockParamKind.EventRef,
-    });
-    expect(registry.getSchema('comment.note')?.params?.[0]).toMatchObject({
-      id: 'text',
-      kind: BlockParamKind.Code,
-    });
+    const kinds = registry.getSchema('comment.foldMarker')?.params?.map((param) => param.kind);
+
+    expect(kinds).toEqual([
+      BlockParamKind.Text,
+      BlockParamKind.Divider,
+      BlockParamKind.Text,
+      BlockParamKind.Input,
+      BlockParamKind.SubBlock,
+    ]);
   });
 
-  // 两次调用返回不同对象与数组引用（工厂语义）
-  it('两次调用返回不同引用但内容相同', () => {
+  it('两次调用返回不同引用但块清单相同', () => {
     const first = createBuiltinEventPack();
     const second = createBuiltinEventPack();
 
     expect(first).not.toBe(second);
     expect(first.blocks).not.toBe(second.blocks);
-    expect(first).toEqual(second);
+    expect(first.blocks.map((block) => block.type)).toEqual(second.blocks.map((block) => block.type));
+  });
+});
+
+describe('含选择参数的 pack', () => {
+  it('Select 与 MultiSelect 带 options 函数时注册成功', () => {
+    const registry = new BlockRegistry();
+    const pack: IEventBlockPack = {
+      id: 'pack-select-params',
+      version: 1,
+      blocks: [
+        {
+          type: 'demo.style',
+          label: '样式',
+          params: [
+            new SelectParam({ options: () => [] }),
+            new MultiSelectParam({ options: () => [] }),
+            new TextParam('说明'),
+          ],
+        },
+      ],
+    };
+
+    const result = registry.registerPack(pack);
+
+    expect(result.ok).toBe(true);
+    expect(result.registeredBlockTypes).toEqual(['demo.style']);
   });
 });

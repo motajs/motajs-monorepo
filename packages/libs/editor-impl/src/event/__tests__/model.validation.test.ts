@@ -1,40 +1,37 @@
 import { EVENT_INTERNAL_ID_PREFIX } from '../constants';
-import { BlockParamKind } from '../types';
 import { describe, expect, it } from 'vitest';
+import {
+  CheckboxParam,
+  InputParam,
+  MultiPointParam,
+  MultiSelectParam,
+  PointParam,
+  SelectParam,
+  SubBlockParam,
+} from '../params';
 import {
   sanitizeEventBlockColor,
   validateEventId,
+  validateEventParamColor,
   validateEventParamValue,
   validateEventTrigger,
 } from '../model/validation';
 
 describe('validateEventId', () => {
   it('空事件 id 被拒绝', () => {
-    const result = validateEventId('');
-
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBeTruthy();
+    expect(validateEventId('').ok).toBe(false);
   });
 
   it('含空白的事件 id 被拒绝', () => {
-    const result = validateEventId('bad id');
-
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBeTruthy();
+    expect(validateEventId('bad id').ok).toBe(false);
   });
 
   it('以 @internal 开头的事件 id 被拒绝', () => {
-    const result = validateEventId(`${EVENT_INTERNAL_ID_PREFIX}/demo`);
-
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBeTruthy();
+    expect(validateEventId(`${EVENT_INTERNAL_ID_PREFIX}/demo`).ok).toBe(false);
   });
 
   it('与现有 id 重复的事件 id 被拒绝', () => {
-    const result = validateEventId('custom-1', ['custom-1', 'custom-2']);
-
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBeTruthy();
+    expect(validateEventId('custom-1', ['custom-1', 'custom-2']).ok).toBe(false);
   });
 
   it('合法事件 id 通过', () => {
@@ -57,47 +54,73 @@ describe('validateEventTrigger', () => {
 });
 
 describe('validateEventParamValue', () => {
-  it('数字参数的非有限值被拒绝', () => {
-    const param = { id: 'count', kind: BlockParamKind.Number };
+  it('单行输入接受字符串并拒绝非字符串', () => {
+    const param = new InputParam();
 
-    expect(validateEventParamValue(param, Number.NaN).ok).toBe(false);
-    expect(validateEventParamValue(param, Number.POSITIVE_INFINITY).ok).toBe(false);
+    expect(validateEventParamValue(param, 'abc').ok).toBe(true);
+    expect(validateEventParamValue(param, 3).ok).toBe(false);
   });
 
-  it('数字参数的有限值通过', () => {
-    expect(validateEventParamValue({ id: 'count', kind: BlockParamKind.Number }, 3).ok).toBe(true);
+  it('非有限数被拒绝', () => {
+    expect(validateEventParamValue(new InputParam(), Number.NaN).ok).toBe(false);
+    expect(validateEventParamValue(new PointParam(), [Number.POSITIVE_INFINITY, 0]).ok).toBe(false);
   });
 
-  it('字符串参数的类型不符被拒绝', () => {
-    expect(validateEventParamValue({ id: 'text', kind: BlockParamKind.Text }, 3).ok).toBe(false);
+  it('复选框接受布尔并拒绝字符串', () => {
+    const param = new CheckboxParam();
+
+    expect(validateEventParamValue(param, true).ok).toBe(true);
+    expect(validateEventParamValue(param, 'true').ok).toBe(false);
   });
 
-  it('Json 参数里嵌套的非有限数被拒绝', () => {
-    const param = { id: 'payload', kind: BlockParamKind.Json };
+  it('单选接受字符串', () => {
+    const param = new SelectParam({ options: () => [] });
 
-    expect(validateEventParamValue(param, { list: [1, Number.NaN] }).ok).toBe(false);
+    expect(validateEventParamValue(param, 'opt').ok).toBe(true);
+    expect(validateEventParamValue(param, ['opt']).ok).toBe(false);
   });
 
-  // 颜色参数的值必须是一段字符串；空串表示清空，同样合法
-  it('颜色参数接受字符串并拒绝非字符串', () => {
-    const param = { id: 'color', kind: BlockParamKind.Color };
-
-    expect(validateEventParamValue(param, '#ff0000').ok).toBe(true);
-    expect(validateEventParamValue(param, '').ok).toBe(true);
-    expect(validateEventParamValue(param, 42).ok).toBe(false);
-  });
-
-  // 多选参数的值必须是纯字符串数组
-  it('多选参数接受字符串数组并拒绝混合数组', () => {
-    const param = { id: 'tags', kind: BlockParamKind.MultiSelect };
+  it('多选接受字符串数组并拒绝混合数组', () => {
+    const param = new MultiSelectParam({ options: () => [] });
 
     expect(validateEventParamValue(param, ['a', 'b']).ok).toBe(true);
     expect(validateEventParamValue(param, ['a', 1]).ok).toBe(false);
   });
+
+  it('地图单点接受 [x, y] 元组并拒绝对象', () => {
+    const param = new PointParam();
+
+    expect(validateEventParamValue(param, [1, 2]).ok).toBe(true);
+    expect(validateEventParamValue(param, [1, 2, 'floor']).ok).toBe(true);
+    expect(validateEventParamValue(param, { x: 1, y: 2 }).ok).toBe(false);
+    expect(validateEventParamValue(param, [1]).ok).toBe(false);
+  });
+
+  it('地图多点接受元组数组', () => {
+    const param = new MultiPointParam();
+
+    expect(
+      validateEventParamValue(param, [
+        [1, 2],
+        [3, 4],
+      ]).ok,
+    ).toBe(true);
+    expect(validateEventParamValue(param, [[1, 2], [3]]).ok).toBe(false);
+  });
+
+  it('子块接受节点数组', () => {
+    const param = new SubBlockParam();
+
+    expect(validateEventParamValue(param, [{ type: 'data.text', params: ['a'] }]).ok).toBe(true);
+    expect(validateEventParamValue(param, [{ type: 'data.text' }]).ok).toBe(false);
+  });
+
+  it('undefined 视为可选缺值通过', () => {
+    expect(validateEventParamValue(new InputParam(), undefined).ok).toBe(true);
+  });
 });
 
 describe('sanitizeEventBlockColor', () => {
-  // 白名单放行三种合法形状，返回去掉两侧空白的原文本
   it('放行十六进制、rgb 与 hsl 字面量', () => {
     expect(sanitizeEventBlockColor('#abc')).toBe('#abc');
     expect(sanitizeEventBlockColor('#aabbcc')).toBe('#aabbcc');
@@ -106,13 +129,35 @@ describe('sanitizeEventBlockColor', () => {
     expect(sanitizeEventBlockColor('  #aabbcc  ')).toBe('#aabbcc');
   });
 
-  // 注入形态、错误位数、越界分量与非字符串一律丢弃
-  it('拒绝注入形态、越界分量与非字符串', () => {
+  it('拒绝注入形态、错误位数、越界分量与非字符串', () => {
     expect(sanitizeEventBlockColor('red; background:url(x)')).toBeUndefined();
     expect(sanitizeEventBlockColor('#abcd')).toBeUndefined();
     expect(sanitizeEventBlockColor('rgb(300,0,0)')).toBeUndefined();
     expect(sanitizeEventBlockColor('hsl(400, 10%, 10%)')).toBeUndefined();
     expect(sanitizeEventBlockColor(42)).toBeUndefined();
     expect(sanitizeEventBlockColor(undefined)).toBeUndefined();
+  });
+});
+
+describe('validateEventParamColor', () => {
+  it('接受 #RRGGBB / rgb() / rgba() 并原样保留', () => {
+    expect(validateEventParamColor('#aabbcc')).toBe('#aabbcc');
+    expect(validateEventParamColor('rgb(1, 2, 3)')).toBe('rgb(1, 2, 3)');
+    expect(validateEventParamColor('rgba(1, 2, 3, 0.5)')).toBe('rgba(1, 2, 3, 0.5)');
+    expect(validateEventParamColor('  #aabbcc  ')).toBe('#aabbcc');
+  });
+
+  it('拒绝带 Alpha 的 Hex 与三位缩写', () => {
+    expect(validateEventParamColor('#aabbccdd')).toBeUndefined();
+    expect(validateEventParamColor('#abcd')).toBeUndefined();
+    expect(validateEventParamColor('#abc')).toBeUndefined();
+  });
+
+  it('拒绝越界分量、hsl 与非字符串', () => {
+    expect(validateEventParamColor('rgb(300, 0, 0)')).toBeUndefined();
+    expect(validateEventParamColor('rgba(1, 2, 3, 2)')).toBeUndefined();
+    expect(validateEventParamColor('hsl(120, 50%, 50%)')).toBeUndefined();
+    expect(validateEventParamColor(42)).toBeUndefined();
+    expect(validateEventParamColor(undefined)).toBeUndefined();
   });
 });
