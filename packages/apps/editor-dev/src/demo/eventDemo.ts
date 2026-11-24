@@ -4,7 +4,6 @@ import {
   EVENT_NEUTRAL_VERSION,
   EVENT_PANEL_TYPE_ID,
   EventBlockTone,
-  EventSlotKind,
   IBlockRegistry,
   IEventBlockParamOption,
   IEventBlockSchema,
@@ -15,6 +14,14 @@ import {
   IEventTranslateResult,
   IEventTranslator,
   INeutralEvent,
+} from '@motajs/editor-impl/event';
+import {
+  CheckboxParam,
+  CodeParam,
+  ColorParam,
+  MultiSelectParam,
+  PointParam,
+  SelectParam,
 } from '@motajs/editor-impl/event';
 import { IAssetPickerOpener, ICopyCapability, IPointSelectOpener } from '@motajs/editor-impl/react';
 
@@ -67,29 +74,18 @@ function createDemoAuthorEvent(): INeutralEvent {
     blocks: [
       {
         type: 'control.if',
-        params: {},
-        bodies: {
-          then: [{ type: 'demo.toggle', params: { enabled: false }, bodies: {}, values: {} }],
-          else: [],
-        },
-        values: { condition: { kind: EventSlotKind.Code, code: 'true' } },
+        params: ['true', [{ type: 'demo.toggle', params: [false] }], []],
       },
       {
         type: 'control.loop',
-        params: {},
-        bodies: {
-          body: [{ type: 'data.text', params: { text: '循环体' }, bodies: {}, values: {} }],
-        },
-        values: { condition: { kind: EventSlotKind.Code, code: 'i < 3' } },
+        params: ['i < 3', [{ type: 'data.text', params: ['循环体'] }]],
       },
       {
         type: 'control.return',
-        params: {},
-        bodies: {},
-        values: { value: { kind: EventSlotKind.Code, code: '42' } },
+        params: ['42'],
       },
-      { type: 'data.text', params: { text: '你好' }, bodies: {}, values: {} },
-      { type: 'comment.note', params: { text: '演示注释' }, bodies: {}, values: {} },
+      { type: 'data.text', params: ['你好'] },
+      { type: 'comment.note', params: ['演示注释'] },
     ],
   };
 }
@@ -103,11 +99,11 @@ function createDemoParamEvent(): INeutralEvent {
     version: EVENT_NEUTRAL_VERSION,
     trigger: 'on-start',
     blocks: [
-      { type: 'demo.toggle', params: { enabled: true }, bodies: {}, values: {} },
-      { type: 'demo.moveTo', params: { target: { x: 3, y: 4 }, speed: 2 }, bodies: {}, values: {} },
-      { type: 'demo.playAsset', params: { asset: 'bgm-1' }, bodies: {}, values: {} },
-      { type: 'demo.style', params: { color: '#e53935', opacity: 0.8 }, bodies: {}, values: {} },
-      { type: 'demo.sound', params: { tracks: ['bgm-1'] }, bodies: {}, values: {} },
+      { type: 'demo.toggle', params: [true] },
+      { type: 'demo.moveTo', params: [[3, 4], '2'] },
+      { type: 'demo.playAsset', params: ['bgm-1'] },
+      { type: 'demo.style', params: ['#e53935', '0.8'] },
+      { type: 'demo.sound', params: [['bgm-1']] },
     ],
   };
 }
@@ -120,7 +116,7 @@ function createDemoInternalEvent(): INeutralEvent {
   return {
     version: EVENT_NEUTRAL_VERSION,
     trigger: 'on-start',
-    blocks: [{ type: 'data.text', params: { text: '内部演示事件' }, bodies: {}, values: {} }],
+    blocks: [{ type: 'data.text', params: ['内部演示事件'] }],
   };
 }
 
@@ -132,7 +128,7 @@ function createDemoCandidateEvent(): INeutralEvent {
   return {
     version: EVENT_NEUTRAL_VERSION,
     trigger: 'on-enter',
-    blocks: [{ type: 'data.text', params: { text: '候选事件' }, bodies: {}, values: {} }],
+    blocks: [{ type: 'data.text', params: ['候选事件'] }],
   };
 }
 
@@ -150,7 +146,19 @@ function createDemoRecords(): readonly IEventSetRecord[] {
 }
 
 /**
- * 造演示领域块：布尔开关、坐标 + 数字移动、素材播放、颜色 + 宽度、异步多选
+ * 演示块覆盖的参数种类，供宿主与测试核对演示范围
+ */
+export const EVENT_DEMO_PARAM_KINDS: Readonly<Record<string, BlockParamKind>> = Object.freeze({
+  checkbox: BlockParamKind.Checkbox,
+  point: BlockParamKind.Point,
+  code: BlockParamKind.Code,
+  color: BlockParamKind.Color,
+  select: BlockParamKind.Select,
+  multiSelect: BlockParamKind.MultiSelect,
+});
+
+/**
+ * 造演示领域块：复选框开关、坐标 + 代码移动、单选素材播放、颜色 + 代码样式、异步多选
  * @returns 演示 pack 的积木清单
  */
 export function createDemoBlocks(): readonly IEventBlockSchema[] {
@@ -160,56 +168,46 @@ export function createDemoBlocks(): readonly IEventBlockSchema[] {
       label: '演示开关',
       category: '演示',
       tone: EventBlockTone.Call,
-      params: [{ id: 'enabled', kind: BlockParamKind.Bool, label: '启用', defaultValue: false }],
+      params: [new CheckboxParam({ defaultValue: false })],
     },
     {
       type: 'demo.moveTo',
       label: '演示移动',
       category: '演示',
       tone: EventBlockTone.Call,
-      params: [
-        { id: 'target', kind: BlockParamKind.Point, label: '目标' },
-        { id: 'speed', kind: BlockParamKind.Number, label: '速度', defaultValue: 1 },
-      ],
+      params: [new PointParam(), new CodeParam({ defaultValue: '1' })],
     },
     {
       type: 'demo.playAsset',
       label: '演示播放素材',
       category: '演示',
       tone: EventBlockTone.Call,
-      params: [{ id: 'asset', kind: BlockParamKind.Asset, label: '素材', defaultValue: '' }],
+      params: [new SelectParam({ options: (request, provider) => provider.load(request), defaultValue: 'bgm-1' })],
     },
     {
       type: 'demo.style',
       label: '演示样式',
       category: '演示',
       tone: EventBlockTone.Call,
-      params: [
-        { id: 'color', kind: BlockParamKind.Color, label: '颜色', defaultValue: '#e53935' },
-        { id: 'opacity', kind: BlockParamKind.Number, label: '透明度', defaultValue: 0.8, width: 72 },
-      ],
+      params: [new ColorParam({ defaultValue: '#e53935' }), new CodeParam({ defaultValue: '0.8', width: 72 })],
     },
     {
       type: 'demo.sound',
       label: '演示音乐',
       category: '演示',
       tone: EventBlockTone.Call,
-      params: [
-        { id: 'tracks', kind: BlockParamKind.MultiSelect, label: '曲目', optionsSource: 'demo.music', width: 240 },
-      ],
+      params: [new MultiSelectParam({ options: (request, provider) => provider.load(request) })],
     },
   ];
 }
 
 /**
- * 造演示用的异步选项 provider：只认来源 id `demo.music`，其它来源给空清单
+ * 造演示用的异步选项 provider：统一返回演示曲目清单，供单选 / 多选参数共用
  * @returns 可注入事件编辑能力包的选项 provider
  */
 export function createDemoParamOptions(): IEventParamOptionsProvider {
   return {
-    load(request): Promise<readonly IEventBlockParamOption[]> {
-      if (request.source !== 'demo.music') return Promise.resolve([]);
-
+    load(): Promise<readonly IEventBlockParamOption[]> {
       return new Promise((resolve): void => {
         setTimeout((): void => {
           resolve([

@@ -11,6 +11,7 @@ import { EventPanelView } from './components';
 import { EVENT_INTERNAL_ID_PREFIX, EVENT_NEUTRAL_VERSION, EVENT_PANEL_NAME } from './constants';
 import { createEventCatalog } from './eventSet';
 import {
+  createBlockNode,
   findEventBlock,
   flattenEventTree,
   groupEventSearchItems,
@@ -23,17 +24,14 @@ import {
   resolveEventInsertAnchor,
   serializeNeutralEvent,
   setEventParam,
-  setEventValue,
   validateEventId,
 } from './model';
+import { resolveEventParamStorageIndex } from './params';
 import {
   EventBlockPath,
   EventPanelStatus,
-  EventSlotKind,
   EventUndoType,
   EventViewMode,
-  IEventBlockNode,
-  IEventBlockSchema,
   IEventBarrierData,
   IEventCatalog,
   IEventEditorCapabilities,
@@ -42,7 +40,6 @@ import {
   IEventPanelViewState,
   IEventSearchAnchor,
   IEventSearchGroup,
-  IEventSlot,
   IEventSlotTarget,
   IEventTranslateDiagnostic,
   IEventTriggerUndoData,
@@ -131,28 +128,15 @@ function toFiniteCoordinate(value: unknown): number | undefined {
 }
 
 /**
- * 从当前树里读某个坐标参数的当前值，供选点能力回填初始坐标
- * @param neutral 当前中立树
- * @param path 行路径
- * @param paramId 参数 id
- * @returns `{ x, y }`；节点不存在或两个分量都不是有限数时为 undefined
+ * 从一个坐标参数值里读出 `{ x, y }`，供选点能力回填初始坐标
+ * @param raw 参数当前值（地图点元组）
+ * @returns `{ x, y }`；不是元组或两个分量都不是有限数时为 undefined
  */
-function readCurrentPoint(
-  neutral: INeutralEvent,
-  path: EventBlockPath,
-  paramId: string,
-): { x: number; y: number } | undefined {
-  const node = findEventBlock(neutral.blocks, path);
+function readCurrentPoint(raw: unknown): { x: number; y: number } | undefined {
+  if (!Array.isArray(raw) || raw.length < 2) return undefined;
 
-  if (node === null) return undefined;
-
-  const raw = node.params[paramId];
-
-  if (typeof raw !== 'object' || raw === null) return undefined;
-  if (!('x' in raw) || !('y' in raw)) return undefined;
-
-  const x = toFiniteCoordinate(raw.x);
-  const y = toFiniteCoordinate(raw.y);
+  const x = toFiniteCoordinate(raw[0]);
+  const y = toFiniteCoordinate(raw[1]);
 
   if (x === undefined || y === undefined) return undefined;
 
@@ -160,19 +144,11 @@ function readCurrentPoint(
 }
 
 /**
- * 从当前树里读某个素材参数的当前值，供素材能力回填已选项
- * @param neutral 当前中立树
- * @param path 行路径
- * @param paramId 参数 id
- * @returns 素材名清单；节点不存在或值不是数组 / 字符串时为空数组
+ * 从一个素材参数值里读出素材名清单，供素材能力回填已选项
+ * @param raw 参数当前值
+ * @returns 素材名清单；值不是数组 / 字符串时为空数组
  */
-function readCurrentAssetIds(neutral: INeutralEvent, path: EventBlockPath, paramId: string): readonly string[] {
-  const node = findEventBlock(neutral.blocks, path);
-
-  if (node === null) return [];
-
-  const raw = node.params[paramId];
-
+function readCurrentAssetIds(raw: unknown): readonly string[] {
   if (Array.isArray(raw)) return raw.filter((item): item is string => typeof item === 'string');
   if (typeof raw !== 'string') return [];
 
@@ -180,25 +156,6 @@ function readCurrentAssetIds(neutral: INeutralEvent, path: EventBlockPath, param
     .split(',')
     .map((part) => part.trim())
     .filter((part) => part.length > 0);
-}
-
-/**
- * 按 schema 造一个新积木节点：只带声明过的默认参数、body 键与空值槽表
- * @param schema 要插入的积木说明书
- * @returns 可直接插入的中立节点
- */
-function createBlockNode(schema: IEventBlockSchema): IEventBlockNode {
-  const params: Record<string, unknown> = {};
-
-  for (const param of schema.params ?? []) {
-    if (param.defaultValue !== undefined) params[param.id] = param.defaultValue;
-  }
-
-  const bodies: Record<string, readonly IEventBlockNode[]> = {};
-
-  for (const body of schema.bodies ?? []) bodies[body.id] = [];
-
-  return { type: schema.type, params, bodies, values: {} };
 }
 
 /**
@@ -325,20 +282,17 @@ export class EventPanel implements IEditorPanel {
         onOpenEvent: (id: string): void => {
           void this.openEvent(id);
         },
-        onParamChange: (path: EventBlockPath, paramId: string, value: unknown): void => {
-          this.setParam(path, paramId, value);
+        onParamChange: (path: EventBlockPath, paramIndex: number, value: unknown): void => {
+          this.setParam(path, paramIndex, value);
         },
         onSelectRow: (path: EventBlockPath | null): void => {
           this.selectRow(path);
         },
-        onValueChange: (path: EventBlockPath, slotId: string, slot: IEventSlot): void => {
-          this.setValue(path, slotId, slot);
+        onPickPoint: (path: EventBlockPath, paramIndex: number): void => {
+          this.pickPoint(path, paramIndex);
         },
-        onPickPoint: (path: EventBlockPath, paramId: string): void => {
-          this.pickPoint(path, paramId);
-        },
-        onPickAsset: (path: EventBlockPath, paramId: string): void => {
-          this.pickAsset(path, paramId);
+        onPickAsset: (path: EventBlockPath, paramIndex: number): void => {
+          this.pickAsset(path, paramIndex);
         },
         onOpenSearch: (anchor: IEventSearchAnchor): void => {
           this.openSearch(anchor);
@@ -1220,17 +1174,26 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 提交一个标量参数：产出新树并重算行与脏状态，不碰基线
+   * 提交一个参数：完整参数下标先换算成数据下标，再产出新树并重算行与脏状态，不碰基线
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数在块定义 params 数组中的下标（含不变参数）
    * @param value 新参数值
    */
-  setParam(path: EventBlockPath, paramId: string, value: unknown): void {
+  setParam(path: EventBlockPath, paramIndex: number, value: unknown): void {
     const neutral = this.neutral;
 
     if (neutral === undefined) return;
 
-    const blocks = setEventParam(neutral.blocks, path, paramId, value);
+    const node = findEventBlock(neutral.blocks, path);
+    if (node === null) return;
+
+    const schema = this.capabilities.registry.getSchema(node.type);
+    if (schema === undefined) return;
+
+    const storageIndex = resolveEventParamStorageIndex(schema.params ?? [], paramIndex);
+    if (storageIndex === undefined) return;
+
+    const blocks = setEventParam(neutral.blocks, path, storageIndex, value);
 
     if (blocks === neutral.blocks) return;
 
@@ -1239,28 +1202,6 @@ export class EventPanel implements IEditorPanel {
     this.neutral = next;
     this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
     this.recordEdit(EventUndoType.Param, neutral, next);
-  }
-
-  /**
-   * 提交一个值槽（结构化子块或手写 JS）：产出新树并重算行与脏状态，不碰基线
-   * @param path 行路径
-   * @param slotId 值槽 id
-   * @param slot 新值槽内容
-   */
-  setValue(path: EventBlockPath, slotId: string, slot: IEventSlot): void {
-    const neutral = this.neutral;
-
-    if (neutral === undefined) return;
-
-    const blocks = setEventValue(neutral.blocks, path, slotId, slot);
-
-    if (blocks === neutral.blocks) return;
-
-    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
-
-    this.neutral = next;
-    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
-    this.recordEdit(EventUndoType.Code, neutral, next);
   }
 
   /**
@@ -1287,11 +1228,7 @@ export class EventPanel implements IEditorPanel {
 
     const selected = this.store.state.selectedPath;
 
-    if (
-      selected !== null &&
-      movedNode !== null &&
-      (selected === fromPath || selected.startsWith(`${fromPath}.`) || selected.startsWith(`${fromPath}#`))
-    ) {
+    if (selected !== null && movedNode !== null && (selected === fromPath || selected.startsWith(`${fromPath}.`))) {
       const movedPath = nextRows.find((row) => row.node === movedNode)?.path ?? null;
 
       if (movedPath === null) this.selectRow(null);
@@ -1324,11 +1261,7 @@ export class EventPanel implements IEditorPanel {
 
     const selected = this.store.state.selectedPath;
 
-    if (
-      selected !== null &&
-      movedNode !== null &&
-      (selected === fromPath || selected.startsWith(`${fromPath}.`) || selected.startsWith(`${fromPath}#`))
-    ) {
+    if (selected !== null && movedNode !== null && (selected === fromPath || selected.startsWith(`${fromPath}.`))) {
       const movedPath = nextRows.find((row) => row.node === movedNode)?.path ?? null;
 
       if (movedPath === null) this.selectRow(null);
@@ -1341,15 +1274,20 @@ export class EventPanel implements IEditorPanel {
   /**
    * 为坐标参数打开注入的选点能力；成功时把 `{ x, y }` 写回该参数，未注入时不做任何事
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  pickPoint(path: EventBlockPath, paramId: string): void {
+  pickPoint(path: EventBlockPath, paramIndex: number): void {
     const opener = this.capabilities.pointSelect;
 
     if (opener === undefined) return;
 
     const neutral = this.neutral;
-    const current = neutral === undefined ? undefined : readCurrentPoint(neutral, path, paramId);
+    const node = neutral === undefined ? null : findEventBlock(neutral.blocks, path);
+    const schema = node === null ? undefined : this.capabilities.registry.getSchema(node.type);
+    const storageIndex =
+      schema === undefined ? undefined : resolveEventParamStorageIndex(schema.params ?? [], paramIndex);
+    const raw = node === null || storageIndex === undefined ? undefined : node.params[storageIndex];
+    const current = raw === undefined ? undefined : readCurrentPoint(raw);
     const request = current === undefined ? { title: '选择坐标' } : { title: '选择坐标', x: current.x, y: current.y };
 
     void opener.open(request).then(
@@ -1362,7 +1300,7 @@ export class EventPanel implements IEditorPanel {
           return;
         }
 
-        this.setParam(path, paramId, { x: result.x, y: result.y });
+        this.setParam(path, paramIndex, [result.x, result.y]);
       },
       (): void => {},
     );
@@ -1371,15 +1309,20 @@ export class EventPanel implements IEditorPanel {
   /**
    * 为素材参数打开注入的素材选择能力；成功时把多个素材名用逗号连接写回，未注入时不做任何事
    * @param path 行路径
-   * @param paramId 参数 id
+   * @param paramIndex 参数下标（含不变参数）
    */
-  pickAsset(path: EventBlockPath, paramId: string): void {
+  pickAsset(path: EventBlockPath, paramIndex: number): void {
     const opener = this.capabilities.assetPicker;
 
     if (opener === undefined) return;
 
     const neutral = this.neutral;
-    const selectedIds = neutral === undefined ? [] : readCurrentAssetIds(neutral, path, paramId);
+    const node = neutral === undefined ? null : findEventBlock(neutral.blocks, path);
+    const schema = node === null ? undefined : this.capabilities.registry.getSchema(node.type);
+    const storageIndex =
+      schema === undefined ? undefined : resolveEventParamStorageIndex(schema.params ?? [], paramIndex);
+    const raw = node === null || storageIndex === undefined ? undefined : node.params[storageIndex];
+    const selectedIds = raw === undefined ? [] : readCurrentAssetIds(raw);
 
     void opener.open({ title: '选择素材', multiple: true, selectedIds }).then(
       (result): void => {
@@ -1391,7 +1334,7 @@ export class EventPanel implements IEditorPanel {
           return;
         }
 
-        this.setParam(path, paramId, result.ids.join(', '));
+        this.setParam(path, paramIndex, result.ids.join(', '));
       },
       (): void => {},
     );
@@ -1453,25 +1396,11 @@ export class EventPanel implements IEditorPanel {
       anchor.kind,
       anchor.targetPath ?? undefined,
       anchor.bodyId,
-      anchor.slotId,
     );
 
     if (location === null) return;
 
-    let blocks: readonly IEventBlockNode[];
-
-    if (location.slotId !== null && location.parentPath !== null) {
-      const row = rows.find((candidate) => candidate.path === location.parentPath);
-      const slot = row?.node.values[location.slotId];
-      const existing = slot !== undefined && slot.kind === EventSlotKind.Blocks ? slot.blocks : [];
-
-      blocks = setEventValue(neutral.blocks, location.parentPath, location.slotId, {
-        kind: EventSlotKind.Blocks,
-        blocks: [...existing, node],
-      });
-    } else {
-      blocks = insertEventBlock(neutral.blocks, node, location.parentPath, location.bodyId, location.index);
-    }
+    const blocks = insertEventBlock(neutral.blocks, node, location.parentPath, location.bodyId, location.index);
 
     if (blocks === neutral.blocks) return;
 
@@ -1540,10 +1469,7 @@ export class EventPanel implements IEditorPanel {
     this.neutral = next;
     this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
 
-    if (
-      selected !== null &&
-      (selected === path || selected.startsWith(`${path}.`) || selected.startsWith(`${path}#`))
-    ) {
+    if (selected !== null && (selected === path || selected.startsWith(`${path}.`))) {
       this.selectRow(null);
     }
 
