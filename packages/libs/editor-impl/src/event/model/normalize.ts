@@ -1,8 +1,9 @@
 import { EVENT_MAX_BLOCKS, EVENT_MAX_DEPTH, EVENT_NEUTRAL_VERSION } from '../constants';
-import { EventSlotKind, IEventBlockNode, IEventSlot, INeutralEvent } from '../types';
+import { IEventBlockNode, INeutralEvent } from '../types';
 
 // 中立事件规范化：按固定键序重建对象、过滤 __proto__ / constructor / prototype、递归拒绝 NaN / Infinity，
-// 并执行块数 / 深度上限。嵌套参数、body、值槽与 raw 的键一律按字母序排序，保证「同一棵树两种构造顺序 → 同一文本」。
+// 并执行块数 / 深度上限。参数是数组，按下标保留顺序；子块数组里的每个节点递归规范化；
+// 可选参数空位（undefined / null）统一归一为 undefined，保证 serialize → parse 往返后仍与规范化结果深等。
 
 interface IEventNormalizeCounter {
   /** 已规范化的块数量 */
@@ -16,6 +17,17 @@ interface IEventNormalizeCounter {
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 判断一个未知值是否是中立节点（含非空 type 与数组 params）
+ * @param value 待判断的值
+ * @returns 形状符合中立节点时为 true
+ */
+function isEventBlockNodeLike(value: unknown): value is IEventBlockNode {
+  if (!isRecord(value)) return false;
+
+  return typeof value.type === 'string' && Array.isArray(value.params);
 }
 
 /**
@@ -55,24 +67,48 @@ function cloneAndNormalizeUnknown(value: unknown): unknown {
 }
 
 /**
- * 规范化一个字符串键映射（参数表 / body 表 / 值槽表）
- * @param input 待规范化的映射
- * @param label 出错时用于描述位置
- * @returns 按字母序重建的映射
+ * 规范化一个参数值：空位归一为 undefined；子块数组递归规范化；其它数组 / 标量按不可信值处理
+ * @param value 待规范化的参数值
+ * @param depth 该参数所属节点的深度；子块子节点深度为 depth + 1
+ * @param counter 块计数器
+ * @returns 规范化后的参数值
  */
-function cloneAndNormalizeStringMap(input: unknown, label: string): Record<string, unknown> {
-  if (input === undefined) return Object.create(null);
+function cloneAndNormalizeParamValue(value: unknown, depth: number, counter: IEventNormalizeCounter): unknown {
+  if (value === undefined || value === null) return undefined;
 
-  if (!isRecord(input)) throw new Error(`${label}必须是对象`);
-
-  const result: Record<string, unknown> = Object.create(null);
-
-  for (const key of Object.keys(input).sort()) {
-    if (isUnsafeKey(key)) continue;
-    result[key] = cloneAndNormalizeUnknown(input[key]);
+  if (Array.isArray(value) && value.every((item) => isEventBlockNodeLike(item))) {
+    return value.map((item) => cloneAndNormalizeNode(item, depth + 1, counter));
   }
 
-  return result;
+  return cloneAndNormalizeUnknown(value);
+}
+
+/**
+ * 规范化一个块节点：键序固定为 type / params / raw
+ * @param input 待规范化的节点
+ * @param depth 当前节点深度
+ * @param counter 块计数器
+ * @returns 规范化后的新节点
+ */
+function cloneAndNormalizeNode(input: unknown, depth: number, counter: IEventNormalizeCounter): IEventBlockNode {
+  if (depth > EVENT_MAX_DEPTH) throw new Error(`事件树深度超过上限 ${EVENT_MAX_DEPTH}`);
+  if (!isRecord(input)) throw new Error('积木节点必须是对象');
+
+  counter.blockCount += 1;
+  if (counter.blockCount > EVENT_MAX_BLOCKS) throw new Error(`事件块数超过上限 ${EVENT_MAX_BLOCKS}`);
+
+  const type = input.type;
+  if (typeof type !== 'string' || type.length === 0) throw new Error('积木节点必须带非空 type');
+
+  const rawParams = input.params;
+
+  if (rawParams !== undefined && !Array.isArray(rawParams)) throw new Error('params 必须是数组');
+
+  const params = (rawParams ?? []).map((item) => cloneAndNormalizeParamValue(item, depth, counter));
+
+  if (input.raw === undefined) return { type, params };
+
+  return { type, params, raw: cloneAndNormalizeUnknown(input.raw) };
 }
 
 /**
@@ -90,105 +126,6 @@ function cloneAndNormalizeNodes(
   if (!Array.isArray(input)) throw new Error('块列表必须是数组');
 
   return input.map((item) => cloneAndNormalizeNode(item, depth, counter));
-}
-
-/**
- * 规范化一个值槽：code 与 blocks 同时存在时以 code 为准
- * @param input 待规范化的值槽
- * @param childDepth 值槽内子块的深度
- * @param counter 块计数器
- * @returns 规范化后的值槽
- */
-function cloneAndNormalizeSlot(input: unknown, childDepth: number, counter: IEventNormalizeCounter): IEventSlot {
-  if (!isRecord(input)) throw new Error('值槽必须是对象');
-
-  const code = input.code;
-  if (typeof code === 'string') return { kind: EventSlotKind.Code, code };
-
-  const blocks = input.blocks;
-  if (Array.isArray(blocks)) {
-    return { kind: EventSlotKind.Blocks, blocks: cloneAndNormalizeNodes(blocks, childDepth, counter) };
-  }
-
-  throw new Error('值槽必须带 code 字符串或 blocks 数组');
-}
-
-/**
- * 规范化 body 表：每个键对应一个块数组
- * @param input 待规范化的 body 表
- * @param childDepth body 内子块的深度
- * @param counter 块计数器
- * @returns 按字母序重建的 body 表
- */
-function cloneAndNormalizeBodies(
-  input: unknown,
-  childDepth: number,
-  counter: IEventNormalizeCounter,
-): Readonly<Record<string, readonly IEventBlockNode[]>> {
-  if (input === undefined) return Object.create(null);
-
-  if (!isRecord(input)) throw new Error('bodies 必须是对象');
-
-  const result: Record<string, readonly IEventBlockNode[]> = Object.create(null);
-
-  for (const key of Object.keys(input).sort()) {
-    if (isUnsafeKey(key)) continue;
-    result[key] = cloneAndNormalizeNodes(input[key], childDepth, counter);
-  }
-
-  return result;
-}
-
-/**
- * 规范化值槽表：每个键对应一个两态值槽
- * @param input 待规范化的值槽表
- * @param childDepth 值槽内子块的深度
- * @param counter 块计数器
- * @returns 按字母序重建的值槽表
- */
-function cloneAndNormalizeValues(
-  input: unknown,
-  childDepth: number,
-  counter: IEventNormalizeCounter,
-): Readonly<Record<string, IEventSlot>> {
-  if (input === undefined) return Object.create(null);
-
-  if (!isRecord(input)) throw new Error('values 必须是对象');
-
-  const result: Record<string, IEventSlot> = Object.create(null);
-
-  for (const key of Object.keys(input).sort()) {
-    if (isUnsafeKey(key)) continue;
-    result[key] = cloneAndNormalizeSlot(input[key], childDepth, counter);
-  }
-
-  return result;
-}
-
-/**
- * 规范化一个块节点：键序固定为 type / params / bodies / values / raw
- * @param input 待规范化的节点
- * @param depth 当前节点深度
- * @param counter 块计数器
- * @returns 规范化后的新节点
- */
-function cloneAndNormalizeNode(input: unknown, depth: number, counter: IEventNormalizeCounter): IEventBlockNode {
-  if (depth > EVENT_MAX_DEPTH) throw new Error(`事件树深度超过上限 ${EVENT_MAX_DEPTH}`);
-  if (!isRecord(input)) throw new Error('积木节点必须是对象');
-
-  counter.blockCount += 1;
-  if (counter.blockCount > EVENT_MAX_BLOCKS) throw new Error(`事件块数超过上限 ${EVENT_MAX_BLOCKS}`);
-
-  const type = input.type;
-  if (typeof type !== 'string' || type.length === 0) throw new Error('积木节点必须带非空 type');
-
-  const params = cloneAndNormalizeStringMap(input.params, 'params');
-  const bodies = cloneAndNormalizeBodies(input.bodies, depth + 1, counter);
-  const values = cloneAndNormalizeValues(input.values, depth + 1, counter);
-
-  if (input.raw === undefined) return { type, params, bodies, values };
-
-  return { type, params, bodies, values, raw: cloneAndNormalizeUnknown(input.raw) };
 }
 
 /**

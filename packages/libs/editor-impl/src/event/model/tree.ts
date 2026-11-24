@@ -1,66 +1,28 @@
-import {
-  EventBlockPath,
-  EventSlotKind,
-  IEventBlockNode,
-  IEventFlattenedRow,
-  IEventSlot,
-  IEventSlotTarget,
-} from '../types';
+import { EventBlockPath, IEventBlockNode, IEventFlattenedRow, IEventSlotTarget } from '../types';
 
-// 事件树纯函数：压平、查找、插入、删除、移动、改参数、改值槽与落点合法性。
+// 事件树纯函数：压平、查找、插入、删除、移动、改参数与落点合法性。
 // 压平与子树查找使用显式栈，全树遍历绝不递归；只有沿单条路径的克隆使用深度递归（受 EVENT_MAX_DEPTH 约束）。
-// 路径是「数字段」与「值槽段」的组合：数字段是合并 body 序列或值槽数组里的下标（如 `0.1`），
-// 值槽段写成 `#<转义后的值槽 id>` 且后面必须紧跟数字段（如 `0#value.0`、`0#value.0#initial.1`）。
+// 路径是纯整数下标链：每段是该节点在父块「全部子块参数按参数顺序拼成的合并序列」里的下标，
+// 子块值就存放在父节点 params 数组中对应的数据下标位置；不再有 #slot 段与转义。
 
-/** 单个数字段的形状：非负整数，禁止前导零 */
+/** 单个路径段的形状：非负整数，禁止前导零 */
 const EVENT_PATH_INDEX_PATTERN = /^(?:0|[1-9]\d*)$/;
 
-/** 值槽段前缀 */
-const EVENT_PATH_SLOT_PREFIX = '#';
-
 interface IEventCombinedChild {
-  /** 子节点所属的 body id */
-  readonly bodyId: string;
-  /** 子节点在所属 body 里的下标 */
+  /** 子节点所在子块参数的参数数组下标 */
+  readonly paramIndex: number;
+  /** 子节点在该子块数组内的下标 */
   readonly index: number;
   /** 子节点本身 */
   readonly node: IEventBlockNode;
 }
 
-interface IEventIndexStep {
-  /** 步骤种类：进入一个容器数组 */
-  readonly kind: 'index';
-  /** 在容器数组里的下标 */
-  readonly index: number;
-}
-
-interface IEventSlotStep {
-  /** 步骤种类：进入一个具名值槽 */
-  readonly kind: 'slot';
-  /** 值槽 id */
-  readonly slotId: string;
-}
-
-/** 路径步骤：进入一个容器数组，或进入一个具名值槽 */
-type IEventPathStep = IEventIndexStep | IEventSlotStep;
-
-interface IEventContainerRef {
-  /** 容器种类 */
-  readonly kind: 'root' | 'body' | 'slot';
-  /** body 容器对应的 body id；根容器与值槽容器为 undefined */
-  readonly bodyId?: string;
-  /** 值槽容器对应的值槽 id；根容器与 body 容器为 undefined */
-  readonly slotId?: string;
-}
-
 interface IEventNodeLocation {
   /** 节点所在的父节点路径；根层为 null */
   readonly parentPath: EventBlockPath | null;
-  /** 节点所在的 body id；根层或值槽子块为 null */
-  readonly bodyId: string | null;
-  /** 节点所在的值槽 id；body 子块与根层为 null */
-  readonly slotId: string | null;
-  /** 节点在所在 body、值槽数组或根数组里的下标 */
+  /** 节点所在子块参数的参数数组下标；根层为 null */
+  readonly paramIndex: number | null;
+  /** 节点在该子块数组或根数组里的下标 */
   readonly index: number;
 }
 
@@ -69,9 +31,9 @@ interface IEventMoveTarget {
   readonly parent: IEventBlockNode | null;
   /** 目标父节点的路径；根层为 null */
   readonly parentPath: EventBlockPath | null;
-  /** 目标 body id；根层为 null */
-  readonly bodyId: string | null;
-  /** 目标下标（该容器内、尚未扣除被移除的源节点） */
+  /** 目标子块参数的参数数组下标；根层为 null */
+  readonly paramIndex: number | null;
+  /** 目标下标（该子块数组内、尚未扣除被移除的源节点） */
   readonly index: number;
 }
 
@@ -84,7 +46,7 @@ interface IEventFlattenTask {
   readonly path: EventBlockPath;
   /** 当前节点父行路径；根层为 null */
   readonly parentPath: EventBlockPath | null;
-  /** 当前节点在所属 body、值槽数组或根数组里的下标 */
+  /** 当前节点在其子块数组或根数组里的下标 */
   readonly indexInParent: number;
 }
 
@@ -99,114 +61,87 @@ interface IEventNodeSearchTask {
 type EventNodeUpdater = (node: IEventBlockNode) => IEventBlockNode;
 
 /**
- * 把值槽 id 转义成路径段载荷
- * @param slotId 值槽 id
- * @returns 转义后的载荷；`%`、`#`、`.` 分别变成 `%25`、`%23`、`%2E`
+ * 判断一个未知值是否是中立节点（含非空 type 与数组 params）
+ * @param value 待判断的值
+ * @returns 形状符合中立节点时为 true
  */
-function encodeEventSlotPathSegment(slotId: string): string {
-  return slotId.replace(/%/g, '%25').replace(/#/g, '%23').replace(/\./g, '%2E');
+function isEventBlockNodeLike(value: unknown): value is IEventBlockNode {
+  if (typeof value !== 'object' || value === null) return false;
+
+  const record = value as Record<string, unknown>;
+
+  return typeof record.type === 'string' && Array.isArray(record.params);
 }
 
 /**
- * 把路径里的值槽段载荷还原成值槽 id
- * @param segment 值槽段载荷
- * @returns 值槽 id；出现非法 `%` 序列时为 null
+ * 判断一个参数值是否是子块数组（元素全是中立节点；空数组视为子块容器）
+ * @param value 待判断的参数值
+ * @returns 是子块数组时为 true
  */
-function decodeEventSlotPathSegment(segment: string): string | null {
-  let decoded = '';
-
-  for (let index = 0; index < segment.length; index++) {
-    const char = segment[index];
-
-    if (char !== '%') {
-      decoded += char;
-      continue;
-    }
-
-    const code = segment.slice(index + 1, index + 3).toUpperCase();
-
-    if (code === '25') decoded += '%';
-    else if (code === '23') decoded += '#';
-    else if (code === '2E') decoded += '.';
-    else return null;
-
-    index += 2;
-  }
-
-  return decoded;
+function isEventNodeArray(value: unknown): value is readonly IEventBlockNode[] {
+  return Array.isArray(value) && value.every((item) => isEventBlockNodeLike(item));
 }
 
 /**
- * 拼一条绝对路径：根 `a`、body 子块 `a.b`、值槽子块 `a#slot.b`
- * @param parentPath 父行路径；根层为 null
- * @param container 子块所在容器
- * @param index 子块在容器里的下标
- * @returns 绝对路径
- */
-function formatEventBlockPath(
-  parentPath: EventBlockPath | null,
-  container: IEventContainerRef,
-  index: number,
-): EventBlockPath {
-  if (container.kind === 'root') return `${index}`;
-
-  if (container.kind === 'slot') {
-    const prefix = parentPath === null ? '' : parentPath;
-
-    return `${prefix}${EVENT_PATH_SLOT_PREFIX}${encodeEventSlotPathSegment(container.slotId!)}.${index}`;
-  }
-
-  return parentPath === null ? `${index}` : `${parentPath}.${index}`;
-}
-
-/**
- * 把 `0.1.2`、`0#value.0` 形式的路径拆成步骤数组
- * @param path 行路径
- * @returns 步骤数组；首段不是数字、值槽段后没有数字段或转义非法时为 null
- */
-function parseEventBlockPath(path: EventBlockPath): readonly IEventPathStep[] | null {
-  const sections = path.split('.');
-  const steps: IEventPathStep[] = [];
-
-  for (const section of sections) {
-    if (section === '') return null;
-
-    const slotIndex = section.indexOf(EVENT_PATH_SLOT_PREFIX);
-    const indexPart = slotIndex === -1 ? section : section.slice(0, slotIndex);
-
-    if (!EVENT_PATH_INDEX_PATTERN.test(indexPart)) return null;
-
-    steps.push({ kind: 'index', index: Number(indexPart) });
-
-    if (slotIndex === -1) continue;
-
-    const slotSegment = section.slice(slotIndex + 1);
-    if (slotSegment === '' || slotSegment.includes(EVENT_PATH_SLOT_PREFIX)) return null;
-
-    const slotId = decodeEventSlotPathSegment(slotSegment);
-    if (slotId === null) return null;
-
-    steps.push({ kind: 'slot', slotId });
-  }
-
-  if (steps.length === 0 || steps[steps.length - 1].kind !== 'index') return null;
-
-  return steps;
-}
-
-/**
- * 把一个节点的全部 body 子块按声明顺序合并成一条序列
+ * 取一个节点的全部子块参数下标（按参数数组顺序）
  * @param node 父节点
- * @returns 带 body id 与 body 内下标的子节点序列
+ * @returns 子块参数下标数组
+ */
+function getChildParamIndices(node: IEventBlockNode): number[] {
+  const indices: number[] = [];
+
+  for (let paramIndex = 0; paramIndex < node.params.length; paramIndex++) {
+    if (isEventNodeArray(node.params[paramIndex])) indices.push(paramIndex);
+  }
+
+  return indices;
+}
+
+/**
+ * 取一个节点的子块数组；不是子块时返回空数组
+ * @param node 父节点
+ * @param paramIndex 参数数组下标
+ * @returns 该子块数组
+ */
+function getChildArray(node: IEventBlockNode, paramIndex: number): readonly IEventBlockNode[] {
+  const value = node.params[paramIndex];
+
+  return isEventNodeArray(value) ? value : [];
+}
+
+/**
+ * 把父节点某个子块参数替换成新数组，其余参数保持原引用
+ * @param node 父节点
+ * @param paramIndex 参数数组下标
+ * @param children 新的子块数组
+ * @returns 替换后的新节点
+ */
+function withChildArray(
+  node: IEventBlockNode,
+  paramIndex: number,
+  children: readonly IEventBlockNode[],
+): IEventBlockNode {
+  const params = node.params.slice();
+  params[paramIndex] = children;
+
+  return { ...node, params };
+}
+
+/**
+ * 把一个节点的全部子块参数按参数顺序合并成一条子节点序列
+ * @param node 父节点
+ * @returns 带参数下标与子块内下标的子节点序列
  */
 function getCombinedChildren(node: IEventBlockNode): readonly IEventCombinedChild[] {
   const children: IEventCombinedChild[] = [];
 
-  for (const bodyId of Object.keys(node.bodies)) {
-    const bodyBlocks = node.bodies[bodyId];
+  for (let paramIndex = 0; paramIndex < node.params.length; paramIndex++) {
+    const value = node.params[paramIndex];
 
-    for (let index = 0; index < bodyBlocks.length; index++) {
-      children.push({ bodyId, index, node: bodyBlocks[index] });
+    if (!isEventNodeArray(value)) continue;
+
+    for (let index = 0; index < value.length; index++) {
+      children.push({ paramIndex, index, node: value[index] });
     }
   }
 
@@ -224,183 +159,190 @@ function resolveCombinedChild(node: IEventBlockNode, combinedIndex: number): IEv
 
   let offset = 0;
 
-  for (const bodyId of Object.keys(node.bodies)) {
-    const bodyBlocks = node.bodies[bodyId];
+  for (let paramIndex = 0; paramIndex < node.params.length; paramIndex++) {
+    const value = node.params[paramIndex];
+
+    if (!isEventNodeArray(value)) continue;
+
     const localIndex = combinedIndex - offset;
 
-    if (localIndex < bodyBlocks.length) return { bodyId, index: localIndex, node: bodyBlocks[localIndex] };
+    if (localIndex < value.length) return { paramIndex, index: localIndex, node: value[localIndex] };
 
-    offset += bodyBlocks.length;
+    offset += value.length;
   }
 
   return null;
 }
 
 /**
+ * 找某个子节点所在子块参数的参数数组下标
+ * @param parent 父节点
+ * @param child 待查找的子节点
+ * @returns 参数数组下标；不在任何子块数组里时为 null
+ */
+function findChildParamIndex(parent: IEventBlockNode, child: IEventBlockNode): number | null {
+  for (let paramIndex = 0; paramIndex < parent.params.length; paramIndex++) {
+    const value = parent.params[paramIndex];
+
+    if (isEventNodeArray(value) && value.includes(child)) return paramIndex;
+  }
+
+  return null;
+}
+
+/**
+ * 取父节点的第一个子块参数下标
+ * @param parent 父节点
+ * @returns 参数数组下标；没有子块时为 null
+ */
+function firstChildParamIndex(parent: IEventBlockNode): number | null {
+  for (let paramIndex = 0; paramIndex < parent.params.length; paramIndex++) {
+    if (isEventNodeArray(parent.params[paramIndex])) return paramIndex;
+  }
+
+  return null;
+}
+
+/**
+ * 拼一条绝对路径：根 `a`、子块子节点 `a.b`
+ * @param parentPath 父行路径；根层为 null
+ * @param index 子节点在合并子序列里的下标
+ * @returns 绝对路径
+ */
+function formatEventBlockPath(parentPath: EventBlockPath | null, index: number): EventBlockPath {
+  return parentPath === null ? `${index}` : `${parentPath}.${index}`;
+}
+
+/**
+ * 把 `0.1.2` 形式的路径拆成整数下标数组
+ * @param path 行路径
+ * @returns 下标数组；出现空段或非整数段时为 null
+ */
+function parseEventBlockPath(path: EventBlockPath): readonly number[] | null {
+  const sections = path.split('.');
+  const steps: number[] = [];
+
+  for (const section of sections) {
+    if (!EVENT_PATH_INDEX_PATTERN.test(section)) return null;
+
+    steps.push(Number(section));
+  }
+
+  return steps.length === 0 ? null : steps;
+}
+
+/**
  * 按路径定位节点所在容器
  * @param blocks 根块数组
  * @param path 行路径
- * @returns 父路径、body id / 值槽 id 与容器内下标；路径不存在时为 null
+ * @returns 父路径、子块参数下标与容器内下标；路径不存在时为 null
  */
 function locateEventBlock(blocks: readonly IEventBlockNode[], path: EventBlockPath): IEventNodeLocation | null {
   const steps = parseEventBlockPath(path);
   if (steps === null) return null;
 
-  const firstStep = steps[0];
-  if (firstStep.kind !== 'index' || firstStep.index >= blocks.length) return null;
+  const firstIndex = steps[0];
+  if (firstIndex >= blocks.length) return null;
 
-  let node = blocks[firstStep.index];
-  let nodePath = formatEventBlockPath(null, { kind: 'root' }, firstStep.index);
+  let node = blocks[firstIndex];
   let parentPath: EventBlockPath | null = null;
-  let bodyId: string | null = null;
-  let slotId: string | null = null;
-  let index = firstStep.index;
-  let stepIndex = 1;
+  let paramIndex: number | null = null;
+  let index = firstIndex;
 
-  while (stepIndex < steps.length) {
-    const step = steps[stepIndex];
-
-    if (step.kind === 'slot') {
-      const slot = node.values[step.slotId];
-      if (slot === undefined || slot.kind !== EventSlotKind.Blocks) return null;
-
-      const childStep = steps[stepIndex + 1];
-      if (childStep === undefined || childStep.kind !== 'index' || childStep.index >= slot.blocks.length) return null;
-
-      parentPath = nodePath;
-      bodyId = null;
-      slotId = step.slotId;
-      index = childStep.index;
-      node = slot.blocks[childStep.index];
-      nodePath = formatEventBlockPath(parentPath, { kind: 'slot', slotId }, childStep.index);
-      stepIndex += 2;
-      continue;
-    }
-
-    const child = resolveCombinedChild(node, step.index);
+  for (let stepIndex = 1; stepIndex < steps.length; stepIndex++) {
+    const child = resolveCombinedChild(node, steps[stepIndex]);
     if (child === null) return null;
 
-    parentPath = nodePath;
-    bodyId = child.bodyId;
-    slotId = null;
+    parentPath = formatEventBlockPath(parentPath, steps[stepIndex - 1]);
+    paramIndex = child.paramIndex;
     index = child.index;
     node = child.node;
-    nodePath = formatEventBlockPath(parentPath, { kind: 'body', bodyId: child.bodyId }, step.index);
-    stepIndex += 1;
   }
 
-  return { parentPath, bodyId, slotId, index };
+  return { parentPath, paramIndex, index };
 }
 
 /**
  * 沿路径把单个节点替换成 updater 的结果，未命中的兄弟节点保持原引用
- * @param blocks 根块数组
- * @param steps 路径步骤数组
+ * @param container 当前容器数组
+ * @param steps 剩余路径步骤
  * @param updater 替换回调
- * @returns 新根块数组；路径不存在或值槽已退化为手写代码时为 null
+ * @returns 新容器数组；路径不存在时为 null
  */
 function updateNodeAtPath(
-  blocks: readonly IEventBlockNode[],
-  steps: readonly IEventPathStep[],
+  container: readonly IEventBlockNode[],
+  steps: readonly number[],
   updater: EventNodeUpdater,
 ): readonly IEventBlockNode[] | null {
   const step = steps[0];
-  if (step === undefined || step.kind !== 'index' || step.index >= blocks.length) return null;
+  if (step === undefined || step >= container.length) return null;
 
-  const node = blocks[step.index];
+  const node = container[step];
 
   if (steps.length === 1) {
-    const next = blocks.slice();
-    next[step.index] = updater(node);
+    const next = container.slice();
+    next[step] = updater(node);
     return next;
   }
 
-  const nextStep = steps[1];
-  let rebuilt: IEventBlockNode;
+  const child = resolveCombinedChild(node, steps[1]);
+  if (child === null) return null;
 
-  if (nextStep.kind === 'slot') {
-    const slot = node.values[nextStep.slotId];
-    if (slot === undefined || slot.kind !== EventSlotKind.Blocks) return null;
+  const nextChildren = updateNodeAtPath(
+    getChildArray(node, child.paramIndex),
+    [child.index, ...steps.slice(2)],
+    updater,
+  );
+  if (nextChildren === null) return null;
 
-    const nextSlotBlocks = updateNodeAtPath(slot.blocks, steps.slice(2), updater);
-    if (nextSlotBlocks === null) return null;
+  const next = container.slice();
+  next[step] = withChildArray(node, child.paramIndex, nextChildren);
 
-    rebuilt = { ...node, values: { ...node.values, [nextStep.slotId]: { ...slot, blocks: nextSlotBlocks } } };
-  } else {
-    const child = resolveCombinedChild(node, nextStep.index);
-    if (child === null) return null;
-
-    const bodyBlocks = node.bodies[child.bodyId];
-    const nextBody = updateNodeAtPath(bodyBlocks, [{ kind: 'index', index: child.index }, ...steps.slice(2)], updater);
-    if (nextBody === null) return null;
-
-    rebuilt = { ...node, bodies: { ...node.bodies, [child.bodyId]: nextBody } };
-  }
-
-  const next = blocks.slice();
-  next[step.index] = rebuilt;
   return next;
 }
 
 /**
  * 沿路径删除一个节点（连同子树），未命中的兄弟节点保持原引用
- * @param blocks 根块数组
- * @param steps 路径步骤数组
- * @returns 新根块数组；路径不存在或值槽已退化为手写代码时为 null
+ * @param container 当前容器数组
+ * @param steps 剩余路径步骤
+ * @returns 新容器数组；路径不存在时为 null
  */
 function removeNodeAtPath(
-  blocks: readonly IEventBlockNode[],
-  steps: readonly IEventPathStep[],
+  container: readonly IEventBlockNode[],
+  steps: readonly number[],
 ): readonly IEventBlockNode[] | null {
   const step = steps[0];
-  if (step === undefined || step.kind !== 'index' || step.index >= blocks.length) return null;
+  if (step === undefined || step >= container.length) return null;
 
-  if (steps.length === 1) return blocks.slice(0, step.index).concat(blocks.slice(step.index + 1));
+  if (steps.length === 1) return container.slice(0, step).concat(container.slice(step + 1));
 
-  const node = blocks[step.index];
-  const nextStep = steps[1];
-  let rebuilt: IEventBlockNode;
+  const node = container[step];
+  const child = resolveCombinedChild(node, steps[1]);
+  if (child === null) return null;
 
-  if (nextStep.kind === 'slot') {
-    const slot = node.values[nextStep.slotId];
-    if (slot === undefined || slot.kind !== EventSlotKind.Blocks) return null;
+  const nextChildren = removeNodeAtPath(getChildArray(node, child.paramIndex), [child.index, ...steps.slice(2)]);
+  if (nextChildren === null) return null;
 
-    const nextSlotBlocks = removeNodeAtPath(slot.blocks, steps.slice(2));
-    if (nextSlotBlocks === null) return null;
+  const next = container.slice();
+  next[step] = withChildArray(node, child.paramIndex, nextChildren);
 
-    rebuilt = { ...node, values: { ...node.values, [nextStep.slotId]: { ...slot, blocks: nextSlotBlocks } } };
-  } else {
-    const child = resolveCombinedChild(node, nextStep.index);
-    if (child === null) return null;
-
-    const bodyBlocks = node.bodies[child.bodyId];
-    const nextBody = removeNodeAtPath(bodyBlocks, [{ kind: 'index', index: child.index }, ...steps.slice(2)]);
-    if (nextBody === null) return null;
-
-    rebuilt = { ...node, bodies: { ...node.bodies, [child.bodyId]: nextBody } };
-  }
-
-  const next = blocks.slice();
-  next[step.index] = rebuilt;
   return next;
 }
 
 /**
- * 判断一条路径是否落在某个子树内（含子树根自身与它的值槽子块）
+ * 判断一条路径是否落在某个子树内（含子树根自身）
  * @param path 待判断的路径
  * @param ancestor 子树根路径
  * @returns 落在子树内时为 true
  */
 function isPathInside(path: EventBlockPath, ancestor: EventBlockPath): boolean {
-  return (
-    path === ancestor || path.startsWith(`${ancestor}.`) || path.startsWith(`${ancestor}${EVENT_PATH_SLOT_PREFIX}`)
-  );
+  return path === ancestor || path.startsWith(`${ancestor}.`);
 }
 
 /**
- * 在合并子序列里找第 combinedIndex 个下标之后要插入的下标
- * @param length 合并子序列长度
+ * 把插入下标夹取到合法范围
  * @param index 目标下标；负数或越界时追加
+ * @param length 容器长度
  * @returns 合法下标
  */
 function clampIndex(index: number, length: number): number {
@@ -410,32 +352,7 @@ function clampIndex(index: number, length: number): number {
 }
 
 /**
- * 判断一个节点是否属于指定 body
- * @param node 父节点
- * @param bodyId body id
- * @param child 待查找的子节点
- * @returns 属于该 body 时为 true
- */
-function bodyContains(node: IEventBlockNode, bodyId: string, child: IEventBlockNode): boolean {
-  return node.bodies[bodyId].includes(child);
-}
-
-/**
- * 找子节点所在的 body id
- * @param node 父节点
- * @param child 待查找的子节点
- * @returns body id；不在任何 body 里时为 null
- */
-function findBodyOfChild(node: IEventBlockNode, child: IEventBlockNode): string | null {
-  for (const bodyId of Object.keys(node.bodies)) {
-    if (bodyContains(node, bodyId, child)) return bodyId;
-  }
-
-  return null;
-}
-
-/**
- * 统计整棵树的节点总数（含 body 子块与结构化值槽子块），用显式栈遍历
+ * 统计整棵树的节点总数（含各级子块），用显式栈遍历
  * @param blocks 根块数组
  * @returns 节点总数
  */
@@ -447,24 +364,14 @@ function countEventNodes(blocks: readonly IEventBlockNode[]): number {
     const node = stack.pop()!;
     count += 1;
 
-    for (const bodyId of Object.keys(node.bodies)) {
-      for (const child of node.bodies[bodyId]) stack.push(child);
-    }
-
-    for (const slotId of Object.keys(node.values)) {
-      const slot = node.values[slotId];
-
-      if (slot.kind !== EventSlotKind.Blocks) continue;
-
-      for (const child of slot.blocks) stack.push(child);
-    }
+    for (const child of getCombinedChildren(node)) stack.push(child.node);
   }
 
   return count;
 }
 
 /**
- * 按对象身份找回节点路径（含 body 子块与结构化值槽子块），用显式栈遍历
+ * 按对象身份找回节点路径，用显式栈遍历
  * @param blocks 根块数组
  * @param target 目标节点
  * @returns 该节点的绝对路径；不在当前树里时为 null
@@ -473,38 +380,17 @@ function findEventNodePath(blocks: readonly IEventBlockNode[], target: IEventBlo
   const stack: IEventNodeSearchTask[] = [];
 
   for (let index = blocks.length - 1; index >= 0; index--) {
-    stack.push({ node: blocks[index], path: formatEventBlockPath(null, { kind: 'root' }, index) });
+    stack.push({ node: blocks[index], path: formatEventBlockPath(null, index) });
   }
 
   while (stack.length > 0) {
     const task = stack.pop()!;
     if (task.node === target) return task.path;
 
-    const slotIds = Object.keys(task.node.values);
-
-    for (let slotIndex = slotIds.length - 1; slotIndex >= 0; slotIndex--) {
-      const slotId = slotIds[slotIndex];
-      const slot = task.node.values[slotId];
-
-      if (slot.kind !== EventSlotKind.Blocks) continue;
-
-      for (let index = slot.blocks.length - 1; index >= 0; index--) {
-        stack.push({
-          node: slot.blocks[index],
-          path: formatEventBlockPath(task.path, { kind: 'slot', slotId }, index),
-        });
-      }
-    }
-
     const children = getCombinedChildren(task.node);
 
     for (let index = children.length - 1; index >= 0; index--) {
-      const child = children[index];
-
-      stack.push({
-        node: child.node,
-        path: formatEventBlockPath(task.path, { kind: 'body', bodyId: child.bodyId }, index),
-      });
+      stack.push({ node: children[index].node, path: formatEventBlockPath(task.path, index) });
     }
   }
 
@@ -516,7 +402,7 @@ function findEventNodePath(blocks: readonly IEventBlockNode[], target: IEventBlo
  * @param blocks 根块数组
  * @param toIndex 插入位置在压平行里的下标
  * @param toDepth 目标深度
- * @returns 目标容器；落点非法（越界 / 隔层悬挂 / 落进值槽）时为 null
+ * @returns 目标容器；落点非法（越界 / 隔层悬挂）时为 null
  */
 function resolveMoveTarget(
   blocks: readonly IEventBlockNode[],
@@ -534,7 +420,7 @@ function resolveMoveTarget(
       if (rows[rowIndex].parentPath === null) index += 1;
     }
 
-    return { parent: null, parentPath: null, bodyId: null, index };
+    return { parent: null, parentPath: null, paramIndex: null, index };
   }
 
   let parentRowIndex = -1;
@@ -549,64 +435,46 @@ function resolveMoveTarget(
   if (parentRowIndex < 0) return null;
 
   const parentRow = rows[parentRowIndex];
-  let bodyChildCount = 0;
-  let slotChildCount = 0;
-  let childrenBeforeLine = 0;
-
-  for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
-    const row = rows[rowIndex];
-    if (row.depth !== toDepth || row.parentPath !== parentRow.path) continue;
-
-    if (row.path.startsWith(`${parentRow.path}${EVENT_PATH_SLOT_PREFIX}`)) slotChildCount += 1;
-    else bodyChildCount += 1;
-
-    if (rowIndex < toIndex) childrenBeforeLine += 1;
-  }
-
-  // 值槽子块排在 body 子块之后；插入线落在值槽区间时目标容器是值槽，拖拽不往值槽里塞块
-  if (slotChildCount > 0 && childrenBeforeLine >= bodyChildCount) return null;
-
   const parent = parentRow.node;
-  let bodyId: string | null = null;
+  let paramIndex: number | null = null;
 
-  for (let rowIndex = toIndex - 1; rowIndex > parentRowIndex; rowIndex--) {
+  for (let rowIndex = parentRowIndex + 1; rowIndex < toIndex; rowIndex++) {
     const row = rows[rowIndex];
     if (row.depth !== toDepth || row.parentPath !== parentRow.path) continue;
 
-    bodyId = findBodyOfChild(parent, row.node);
-    if (bodyId !== null) break;
+    const found = findChildParamIndex(parent, row.node);
+    if (found !== null) paramIndex = found;
   }
 
-  if (bodyId === null) {
-    for (let rowIndex = parentRowIndex + 1; rowIndex < rows.length; rowIndex++) {
+  if (paramIndex === null) {
+    for (let rowIndex = toIndex; rowIndex < rows.length; rowIndex++) {
       const row = rows[rowIndex];
       if (row.depth <= parentRow.depth) break;
       if (row.depth !== toDepth || row.parentPath !== parentRow.path) continue;
 
-      bodyId = findBodyOfChild(parent, row.node);
-      if (bodyId !== null) break;
+      const found = findChildParamIndex(parent, row.node);
+      if (found !== null) {
+        paramIndex = found;
+        break;
+      }
     }
   }
 
-  if (bodyId === null) {
-    const bodyIds = Object.keys(parent.bodies);
-    bodyId = bodyIds.length > 0 ? bodyIds[0] : null;
-  }
-
-  if (bodyId === null) return null;
+  if (paramIndex === null) paramIndex = firstChildParamIndex(parent);
+  if (paramIndex === null) return null;
 
   let index = 0;
   for (let rowIndex = 0; rowIndex < toIndex; rowIndex++) {
     const row = rows[rowIndex];
     if (row.parentPath !== parentRow.path || row.depth !== toDepth) continue;
-    if (bodyContains(parent, bodyId, row.node)) index += 1;
+    if (findChildParamIndex(parent, row.node) === paramIndex) index += 1;
   }
 
-  return { parent, parentPath: parentRow.path, bodyId, index };
+  return { parent, parentPath: parentRow.path, paramIndex, index };
 }
 
 /**
- * 用显式栈把中立树压平成可见行（body 子块在前、结构化值槽子块在后）
+ * 用显式栈把中立树压平成可见行（子块子节点按参数顺序合并、前序排列）
  * @param blocks 根块数组
  * @returns 前序可见行
  */
@@ -618,7 +486,7 @@ export function flattenEventTree(blocks: readonly IEventBlockNode[]): readonly I
     stack.push({
       node: blocks[index],
       depth: 0,
-      path: formatEventBlockPath(null, { kind: 'root' }, index),
+      path: formatEventBlockPath(null, index),
       parentPath: null,
       indexInParent: index,
     });
@@ -635,25 +503,6 @@ export function flattenEventTree(blocks: readonly IEventBlockNode[]): readonly I
       indexInParent: task.indexInParent,
     });
 
-    const slotIds = Object.keys(task.node.values);
-
-    for (let slotIndex = slotIds.length - 1; slotIndex >= 0; slotIndex--) {
-      const slotId = slotIds[slotIndex];
-      const slot = task.node.values[slotId];
-
-      if (slot.kind !== EventSlotKind.Blocks) continue;
-
-      for (let index = slot.blocks.length - 1; index >= 0; index--) {
-        stack.push({
-          node: slot.blocks[index],
-          depth: task.depth + 1,
-          path: formatEventBlockPath(task.path, { kind: 'slot', slotId }, index),
-          parentPath: task.path,
-          indexInParent: index,
-        });
-      }
-    }
-
     const children = getCombinedChildren(task.node);
 
     for (let index = children.length - 1; index >= 0; index--) {
@@ -662,7 +511,7 @@ export function flattenEventTree(blocks: readonly IEventBlockNode[]): readonly I
       stack.push({
         node: child.node,
         depth: task.depth + 1,
-        path: formatEventBlockPath(task.path, { kind: 'body', bodyId: child.bodyId }, index),
+        path: formatEventBlockPath(task.path, index),
         parentPath: task.path,
         indexInParent: child.index,
       });
@@ -676,38 +525,22 @@ export function flattenEventTree(blocks: readonly IEventBlockNode[]): readonly I
  * 按路径找到单个节点
  * @param blocks 根块数组
  * @param path 行路径
- * @returns 节点；路径不存在或值槽已退化为手写代码时为 null
+ * @returns 节点；路径不存在时为 null
  */
 export function findEventBlock(blocks: readonly IEventBlockNode[], path: EventBlockPath): IEventBlockNode | null {
   const steps = parseEventBlockPath(path);
   if (steps === null) return null;
 
-  const firstStep = steps[0];
-  if (firstStep.kind !== 'index' || firstStep.index >= blocks.length) return null;
+  const firstIndex = steps[0];
+  if (firstIndex >= blocks.length) return null;
 
-  let node = blocks[firstStep.index];
-  let stepIndex = 1;
+  let node = blocks[firstIndex];
 
-  while (stepIndex < steps.length) {
-    const step = steps[stepIndex];
-
-    if (step.kind === 'slot') {
-      const slot = node.values[step.slotId];
-      if (slot === undefined || slot.kind !== EventSlotKind.Blocks) return null;
-
-      const childStep = steps[stepIndex + 1];
-      if (childStep === undefined || childStep.kind !== 'index' || childStep.index >= slot.blocks.length) return null;
-
-      node = slot.blocks[childStep.index];
-      stepIndex += 2;
-      continue;
-    }
-
-    const child = resolveCombinedChild(node, step.index);
+  for (let stepIndex = 1; stepIndex < steps.length; stepIndex++) {
+    const child = resolveCombinedChild(node, steps[stepIndex]);
     if (child === null) return null;
 
     node = child.node;
-    stepIndex += 1;
   }
 
   return node;
@@ -733,35 +566,22 @@ export function findEventSubtree(
     const node = stack.pop()!;
     subtree.push(node);
 
-    const valueKeys = Object.keys(node.values);
-
-    for (let index = valueKeys.length - 1; index >= 0; index--) {
-      const slot = node.values[valueKeys[index]];
-      if (slot.kind !== EventSlotKind.Blocks) continue;
-
-      for (let childIndex = slot.blocks.length - 1; childIndex >= 0; childIndex--) {
-        stack.push(slot.blocks[childIndex]);
-      }
-    }
-
     const children = getCombinedChildren(node);
 
-    for (let index = children.length - 1; index >= 0; index--) {
-      stack.push(children[index].node);
-    }
+    for (let index = children.length - 1; index >= 0; index--) stack.push(children[index].node);
   }
 
   return subtree;
 }
 
 /**
- * 在根末尾 / 指定行的 body 里插入一块
+ * 在根末尾或指定父块的子块里插入一块
  * @param blocks 根块数组
  * @param node 要插入的节点
  * @param parentPath 父节点路径；根层为 null
- * @param bodyId 目标 body id；为 null 时落到父节点的第一个 body
+ * @param bodyId 目标子块参数的参数数组下标（字符串形式）；为 null 时落到父节点第一个子块
  * @param index 目标下标；负数或越界时追加
- * @returns 新根块数组
+ * @returns 新根块数组；父块或子块不存在时返回原数组
  */
 export function insertEventBlock(
   blocks: readonly IEventBlockNode[],
@@ -782,19 +602,21 @@ export function insertEventBlock(
   const parent = findEventBlock(blocks, parentPath);
   if (parent === null) return blocks;
 
-  const bodyIds = Object.keys(parent.bodies);
-  const targetBodyId = bodyId ?? (bodyIds.length > 0 ? bodyIds[0] : null);
-  if (targetBodyId === null || !Object.prototype.hasOwnProperty.call(parent.bodies, targetBodyId)) return blocks;
+  const targetParamIndex = bodyId === null ? firstChildParamIndex(parent) : Number(bodyId);
+  if (
+    targetParamIndex === null ||
+    !Number.isInteger(targetParamIndex) ||
+    !isEventNodeArray(parent.params[targetParamIndex])
+  ) {
+    return blocks;
+  }
 
-  const bodyBlocks = parent.bodies[targetBodyId];
-  const nextBody = bodyBlocks.slice();
-  nextBody.splice(clampIndex(index, bodyBlocks.length), 0, node);
+  const existing = getChildArray(parent, targetParamIndex);
+  const nextChildren = existing.slice();
+  nextChildren.splice(clampIndex(index, existing.length), 0, node);
 
   return (
-    updateNodeAtPath(blocks, segments, (current) => ({
-      ...current,
-      bodies: { ...current.bodies, [targetBodyId]: nextBody },
-    })) ?? blocks
+    updateNodeAtPath(blocks, segments, (current) => withChildArray(current, targetParamIndex, nextChildren)) ?? blocks
   );
 }
 
@@ -833,8 +655,7 @@ export function moveEventBlock(
   if (target.parentPath !== null && isPathInside(target.parentPath, fromPath)) return blocks;
 
   let destinationIndex = target.index;
-  const sameContainer =
-    target.parentPath === source.parentPath && target.bodyId === source.bodyId && source.slotId === null;
+  const sameContainer = target.parentPath === source.parentPath && target.paramIndex === source.paramIndex;
 
   if (sameContainer && source.index < destinationIndex) destinationIndex -= 1;
   if (sameContainer && destinationIndex === source.index) return blocks;
@@ -854,14 +675,19 @@ export function moveEventBlock(
     if (relocated !== null) {
       parentPath = relocated;
     } else if (target.parentPath !== null && findEventBlock(without, target.parentPath) !== null) {
-      // 移除源节点会克隆它路径上的祖先，目标父正好是祖先时按身份找不回；祖先自身路径不变，改按路径兜底
       parentPath = target.parentPath;
     } else {
       return blocks;
     }
   }
 
-  const result = insertEventBlock(without, node, parentPath, target.bodyId, destinationIndex);
+  const result = insertEventBlock(
+    without,
+    node,
+    parentPath,
+    target.paramIndex === null ? null : String(target.paramIndex),
+    destinationIndex,
+  );
 
   if (countEventNodes(result) !== countEventNodes(blocks)) return blocks;
 
@@ -869,10 +695,10 @@ export function moveEventBlock(
 }
 
 /**
- * 判断一个显式槽位落点是否合法：拒绝越界下标、缺父节点、缺 body 与拖进自身子树
+ * 判断一个显式落点是否合法：拒绝越界下标、缺父节点、缺子块与拖进自身子树
  * @param blocks 根块数组
  * @param fromPath 被拖动子树的路径
- * @param target 目标槽位
+ * @param target 目标落点
  * @returns 落点合法时为 true
  */
 export function isEventSlotTargetValid(
@@ -888,16 +714,19 @@ export function isEventSlotTargetValid(
   const parent = findEventBlock(blocks, target.parentPath);
   if (parent === null) return false;
   if (target.bodyId === null) return false;
-  if (!Object.prototype.hasOwnProperty.call(parent.bodies, target.bodyId)) return false;
 
-  return target.index <= parent.bodies[target.bodyId].length;
+  const paramIndex = Number(target.bodyId);
+  if (!Number.isInteger(paramIndex) || paramIndex < 0 || paramIndex >= parent.params.length) return false;
+  if (!isEventNodeArray(parent.params[paramIndex])) return false;
+
+  return target.index <= getChildArray(parent, paramIndex).length;
 }
 
 /**
- * 把一个子树搬到显式槽位落点（指针拖拽用，目标容器由 target 直接给出）
+ * 把一个子树搬到显式落点（指针拖拽用，目标容器由 target 直接给出）
  * @param blocks 根块数组
  * @param fromPath 被移动子树的路径
- * @param target 目标槽位
+ * @param target 目标落点
  * @returns 新根块数组；非法落点、路径不存在或原地不动时返回原数组
  */
 export function moveEventBlockTo(
@@ -912,8 +741,8 @@ export function moveEventBlockTo(
   if (source === null || node === null) return blocks;
 
   let destinationIndex = target.index;
-  const sameContainer =
-    target.parentPath === source.parentPath && target.bodyId === source.bodyId && source.slotId === null;
+  const targetParamIndex = target.bodyId === null ? null : Number(target.bodyId);
+  const sameContainer = target.parentPath === source.parentPath && targetParamIndex === source.paramIndex;
 
   if (sameContainer && source.index < destinationIndex) destinationIndex -= 1;
   if (sameContainer && destinationIndex === source.index) return blocks;
@@ -936,7 +765,6 @@ export function moveEventBlockTo(
     if (relocated !== null) {
       parentPath = relocated;
     } else if (findEventBlock(without, target.parentPath) !== null) {
-      // 移除源节点会克隆它路径上的祖先，目标父正好是祖先时按身份找不回；祖先自身路径不变，改按路径兜底
       parentPath = target.parentPath;
     } else {
       return blocks;
@@ -951,17 +779,17 @@ export function moveEventBlockTo(
 }
 
 /**
- * 修改一个标量参数
+ * 修改一个参数（按数据数组下标）
  * @param blocks 根块数组
  * @param path 行路径
- * @param paramId 参数 id
+ * @param paramIndex 参数在数据数组里的下标（只数可变参数）
  * @param value 新参数值
  * @returns 新根块数组；路径不存在或值为非有限数时返回原数组
  */
 export function setEventParam(
   blocks: readonly IEventBlockNode[],
   path: EventBlockPath,
-  paramId: string,
+  paramIndex: number,
   value: unknown,
 ): readonly IEventBlockNode[] {
   if (typeof value === 'number' && !Number.isFinite(value)) return blocks;
@@ -970,35 +798,12 @@ export function setEventParam(
   if (segments === null) return blocks;
 
   return (
-    updateNodeAtPath(blocks, segments, (node) => ({
-      ...node,
-      params: { ...node.params, [paramId]: value },
-    })) ?? blocks
-  );
-}
+    updateNodeAtPath(blocks, segments, (node) => {
+      const params = node.params.slice();
+      params[paramIndex] = value;
 
-/**
- * 修改一个值槽
- * @param blocks 根块数组
- * @param path 行路径
- * @param slotId 值槽 id
- * @param slot 新值槽内容
- * @returns 新根块数组；路径不存在时返回原数组
- */
-export function setEventValue(
-  blocks: readonly IEventBlockNode[],
-  path: EventBlockPath,
-  slotId: string,
-  slot: IEventSlot,
-): readonly IEventBlockNode[] {
-  const segments = parseEventBlockPath(path);
-  if (segments === null) return blocks;
-
-  return (
-    updateNodeAtPath(blocks, segments, (node) => ({
-      ...node,
-      values: { ...node.values, [slotId]: slot },
-    })) ?? blocks
+      return { ...node, params };
+    }) ?? blocks
   );
 }
 
