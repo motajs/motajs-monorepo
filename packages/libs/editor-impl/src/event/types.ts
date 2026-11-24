@@ -14,30 +14,34 @@ export const enum EventSlotKind {
 }
 
 export const enum BlockParamKind {
-  /** 布尔参数，渲染为复选框，勾选即提交 */
-  Bool,
-  /** 枚举参数，渲染为小按钮 + 下拉选择 */
-  Enum,
-  /** 数字参数，渲染为窄数字输入框，拒绝非有限数 */
-  Number,
-  /** 短文本参数，渲染为可点击编辑的 chip */
+  /** 不变参数：一段固定文字，颜色可配，缺省跟随主题文字色；不进事件数据 */
   Text,
-  /** 长文本 / 手写 JS / 注释参数，渲染为代码 chip + 弹层 */
+  /** 不变参数：本行内一条竖向分隔线，左右 margin 可配 */
+  Divider,
+  /** 不变参数：强制后续参数换到下一行，并在两行之间画一条横向分隔线 */
+  LineBreak,
+  /** 单行输入：可配宽度，内容可含换行；值 string */
+  Input,
+  /** 多行输入：前后强制换行、撑满一整行、默认最高 3 行可配；值 string */
+  MultiLineInput,
+  /** 单行代码：排版同单行输入；值 string */
   Code,
-  /** 坐标参数，渲染为 (x, y) chip + 选点按钮 */
-  Point,
-  /** 素材参数，渲染为素材 chip + 素材选择按钮 */
-  Asset,
-  /** 单个事件引用参数，渲染为可搜索事件下拉 */
-  EventRef,
-  /** 事件引用列表参数，渲染为多选事件下拉 */
-  EventRefList,
-  /** 原始 JSON / 对象参数，渲染为代码 chip + 弹层，值按原文保存 */
-  Json,
-  /** 颜色参数，渲染为颜色选择器，值按十六进制字符串保存 */
+  /** 多行代码：排版同多行输入，兼收旧 Json 的文本；值 string */
+  MultiLineCode,
+  /** 复选框：勾选即提交；值 boolean */
+  Checkbox,
+  /** 调色板：允许 #RRGGBB / rgb() / rgba()，原样存；值 string */
   Color,
-  /** 下拉多选参数，候选来自宿主注入的异步 provider，值是字符串数组 */
+  /** 单选：候选项只能来自 options 函数；值 string */
+  Select,
+  /** 多选：块上只显示一个按钮，点击开对话框；值 string[] */
   MultiSelect,
+  /** 子块参数：值是一个积木节点数组，可夹在任意其他参数之间 */
+  SubBlock,
+  /** 地图单点：值为坐标元组 */
+  Point,
+  /** 地图多点：值为坐标元组数组 */
+  MultiPoint,
 }
 
 export const enum EventColorFormat {
@@ -339,6 +343,26 @@ export interface IEventBlockParamOption {
   readonly value: string;
   /** 候选项显示文案 */
   readonly label: string;
+}
+
+export interface IEventBlockParam {
+  /** 参数类型标签；判定类型只看它，不看 instanceof */
+  readonly kind: BlockParamKind;
+  /** 可变参数占事件数据下标；不变参数不占 */
+  readonly mutable: boolean;
+  /** 可变参数的默认值；不写 = 可选参数（数据数组留 undefined 空位） */
+  readonly defaultValue?: unknown;
+}
+
+export interface ITextParam extends IEventBlockParam {
+  /** 参数类型标签：固定文字 */
+  readonly kind: BlockParamKind.Text;
+  /** 固定文字不占事件数据下标 */
+  readonly mutable: false;
+  /** 固定文字内容 */
+  readonly text: string;
+  /** 文字颜色；缺省跟随主题文字色 */
+  readonly textColor?: string;
 }
 
 export interface IEventParamOptionsRequest {

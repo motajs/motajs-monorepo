@@ -1,4 +1,5 @@
 export * from './types';
+export * from './params';
 export * from './constants';
 export * from './registry';
 export * from './components';
