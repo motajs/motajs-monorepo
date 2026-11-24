@@ -1052,12 +1052,54 @@ Plans:
 ### Phase 06.2: 事件编辑器细节调整与定型 (INSERTED)
 
 **Goal**: 对事件编辑器做细节层面的调整（包括但不限于参数视觉效果、细节交互逻辑），并把事件编辑器基本定型。**具体范围在 discuss-phase 中确定**。
-**Requirements**: TBD（讨论后确认）
+**Requirements**: EVENT-01
 **Depends on**: Phase 6.1
-**Plans**: 0 plans
+**Plans:** 11 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 6.2 to break down)
+**Wave 1**
+
+- [ ] 06.2-01-PLAN.md — 接口与命名（INTERFACE-NAME.md，等用户确认）
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 06.2-02-PLAN.md — 模型迁移：下标参数、无 id、子块为参数、夹具重写
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 06.2-03-PLAN.md — 渲染与输入类参数（端到端切片）
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 06.2-04-PLAN.md — 选择类参数、子块视觉与 user-select / 颜色修复
+
+**Wave 5** *(blocked on Wave 3 completion)*
+
+- [ ] 06.2-05-PLAN.md — 性能：脏标记、缓存与拖动轻量更新
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 06.2-06-PLAN.md — 折叠与 `.editor` 持久化
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 06.2-07-PLAN.md — 选择集、快捷键、行号列与禁用插入
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 06.2-08-PLAN.md — 整组拖动、剪贴板与粘贴落点
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 06.2-09-PLAN.md — 积木调色板完整显示
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 06.2-10-PLAN.md — 地图选点棋盘格占位
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [ ] 06.2-11-PLAN.md — 收口与人工 UAT
 
 ### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
 
