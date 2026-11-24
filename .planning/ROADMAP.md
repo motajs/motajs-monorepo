@@ -1054,52 +1054,56 @@ Plans:
 **Goal**: 对事件编辑器做细节层面的调整（包括但不限于参数视觉效果、细节交互逻辑），并把事件编辑器基本定型。**具体范围在 discuss-phase 中确定**。
 **Requirements**: EVENT-01
 **Depends on**: Phase 6.1
-**Plans:** 11 plans
+**Plans:** 1/12 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 06.2-01-PLAN.md — 接口与命名（INTERFACE-NAME.md，等用户确认）
+- [x] 06.2-01-PLAN.md — 接口与命名（INTERFACE-NAME.md，等用户确认）
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 06.2-02-PLAN.md — 模型迁移：下标参数、无 id、子块为参数、夹具重写
+- [ ] 06.2-02-PLAN.md — 参数声明：接口、14 个只读参数类、守卫与存储下标换算
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 06.2-03-PLAN.md — 渲染与输入类参数（端到端切片）
+- [ ] 06.2-03-PLAN.md — 模型迁移：下标参数、无 id、子块为参数、注册表与夹具重写
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 06.2-04-PLAN.md — 选择类参数、子块视觉与 user-select / 颜色修复
+- [ ] 06.2-04-PLAN.md — 渲染与输入类参数（端到端切片）
 
-**Wave 5** *(blocked on Wave 3 completion)*
+**Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 06.2-05-PLAN.md — 性能：脏标记、缓存与拖动轻量更新
+- [ ] 06.2-05-PLAN.md — 选择类参数、子块视觉与 user-select / 颜色修复
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 06.2-06-PLAN.md — 折叠与 `.editor` 持久化
+- [ ] 06.2-06-PLAN.md — 性能：脏标记、缓存与拖动轻量更新
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 06.2-07-PLAN.md — 选择集、快捷键、行号列与禁用插入
+- [ ] 06.2-07-PLAN.md — 折叠与 `.editor` 持久化
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 06.2-08-PLAN.md — 整组拖动、剪贴板与粘贴落点
+- [ ] 06.2-08-PLAN.md — 选择集、快捷键、行号列与禁用插入
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 06.2-09-PLAN.md — 积木调色板完整显示
+- [ ] 06.2-09-PLAN.md — 整组拖动、剪贴板与粘贴落点
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
-- [ ] 06.2-10-PLAN.md — 地图选点棋盘格占位
+- [ ] 06.2-10-PLAN.md — 积木调色板完整显示
 
 **Wave 11** *(blocked on Wave 10 completion)*
 
-- [ ] 06.2-11-PLAN.md — 收口与人工 UAT
+- [ ] 06.2-11-PLAN.md — 地图选点棋盘格占位
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 06.2-12-PLAN.md — 收口与人工 UAT
 
 ### Phase 04.4: 地图编辑器细节收尾 (INSERTED)
 
@@ -1166,7 +1170,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
 | 6. 事件编辑器 | 23/23 | In Progress|  |
 | 6.1. 事件编辑器视觉重做 (INSERTED) | 33/33 | Complete    | 2026-11-22 |
-| 6.2. 事件编辑器细节调整与定型 (INSERTED) | 0/0 | Not planned |  |
+| 6.2. 事件编辑器细节调整与定型 (INSERTED) | 1/12 | In Progress|  |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 
