@@ -721,11 +721,29 @@
 
 .eevent-block-body {
   margin-left: 24px;
-  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
   min-width: 0;
 }
 
-.eevent-block-body-label {
+/* 一个子块参数区：可有一个或多个，可夹在任意参数之间；竖线由内部 rail 画出 */
+.eevent-param-subblock {
+  position: relative;
+  min-width: 0;
+  padding-left: 1px;
+}
+
+/* 子块区最左侧的竖线：绝对定位在子块区左沿，不参与布局 */
+.eevent-subblock-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  pointer-events: none;
+}
+
+.eevent-block-body-label,
+.eevent-subblock-label {
   display: flex;
   align-items: center;
   min-height: 24px;

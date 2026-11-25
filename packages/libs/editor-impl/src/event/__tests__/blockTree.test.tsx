@@ -2,7 +2,15 @@ import { cleanup, configure, fireEvent, render, screen, within } from '@testing-
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockTree } from '../components/BlockTree';
 import { flattenEventTree } from '../model';
-import { CheckboxParam, DividerParam, InputParam, LineBreakParam, MultiLineInputParam, TextParam } from '../params';
+import {
+  CheckboxParam,
+  DividerParam,
+  InputParam,
+  LineBreakParam,
+  MultiLineInputParam,
+  SubBlockParam,
+  TextParam,
+} from '../params';
 import { IEventBlockNode, IEventBlockSchema } from '../types';
 import {
   EVENT_TEST_SCHEMAS,
@@ -228,6 +236,63 @@ describe('参数视觉流', () => {
 });
 
 describe('子块结构', () => {
+  // 多个子块参数按定义顺序渲染
+  it('多个子块按定义顺序渲染', () => {
+    renderTree([createIfBlock([createTextBlock('then')], [createTextBlock('else')])]);
+
+    const subblocks = screen.getAllByTestId(/^event-param-subblock-/);
+
+    expect(subblocks.map((element): string => element.getAttribute('data-test-id') ?? '')).toEqual([
+      'event-param-subblock-1',
+      'event-param-subblock-2',
+    ]);
+  });
+
+  // 子块可夹在任意参数之间：输入 → 子块 → 输入 → 子块
+  it('子块可夹在参数之间', () => {
+    const schema: IEventBlockSchema = {
+      type: 'demo.interleaved',
+      label: '夹在中间',
+      params: [
+        new InputParam({ defaultValue: '' }),
+        new SubBlockParam({ label: '甲' }),
+        new InputParam({ defaultValue: '' }),
+        new SubBlockParam({ label: '乙' }),
+        new TextParam('尾'),
+      ],
+    };
+    const blocks: readonly IEventBlockNode[] = [
+      { type: 'demo.interleaved', params: ['a', [createTextBlock('子甲')], 'b', [createTextBlock('子乙')]] },
+    ];
+
+    renderTree(blocks, [schema]);
+
+    const row = screen.getByTestId('event-block-row-0');
+    const ids = Array.from(row.querySelectorAll<HTMLElement>('[data-test-id]')).map(
+      (element): string => element.getAttribute('data-test-id') ?? '',
+    );
+    const positions = [
+      'event-param-input-0-0',
+      'event-param-subblock-1',
+      'event-param-input-0-2',
+      'event-param-subblock-3',
+    ].map((id): number => ids.indexOf(id));
+
+    expect(new Set(positions).size).toBe(4);
+    expect(positions).toEqual([...positions].sort((left, right): number => left - right));
+  });
+
+  // 子块区有竖线与提示词，提示词随子块一起缩进（结构上归属子块区内部）
+  it('子块区有竖线与提示词', () => {
+    renderTree([createLoopBlock([])]);
+
+    const body = screen.getByTestId('event-param-subblock-1');
+
+    expect(body.querySelector('.eevent-subblock-rail')).not.toBeNull();
+    expect(body.querySelector('.eevent-subblock-label')?.textContent).toBe('循环体');
+    expect(screen.getByTestId('event-block-body-0-1').contains(body)).toBe(true);
+  });
+
   // body 容器与标签按子块参数的数据下标渲染
   it('body 容器与标签按下标渲染', () => {
     renderTree([createIfBlock([createTextBlock('你好')])]);
