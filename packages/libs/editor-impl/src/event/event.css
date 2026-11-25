@@ -1003,6 +1003,7 @@
   color: inherit;
   font-family: inherit;
   font-size: 13px;
+  user-select: text;
 }
 
 /* 行内值槽格里的输入框跟随格子收缩，避免撑破参数区 */
@@ -1018,6 +1019,73 @@
 
 .eevent-param-input[data-invalid='true'] {
   border-color: var(--editor-danger, #cf1322);
+}
+
+/* 单行输入 / 单行代码：定宽控件，不撑破参数行 */
+.eevent-param-input-single {
+  display: block;
+  min-width: 0;
+}
+
+.eevent-param-code-single {
+  display: block;
+  min-width: 0;
+}
+
+/* 多行输入 / 多行代码：撑满整行，高度随内容增长，超过最高行数后控件内部滚动 */
+.eevent-param-input-multi {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 4px 6px;
+  line-height: 1.4;
+  resize: none;
+  overflow-y: auto;
+}
+
+.eevent-param-code-multi {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 4px 6px;
+  line-height: 1.4;
+  resize: none;
+  overflow-y: auto;
+}
+
+.eevent-param-input-scroll {
+  overflow-y: auto;
+}
+
+/* 多行参数独占一行：让参数格占满整行 */
+.eevent-param-fill {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 复选框容器 */
+.eevent-param-checkbox {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+}
+
+/* 行内竖向分隔线：只作用于本行 */
+.eevent-param-divider {
+  display: inline-block;
+  align-self: stretch;
+  width: 0;
+  min-height: 16px;
+  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+}
+
+/* 换行断点的横向分隔线：参数级元素，绝不加在 .eevent-block-body 上 */
+.eevent-param-row-break {
+  height: 0;
+  margin: 4px 0;
+  border-top: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
 }
 
 .eevent-param-color {

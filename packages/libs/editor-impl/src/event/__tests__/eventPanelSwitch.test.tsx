@@ -50,7 +50,7 @@ function createFakeContext(): IEditorPanelContext {
  * @returns 文本块节点
  */
 function textBlock(text: string): IEventBlockNode {
-  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+  return { type: 'data.text', params: [text] };
 }
 
 /**

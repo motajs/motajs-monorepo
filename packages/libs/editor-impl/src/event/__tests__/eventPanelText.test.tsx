@@ -60,7 +60,7 @@ function createFakeContext(): IEditorPanelContext {
  * @returns 文本块节点
  */
 function textBlock(text: string): IEventBlockNode {
-  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+  return { type: 'data.text', params: [text] };
 }
 
 /**
@@ -234,7 +234,7 @@ describe('中立结构文本：应用与还原', () => {
     const state = harness.panel['store'].state;
 
     expect(state.viewMode).toBe(EventViewMode.Blocks);
-    expect(state.rows[0]?.node.params.text).toBe('applied');
+    expect(state.rows[0]?.node.params[0]).toBe('applied');
     expect(state.dirty).toBe(true);
     expect(state.textError).toBeNull();
   });
@@ -254,7 +254,7 @@ describe('中立结构文本：应用与还原', () => {
 
     expect(state.viewMode).toBe(EventViewMode.Neutral);
     expect(state.textDraft).toBe('{ not json');
-    expect(state.rows[0]?.node.params.text).toBe('hello');
+    expect(state.rows[0]?.node.params[0]).toBe('hello');
     expect(state.textError).toContain('结构文本无法解析');
     expect((screen.getByTestId('event-text-editor') as HTMLTextAreaElement).value).toBe('{ not json');
   });
@@ -331,7 +331,7 @@ describe('保存前先应用文本草稿', () => {
 
     const written = JSON.parse(data as string) as INeutralEvent;
 
-    expect(written.blocks[0]?.params.text).toBe('saved');
+    expect(written.blocks[0]?.params[0]).toBe('saved');
   });
 
   // 保存时草稿非法：拒绝保存，端口保持原值，文本与树都不丢
@@ -349,7 +349,7 @@ describe('保存前先应用文本草稿', () => {
 
     expect(saved).toBe(false);
     expect(typeof harness.port.records.get('custom-1')?.data).not.toBe('string');
-    expect(harness.panel['store'].state.rows[0]?.node.params.text).toBe('hello');
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toBe('hello');
     expect(harness.panel['store'].state.textDraft).toBe('{ not json');
     expect(harness.panel['store'].state.textError).toContain('结构文本无法解析');
   });
@@ -441,7 +441,7 @@ describe('真实格式只读视图', () => {
 
     await act(async (): Promise<void> => {
       harness.panel.setViewMode(EventViewMode.Blocks);
-      harness.panel.setParam('0', 'text', 'changed');
+      harness.panel.setParam('0', 0, 'changed');
       harness.panel.setViewMode(EventViewMode.Real);
     });
 
@@ -495,7 +495,7 @@ describe('真实格式刷新与结构文本同步', () => {
     const bad: INeutralEvent = {
       version: EVENT_NEUTRAL_VERSION,
       trigger: 'on-enter',
-      blocks: [{ type: 'data.text', params: { text: 'bad', score: Number.NaN }, bodies: {}, values: {} }],
+      blocks: [{ type: 'data.text', params: ['bad', Number.NaN] }],
     };
     const good: INeutralEvent = {
       version: EVENT_NEUTRAL_VERSION,
@@ -569,7 +569,7 @@ describe('视图条与三视图切换', () => {
     const state = harness.panel['store'].state;
 
     expect(state.viewMode).toBe(EventViewMode.Blocks);
-    expect(state.rows[0]?.node.params.text).toBe('from-draft');
+    expect(state.rows[0]?.node.params[0]).toBe('from-draft');
     expect(state.dirty).toBe(true);
   });
 
@@ -586,7 +586,7 @@ describe('视图条与三视图切换', () => {
     expect(state.viewMode).toBe(EventViewMode.Neutral);
     expect(screen.queryByTestId('event-text-editor')).not.toBeNull();
     expect(screen.queryByTestId('event-text-error')).not.toBeNull();
-    expect(state.rows[0]?.node.params.text).toBe('hello');
+    expect(state.rows[0]?.node.params[0]).toBe('hello');
   });
 });
 
@@ -605,7 +605,7 @@ describe('面板级错误与搜索接线', () => {
     });
 
     expect(screen.queryByTestId('event-error')).toBeNull();
-    expect(harness.panel['store'].state.rows[0]?.node.params.text).toBe('hello');
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toBe('hello');
   });
 
   // BlockSearchPopover 迁到 EventEditorView 后，搜索插入仍然生效

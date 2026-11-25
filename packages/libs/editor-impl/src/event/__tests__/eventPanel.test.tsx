@@ -12,7 +12,6 @@ import { BlockRegistry } from '../registry';
 import { IAssetPickerOpener, IPointSelectOpener } from '../../react/capabilities';
 import { IAssetPickerOpenRequest, IPointSelectOpenRequest } from '../../react/types';
 import {
-  BlockParamKind,
   EventPanelStatus,
   EventSidebarView,
   IEventBlockNode,
@@ -25,6 +24,7 @@ import {
   INeutralEvent,
 } from '../types';
 import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS, IFakeEventSetPort } from './fixtures';
+import { PointParam, SelectParam } from '../params';
 
 configure({ testIdAttribute: 'data-test-id' });
 
@@ -61,7 +61,7 @@ function createFakeContext(): IEditorPanelContext {
  * @returns 文本块节点
  */
 function textBlock(text: string): IEventBlockNode {
-  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+  return { type: 'data.text', params: [text] };
 }
 
 /**
@@ -86,8 +86,8 @@ function createRecord(
  * @param value 参数值
  * @returns 积木节点
  */
-function paramBlock(type: string, paramId: string, value: unknown): IEventBlockNode {
-  return { type, params: { [paramId]: value }, bodies: {}, values: {} };
+function paramBlock(type: string, _paramId: string, value: unknown): IEventBlockNode {
+  return { type, params: [value] };
 }
 
 /** 能力用例额外注册的 schema：坐标参数块与素材参数块 */
@@ -96,13 +96,13 @@ const CAPABILITY_SCHEMAS: readonly IEventBlockSchema[] = [
     type: 'demo.point',
     label: '坐标',
     category: '数据',
-    params: [{ id: 'at', kind: BlockParamKind.Point, label: '坐标' }],
+    params: [new PointParam()],
   },
   {
     type: 'demo.asset',
     label: '素材',
     category: '数据',
-    params: [{ id: 'assets', kind: BlockParamKind.Asset, label: '素材' }],
+    params: [new SelectParam({ options: () => [] })],
   },
 ];
 
@@ -466,7 +466,7 @@ describe('正文读取失败重试', () => {
     };
 
     await start(harness);
-    harness.panel.setParam('0', 'name', 'hero');
+    harness.panel.setParam('0', 0, 'hero');
 
     // 进入错误态用的是强制重读（R-12：普通点击不再触发重读）
     await act(async (): Promise<void> => {
@@ -553,7 +553,7 @@ describe('再次打开当前事件', () => {
     const counters = countEventSetCalls(harness.port);
 
     await start(harness);
-    harness.panel.setParam('0', 'name', 'hero');
+    harness.panel.setParam('0', 0, 'hero');
 
     expect(harness.panel['store'].state.dirty).toBe(true);
 
@@ -565,7 +565,7 @@ describe('再次打开当前事件', () => {
     expect(harness.panel['store'].state.switchDialog.open).toBe(false);
     expect(counters.reads).toBe(1);
     expect(harness.panel['store'].state.dirty).toBe(true);
-    expect(harness.panel['store'].state.rows[0]?.node.params.name).toBe('hero');
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toBe('hero');
   });
 
   // 强制重读：有改动时先弹三态，放弃后按磁盘内容重读一次，脏状态归零，改动消失
@@ -576,7 +576,7 @@ describe('再次打开当前事件', () => {
     const counters = countEventSetCalls(harness.port);
 
     await start(harness);
-    harness.panel.setParam('0', 'name', 'hero');
+    harness.panel.setParam('0', 0, 'hero');
 
     await act(async (): Promise<void> => {
       harness.panel.retryLoad();
@@ -590,7 +590,7 @@ describe('再次打开当前事件', () => {
 
     expect(counters.reads).toBe(2);
     expect(harness.panel['store'].state.dirty).toBe(false);
-    expect(harness.panel['store'].state.rows[0]?.node.params.name).toBe('');
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toBe('');
   });
 
   // 强制重读：有改动时先弹三态，保存后先写回一次再重读一次，脏状态归零
@@ -601,7 +601,7 @@ describe('再次打开当前事件', () => {
     const counters = countEventSetCalls(harness.port);
 
     await start(harness);
-    harness.panel.setParam('0', 'name', 'hero');
+    harness.panel.setParam('0', 0, 'hero');
 
     await act(async (): Promise<void> => {
       harness.panel.retryLoad();
@@ -614,7 +614,7 @@ describe('再次打开当前事件', () => {
     expect(counters.writes).toBe(1);
     expect(counters.reads).toBe(2);
     expect(harness.panel['store'].state.dirty).toBe(false);
-    expect(harness.panel['store'].state.rows[0]?.node.params.name).toBe('hero');
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toBe('hero');
   });
 });
 
@@ -1039,9 +1039,7 @@ describe('移动后选中', () => {
   it('移动后选中跟随被移动节点', async () => {
     const loop: IEventBlockNode = {
       type: 'control.loop',
-      params: {},
-      bodies: { body: [textBlock('A'), textBlock('B'), textBlock('C')] },
-      values: {},
+      params: ['', [textBlock('A'), textBlock('B'), textBlock('C')]],
     };
     const harness = createHarness({ records: [createRecord('custom-1', 'on-enter', [loop])] });
 
@@ -1053,7 +1051,7 @@ describe('移动后选中', () => {
 
     const moved = harness.panel['store'].state.rows.find((row) => row.path === '0.2');
 
-    expect(moved?.node.params.text).toBe('A');
+    expect(moved?.node.params[0]).toBe('A');
   });
 });
 
@@ -1072,12 +1070,12 @@ describe('选点与素材能力', () => {
     await start(harness);
 
     await act(async (): Promise<void> => {
-      harness.panel.pickPoint('0', 'at');
+      harness.panel.pickPoint('0', 0);
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(harness.panel['store'].state.rows[0]?.node.params.at).toEqual({ x: 1, y: 2 });
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toEqual({ x: 1, y: 2 });
     expect(harness.panel['store'].state.notice).toContain('选点返回的坐标无效');
   });
 
@@ -1099,14 +1097,14 @@ describe('选点与素材能力', () => {
     await start(harness);
 
     await act(async (): Promise<void> => {
-      harness.panel.pickPoint('0', 'at');
+      harness.panel.pickPoint('0', 0);
       await Promise.resolve();
       await Promise.resolve();
     });
 
     expect(requests[0]?.x).toBe(1);
     expect(requests[0]?.y).toBe(2);
-    expect(harness.panel['store'].state.rows[0]?.node.params.at).toEqual({ x: 3, y: 4 });
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toEqual({ x: 3, y: 4 });
   });
 
   // 素材能力回填已选素材，确认后把结果写成逗号分隔字符串
@@ -1127,13 +1125,13 @@ describe('选点与素材能力', () => {
     await start(harness);
 
     await act(async (): Promise<void> => {
-      harness.panel.pickAsset('0', 'assets');
+      harness.panel.pickAsset('0', 0);
       await Promise.resolve();
       await Promise.resolve();
     });
 
     expect(requests[0]?.selectedIds).toEqual(['a']);
-    expect(harness.panel['store'].state.rows[0]?.node.params.assets).toBe('a, b');
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toBe('a, b');
   });
 
   // 素材能力返回非数组：只写通知行，模型保持原值
@@ -1150,12 +1148,12 @@ describe('选点与素材能力', () => {
     await start(harness);
 
     await act(async (): Promise<void> => {
-      harness.panel.pickAsset('0', 'assets');
+      harness.panel.pickAsset('0', 0);
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(harness.panel['store'].state.rows[0]?.node.params.assets).toEqual(['a']);
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toEqual(['a']);
     expect(harness.panel['store'].state.notice).toContain('素材选择返回的数据无效');
   });
 });

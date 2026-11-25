@@ -146,7 +146,7 @@ function stubRects(layout: readonly IRowLayout[], slots: readonly ISlotLayout[] 
  * @returns 文本块节点
  */
 function textBlock(text: string): IEventBlockNode {
-  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+  return { type: 'data.text', params: [text] };
 }
 
 /**
@@ -155,7 +155,7 @@ function textBlock(text: string): IEventBlockNode {
  * @returns 循环块节点
  */
 function loopBlock(body: readonly IEventBlockNode[]): IEventBlockNode {
-  return { type: 'control.loop', params: {}, bodies: { body }, values: {} };
+  return { type: 'control.loop', params: ['', [...body]] };
 }
 
 /**
@@ -207,7 +207,7 @@ describe('拖拽几何纯函数', () => {
   // 把父块拖进自己的子树 → 非法
   it('拖进自身子树时落点非法', () => {
     const rows = flattenEventTree([
-      { type: 'control.if', params: {}, bodies: { then: [textBlock('x')] }, values: {} },
+      { type: 'control.if', params: ['', [textBlock('x')], []] },
       textBlock('y'),
     ]);
     const target = computeEventDropTarget(rows, [24, 24, 24], 24, 24, 0, '0');
@@ -418,7 +418,7 @@ describe('指针拖动', () => {
   // 非法落点：插入线根本不出现（不再变灰），松手不写模型
   it('非法落点不画线且松手不写模型', () => {
     const rows = flattenEventTree([
-      { type: 'control.if', params: {}, bodies: { then: [textBlock('x')] }, values: {} },
+      { type: 'control.if', params: ['', [textBlock('x')], []] },
       textBlock('y'),
     ]);
     const onMoveBlock = vi.fn();
@@ -1010,7 +1010,7 @@ describe('指针拖动', () => {
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((): void => {});
 
     const blocks: readonly IEventBlockNode[] = [
-      { type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} },
+      { type: 'control.if', params: ['', [], []] },
       textBlock('A'),
       textBlock('B'),
     ];
@@ -1102,7 +1102,7 @@ describe('指针拖动', () => {
 /** 键盘重排用的树：一个带子块的条件块 + 两个顺序文本块 */
 function keyboardBlocks(): readonly IEventBlockNode[] {
   return [
-    { type: 'control.if', params: {}, bodies: { then: [textBlock('x')] }, values: {} },
+    { type: 'control.if', params: ['', [textBlock('x')], []] },
     textBlock('B'),
     textBlock('C'),
   ];
@@ -1275,7 +1275,7 @@ describe('真实面板拖动', () => {
     const record = await port.read('custom-1');
     const parsed = JSON.parse(String(record?.data)) as { blocks: readonly IEventBlockNode[] };
 
-    expect(parsed.blocks.map((block) => block.params.text)).toEqual(['B', 'A', 'C']);
+    expect(parsed.blocks.map((block) => block.params[0])).toEqual(['B', 'A', 'C']);
   });
 
   // 向下拖进后一个块的 body：行数守恒，被拖块整棵进入 body 而不是消失（CR-01 回归）
@@ -1371,7 +1371,7 @@ describe('真实面板拖动', () => {
     const parsed = JSON.parse(String(record?.data)) as { blocks: readonly IEventBlockNode[] };
 
     expect(parsed.blocks).toHaveLength(1);
-    expect(parsed.blocks[0].bodies.else.map((block) => block.params.text)).toEqual(['A']);
-    expect(parsed.blocks[0].bodies.then).toHaveLength(0);
+    expect((parsed.blocks[0].params[2] as readonly IEventBlockNode[]).map((block) => block.params[0])).toEqual(['A']);
+    expect(parsed.blocks[0].params[1] as readonly IEventBlockNode[]).toHaveLength(0);
   });
 });

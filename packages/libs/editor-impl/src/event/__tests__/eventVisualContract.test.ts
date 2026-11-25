@@ -366,4 +366,43 @@ describe('事件编辑器视觉契约', () => {
       expect(eventCss).not.toContain(retired);
     }
   });
+
+  // 参数级横向分隔线是独立元素，绝不改成 .eevent-block-body 的 border-top
+  it('.eevent-param-row-break 是参数级横向分隔线', () => {
+    const body = readRuleBody('.eevent-param-row-break');
+
+    expect(body).toContain('border-top');
+    expect(body).toMatch(/height:\s*0/);
+    expect(readRuleBody('.eevent-block-body')).not.toContain('border-top');
+  });
+
+  // 竖向分隔线只作用于本行
+  it('.eevent-param-divider 是行内竖向分隔线', () => {
+    const body = readRuleBody('.eevent-param-divider');
+
+    expect(body).toContain('border-left');
+    expect(body).toMatch(/min-height:\s*16px/);
+  });
+
+  // 多行参数撑满整行并在超出最高行数后内部滚动
+  it('.eevent-param-input-multi 撑满整行且内部滚动', () => {
+    const body = readRuleBody('.eevent-param-input-multi');
+
+    expect(body).toMatch(/width:\s*100%/);
+    expect(body).toContain('overflow-y: auto');
+    expect(readRuleBody('.eevent-param-input-scroll')).toContain('overflow-y: auto');
+  });
+
+  // 参数级样式类全部落地，且颜色只走变量链
+  it('新增参数样式类全部落地', () => {
+    for (const selector of [
+      '.eevent-param-input-single',
+      '.eevent-param-code-single',
+      '.eevent-param-code-multi',
+      '.eevent-param-checkbox',
+      '.eevent-param-fill',
+    ]) {
+      expect(readRuleBody(selector)).not.toBe('');
+    }
+  });
 });

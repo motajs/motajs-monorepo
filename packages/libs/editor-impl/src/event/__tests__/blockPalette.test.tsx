@@ -155,7 +155,7 @@ function stubRects(layout: readonly IRowLayout[], slots: readonly ISlotLayout[] 
  * @returns 文本块节点
  */
 function textBlock(text: string): IEventBlockNode {
-  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+  return { type: 'data.text', params: [text] };
 }
 
 /**
@@ -163,7 +163,7 @@ function textBlock(text: string): IEventBlockNode {
  * @returns 条件块节点
  */
 function ifBlock(): IEventBlockNode {
-  return { type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} };
+  return { type: 'control.if', params: ['', [], []] };
 }
 
 /**

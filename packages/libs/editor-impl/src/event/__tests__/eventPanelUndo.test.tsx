@@ -8,14 +8,12 @@ import { normalizeNeutralEvent, serializeNeutralEvent } from '../model';
 import { BlockRegistry } from '../registry';
 import {
   EventSearchAnchorKind,
-  EventSlotKind,
   EventUndoType,
   EventViewMode,
   IEventBlockNode,
   IEventEditorCapabilities,
   IEventFlattenedRow,
   IEventSetRecord,
-  IEventSlot,
   INeutralEvent,
 } from '../types';
 import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS, IFakeEventSetPort } from './fixtures';
@@ -59,7 +57,7 @@ function createUndoContext(system: UndoSystem): IEditorPanelContext {
  * @returns 新的文本块节点
  */
 function textBlock(text: string): IEventBlockNode {
-  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+  return { type: 'data.text', params: [text] };
 }
 
 /**
@@ -68,16 +66,7 @@ function textBlock(text: string): IEventBlockNode {
  * @returns 新的变量块节点
  */
 function variableBlock(name: string): IEventBlockNode {
-  return { type: 'data.variable', params: { name }, bodies: {}, values: {} };
-}
-
-/**
- * 造一个手写 JS 值槽
- * @param code JS 原文
- * @returns 代码值槽
- */
-function codeSlot(code: string): IEventSlot {
-  return { kind: EventSlotKind.Code, code };
+  return { type: 'data.variable', params: [name] };
 }
 
 /**
@@ -167,7 +156,7 @@ function currentRows(panel: EventPanel): readonly IEventFlattenedRow[] {
 function textValues(panel: EventPanel): readonly unknown[] {
   return currentRows(panel)
     .filter((row) => row.depth === 0)
-    .map((row) => row.node.params.text);
+    .map((row) => row.node.params[0]);
 }
 
 describe('编辑撤销与重做', () => {
@@ -191,9 +180,7 @@ describe('编辑撤销与重做', () => {
   it('删除含子树的积木后撤销恢复整棵子树', async () => {
     const ifBlock: IEventBlockNode = {
       type: 'control.if',
-      params: {},
-      bodies: { then: [textBlock('then')], else: [] },
-      values: {},
+      params: ['', [textBlock('then')], []],
     };
     const { panel, system } = await createHarness([createRecord('event-a', [ifBlock])]);
 
@@ -204,7 +191,7 @@ describe('编辑撤销与重做', () => {
     expect(await system.undo()).toBe(true);
     expect(currentRows(panel)).toHaveLength(2);
     expect(currentRows(panel)[0].node.type).toBe('control.if');
-    expect(currentRows(panel)[1].node.params.text).toBe('then');
+    expect(currentRows(panel)[1].node.params[0]).toBe('then');
   });
 
   // 移动积木后撤销恢复原顺序，重做再换回
@@ -227,35 +214,14 @@ describe('编辑撤销与重做', () => {
     const { panel, system } = await createHarness([createRecord('event-a', [variableBlock('')])]);
     const addUndo = vi.spyOn(system, 'addUndoContext');
 
-    panel.setParam('0', 'name', 'hero');
+    panel.setParam('0', 0, 'hero');
 
     expect(addUndo).toHaveBeenCalledTimes(1);
     expect(addUndo.mock.calls[0][1]).toMatchObject({ type: EventUndoType.Param });
-    expect(currentRows(panel)[0].node.params.name).toBe('hero');
+    expect(currentRows(panel)[0].node.params[0]).toBe('hero');
 
     expect(await system.undo()).toBe(true);
-    expect(currentRows(panel)[0].node.params.name).toBe('');
-  });
-
-  // 手写 JS 确定后撤销恢复旧代码，重做再写回
-  it('手写 JS 确定后撤销恢复旧代码', async () => {
-    const block: IEventBlockNode = {
-      type: 'control.return',
-      params: {},
-      bodies: {},
-      values: { value: codeSlot('old') },
-    };
-    const { panel, system } = await createHarness([createRecord('event-a', [block])]);
-
-    panel.setValue('0', 'value', codeSlot('new'));
-
-    expect(currentRows(panel)[0].node.values.value).toEqual(codeSlot('new'));
-
-    expect(await system.undo()).toBe(true);
-    expect(currentRows(panel)[0].node.values.value).toEqual(codeSlot('old'));
-
-    expect(await system.redo()).toBe(true);
-    expect(currentRows(panel)[0].node.values.value).toEqual(codeSlot('new'));
+    expect(currentRows(panel)[0].node.params[0]).toBe('');
   });
 
   // 结构文本应用到积木后撤销恢复原树，重做再应用
@@ -300,44 +266,11 @@ describe('编辑撤销与重做', () => {
     const { panel, system } = await createHarness([createRecord('event-a', [variableBlock('')])]);
     const addUndo = vi.spyOn(system, 'addUndoContext');
 
-    panel.setParam('0', 'name', 'hero');
+    panel.setParam('0', 0, 'hero');
     addUndo.mockClear();
 
     expect(await panel.save()).toBe(true);
     expect(addUndo).not.toHaveBeenCalled();
-  });
-
-  // 删除值槽子块后撤销恢复槽内容
-  it('删除值槽子块后撤销恢复槽内容', async () => {
-    const returnBlock: IEventBlockNode = {
-      type: 'control.return',
-      params: {},
-      bodies: {},
-      values: { value: { kind: EventSlotKind.Blocks, blocks: [textBlock('a')] } },
-    };
-    const { panel, system } = await createHarness([createRecord('event-a', [returnBlock])]);
-
-    panel.deleteBlock('0#value.0');
-
-    expect(currentRows(panel)).toHaveLength(1);
-
-    const emptied = currentRows(panel)[0].node.values.value;
-
-    expect(emptied.kind).toBe(EventSlotKind.Blocks);
-
-    if (emptied.kind === EventSlotKind.Blocks) expect(emptied.blocks).toHaveLength(0);
-
-    expect(await system.undo()).toBe(true);
-    expect(currentRows(panel)).toHaveLength(2);
-
-    const restored = currentRows(panel)[0].node.values.value;
-
-    expect(restored.kind).toBe(EventSlotKind.Blocks);
-
-    if (restored.kind === EventSlotKind.Blocks) {
-      expect(restored.blocks).toHaveLength(1);
-      expect(restored.blocks[0].params.text).toBe('a');
-    }
   });
 });
 
@@ -392,20 +325,20 @@ describe('屏障与跨事件守卫', () => {
   it('同 id 强制重读后旧树不能被撤销复原', async () => {
     const { panel, system } = await createHarness([createRecord('event-a', [variableBlock('')])]);
 
-    panel.setParam('0', 'name', 'edited');
+    panel.setParam('0', 0, 'edited');
 
-    expect(currentRows(panel)[0].node.params.name).toBe('edited');
+    expect(currentRows(panel)[0].node.params[0]).toBe('edited');
 
     const reopening = panel.retryLoad();
 
     await panel.resolveSwitch(PanelCloseChoice.Discard);
     await reopening;
 
-    expect(currentRows(panel)[0].node.params.name).toBe('');
+    expect(currentRows(panel)[0].node.params[0]).toBe('');
     expect(panel['store'].state.dirty).toBe(false);
 
     expect(await system.undo()).toBe(false);
-    expect(currentRows(panel)[0].node.params.name).toBe('');
+    expect(currentRows(panel)[0].node.params[0]).toBe('');
     expect(panel['store'].state.dirty).toBe(false);
   });
 
@@ -417,7 +350,7 @@ describe('屏障与跨事件守卫', () => {
     ]);
     const addUndo = vi.spyOn(system, 'addUndoContext');
 
-    panel.setParam('0', 'name', 'edited');
+    panel.setParam('0', 0, 'edited');
 
     const savedContext = addUndo.mock.calls[0][1];
 

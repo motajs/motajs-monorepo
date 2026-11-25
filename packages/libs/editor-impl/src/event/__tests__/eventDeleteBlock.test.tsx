@@ -159,7 +159,7 @@ function stubRects(layout: readonly IRowLayout[]): void {
  * @returns 文本块节点
  */
 function textBlock(text: string): IEventBlockNode {
-  return { type: 'data.text', params: { text }, bodies: {}, values: {} };
+  return { type: 'data.text', params: [text] };
 }
 
 /**
@@ -167,7 +167,7 @@ function textBlock(text: string): IEventBlockNode {
  * @returns 根块数组
  */
 function fixtureWithChildren(): readonly IEventBlockNode[] {
-  return [textBlock('A'), { type: 'control.loop', params: {}, bodies: { body: [textBlock('child')] }, values: {} }];
+  return [textBlock('A'), { type: 'control.loop', params: ['', [textBlock('child')]] }];
 }
 
 /**
