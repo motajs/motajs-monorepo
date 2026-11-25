@@ -693,7 +693,6 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
                 onParamChange={props.onParamChange}
                 onSelectRow={props.onSelectRow}
                 onToggleCollapse={handleToggle}
-                onValueChange={props.onValueChange}
                 onPickPoint={props.onPickPoint}
                 onPickAsset={props.onPickAsset}
                 onOpenSearch={props.onOpenSearch}

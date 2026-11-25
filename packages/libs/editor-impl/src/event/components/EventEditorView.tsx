@@ -204,7 +204,6 @@ function renderContent(
       selectedPath={state.selectedPath}
       onParamChange={props.onParamChange}
       onSelectRow={props.onSelectRow}
-      onValueChange={props.onValueChange}
       onPickPoint={props.onPickPoint}
       onPickAsset={props.onPickAsset}
       onOpenSearch={props.onOpenSearch}

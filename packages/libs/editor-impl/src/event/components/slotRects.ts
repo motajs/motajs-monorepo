@@ -16,7 +16,6 @@ function indexVisualBlocks(blocks: readonly IEventVisualBlock[], lookup: Map<Eve
     lookup.set(block.path, block);
 
     for (const body of block.bodies) indexVisualBlocks(body.blocks, lookup);
-    for (const value of block.values) indexVisualBlocks(value.blocks, lookup);
   }
 }
 

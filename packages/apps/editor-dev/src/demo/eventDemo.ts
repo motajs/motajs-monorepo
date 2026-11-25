@@ -19,6 +19,7 @@ import {
   CheckboxParam,
   CodeParam,
   ColorParam,
+  InputParam,
   MultiSelectParam,
   PointParam,
   SelectParam,
@@ -104,6 +105,7 @@ function createDemoParamEvent(): INeutralEvent {
       { type: 'demo.playAsset', params: ['bgm-1'] },
       { type: 'demo.style', params: ['#e53935', '0.8'] },
       { type: 'demo.sound', params: [['bgm-1']] },
+      { type: 'demo.alias', params: [] },
     ],
   };
 }
@@ -197,6 +199,13 @@ export function createDemoBlocks(): readonly IEventBlockSchema[] {
       category: '演示',
       tone: EventBlockTone.Call,
       params: [new MultiSelectParam({ options: (request, provider) => provider.load(request) })],
+    },
+    {
+      type: 'demo.alias',
+      label: '演示别称',
+      category: '演示',
+      tone: EventBlockTone.Call,
+      params: [new InputParam()],
     },
   ];
 }

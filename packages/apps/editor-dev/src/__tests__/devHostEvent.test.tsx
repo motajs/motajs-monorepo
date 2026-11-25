@@ -5,7 +5,9 @@ import {
   createBuiltinEventPack,
   createEventPanelType,
   EVENT_PANEL_TYPE_ID,
+  IEventBlockNode,
   IEventEditorCapabilities,
+  INeutralEvent,
 } from '@motajs/editor-impl/event';
 import { ICopyCapability } from '@motajs/editor-impl/react';
 import { createElement } from 'react';
@@ -23,7 +25,7 @@ import {
 import mainSource from '../main.tsx?raw';
 
 // 开发宿主事件面板的端到端测试：打开演示事件 → 渲染积木树 → 改参数 → 保存 → 切走再切回读回；
-// 内部事件锁定（删除禁用 / 触发器只读 / 正文可编辑）；中立结构 / 真实格式双视图；复制可用与不可用。
+// 单行输入与可选参数清空都走真实链路；内部事件锁定、三视图、复制与异步多选同样覆盖。
 // 事件集全程走内存演示端口，不写文件；复制能力由用例注入假实现，测试不接触 document / navigator。
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -122,17 +124,17 @@ async function openEventPanel(core: EditorCore, eventId: string): Promise<void> 
 }
 
 /**
- * 读取一条事件的真实格式文本
+ * 读取并解析一条事件的真实格式文本
  * @param port 演示内存事件集端口
  * @param id 事件 id
- * @returns 真实格式文本；事件不存在时抛错
+ * @returns 解析后的中立事件
  */
-async function readDemoData(port: IEventHost['port'], id: string): Promise<string> {
+async function readDemoEvent(port: IEventHost['port'], id: string): Promise<INeutralEvent> {
   const record = await port.read(id);
 
   if (record === null) throw new Error(`演示事件不存在：${id}`);
 
-  return String(record.data);
+  return JSON.parse(String(record.data)) as INeutralEvent;
 }
 
 describe('开发宿主事件面板：端到端', () => {
@@ -146,8 +148,7 @@ describe('开发宿主事件面板：端到端', () => {
     expect(await screen.findByTestId('event-block-tree')).not.toBeNull();
     expect(screen.getByTestId('event-list-item-custom-1')).not.toBeNull();
     expect(screen.getByTestId('event-block-row-0.0')).not.toBeNull();
-    expect(screen.getByTestId('event-block-param-0.0-enabled')).not.toBeNull();
-    // 默认侧栏视图是事件列表：积木调色板不在文档里
+    expect(screen.getByTestId('event-block-param-0.0-0')).not.toBeNull();
     expect(screen.queryByTestId('event-palette')).toBeNull();
   });
 
@@ -173,15 +174,106 @@ describe('开发宿主事件面板：端到端', () => {
     }
   });
 
-  // 勾选布尔参数 → 保存 → 端口数据变化 → 第二个面板重开读回 enabled 为 true
-  it('勾选参数保存后端口写回，重开读回 enabled 为 true', async () => {
+  // 打开单行输入 → 改值 → 保存 → 重开读回
+  it('单行输入改值保存后重开读回', async () => {
     const host = await createEventHost();
-    const before = await readDemoData(host.port, 'custom-1');
 
     await openEventPanel(host.core, 'custom-1');
     render(createElement(host.core.shellSystem.render()));
 
-    const param = await screen.findByTestId('event-block-param-0.0-enabled');
+    const param = await screen.findByTestId('event-block-param-3-0');
+    const input = within(param).getByRole<HTMLInputElement>('textbox');
+
+    expect(input.value).toBe('你好');
+
+    await act(async (): Promise<void> => {
+      fireEvent.change(input, { target: { value: '你好呀' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    });
+    await flush();
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-save'));
+    });
+    await flush();
+
+    const saved = await readDemoEvent(host.port, 'custom-1');
+
+    expect(saved.blocks[3].params[0]).toBe('你好呀');
+
+    await openEventPanel(host.core, 'custom-1');
+    await flush();
+
+    await waitFor(() => {
+      const reopened = screen.getByTestId('event-block-param-3-0');
+
+      expect(within(reopened).getByRole<HTMLInputElement>('textbox').value).toBe('你好呀');
+    });
+  });
+
+  // 可选参数清空后写回 undefined（JSON 为 null），重开仍为空位
+  it('可选参数清空后不写空字符串', async () => {
+    const host = await createEventHost();
+
+    await openEventPanel(host.core, 'custom-2');
+    render(createElement(host.core.shellSystem.render()));
+
+    const param = await screen.findByTestId('event-block-param-5-0');
+    const input = within(param).getByRole<HTMLInputElement>('textbox');
+
+    expect(input.value).toBe('');
+
+    await act(async (): Promise<void> => {
+      fireEvent.change(input, { target: { value: '临时' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    });
+    await flush();
+
+    const typed = within(screen.getByTestId('event-block-param-5-0')).getByRole<HTMLInputElement>('textbox');
+
+    expect(typed.value).toBe('临时');
+
+    await act(async (): Promise<void> => {
+      fireEvent.change(typed, { target: { value: '' } });
+    });
+    await flush();
+
+    const cleared = within(screen.getByTestId('event-block-param-5-0')).getByRole<HTMLInputElement>('textbox');
+
+    expect(cleared.value).toBe('');
+
+    await act(async (): Promise<void> => {
+      fireEvent.keyDown(cleared, { key: 'Enter' });
+    });
+    await flush();
+
+    await act(async (): Promise<void> => {
+      fireEvent.click(screen.getByTestId('event-save'));
+    });
+    await flush();
+
+    const saved = await readDemoEvent(host.port, 'custom-2');
+
+    expect(saved.blocks[5].params[0]).not.toBe('');
+
+    await openEventPanel(host.core, 'custom-2');
+    await flush();
+
+    await waitFor(() => {
+      const reopened = screen.getByTestId('event-block-param-5-0');
+
+      expect(within(reopened).getByRole<HTMLInputElement>('textbox').value).toBe('');
+    });
+  });
+
+  // 勾选布尔参数 → 保存 → 端口数据变化 → 重开读回为 true
+  it('勾选参数保存后端口写回，重开读回为 true', async () => {
+    const host = await createEventHost();
+
+    await openEventPanel(host.core, 'custom-1');
+    render(createElement(host.core.shellSystem.render()));
+
+    const param = await screen.findByTestId('event-block-param-0.0-0');
     const checkbox = within(param).getByRole<HTMLInputElement>('checkbox');
 
     expect(checkbox.checked).toBe(false);
@@ -202,16 +294,17 @@ describe('开发宿主事件面板：端到端', () => {
       expect(screen.queryByTestId('event-unsaved')).toBeNull();
     });
 
-    const after = await readDemoData(host.port, 'custom-1');
+    const saved = await readDemoEvent(host.port, 'custom-1');
+    const ifNode = saved.blocks[0];
 
-    expect(after).not.toBe(before);
-    expect(after).toContain('"enabled": true');
+    expect(ifNode.type).toBe('control.if');
+    expect((ifNode.params[1] as readonly IEventBlockNode[])[0].params[0]).toBe(true);
 
     await openEventPanel(host.core, 'custom-1');
     await flush();
 
     await waitFor(() => {
-      const reopened = screen.getByTestId('event-block-param-0.0-enabled');
+      const reopened = screen.getByTestId('event-block-param-0.0-0');
 
       expect(within(reopened).getByRole<HTMLInputElement>('checkbox').checked).toBe(true);
     });
@@ -224,7 +317,7 @@ describe('开发宿主事件面板：端到端', () => {
     await openEventPanel(host.core, 'custom-1');
     render(createElement(host.core.shellSystem.render()));
 
-    const param = await screen.findByTestId('event-block-param-0.0-enabled');
+    const param = await screen.findByTestId('event-block-param-0.0-0');
     const checkbox = within(param).getByRole<HTMLInputElement>('checkbox');
 
     await act(async (): Promise<void> => {
@@ -244,13 +337,13 @@ describe('开发宿主事件面板：端到端', () => {
     await flush();
 
     await waitFor(() => {
-      const reopened = screen.getByTestId('event-block-param-0.0-enabled');
+      const reopened = screen.getByTestId('event-block-param-0.0-0');
 
       expect(within(reopened).getByRole<HTMLInputElement>('checkbox').checked).toBe(true);
     });
   });
 
-  // 内部事件：删除按钮禁用、触发器只读、正文可编辑（常显输入框 Enter 提交 / Escape 还原）
+  // 内部事件：删除按钮禁用、触发器只读、正文可编辑
   it('内部事件锁定删除与触发器，但正文可编辑', async () => {
     const host = await createEventHost();
 
@@ -263,7 +356,7 @@ describe('开发宿主事件面板：端到端', () => {
     expect(screen.getByTestId('event-trigger-readonly')).not.toBeNull();
     expect(screen.queryByTestId('event-trigger')).toBeNull();
 
-    const param = screen.getByTestId('event-block-param-0-text');
+    const param = screen.getByTestId('event-block-param-0-0');
     const editor = within(param).getByRole<HTMLInputElement>('textbox');
 
     expect(editor.value).toBe('内部演示事件');
@@ -274,7 +367,7 @@ describe('开发宿主事件面板：端到端', () => {
     });
     await flush();
 
-    const committed = within(screen.getByTestId('event-block-param-0-text')).getByRole<HTMLInputElement>('textbox');
+    const committed = within(screen.getByTestId('event-block-param-0-0')).getByRole<HTMLInputElement>('textbox');
 
     expect(committed.value).toBe('内部演示事件（改）');
 
@@ -284,7 +377,7 @@ describe('开发宿主事件面板：端到端', () => {
     });
     await flush();
 
-    expect(within(screen.getByTestId('event-block-param-0-text')).getByRole<HTMLInputElement>('textbox').value).toBe(
+    expect(within(screen.getByTestId('event-block-param-0-0')).getByRole<HTMLInputElement>('textbox').value).toBe(
       '内部演示事件（改）',
     );
   });
@@ -315,9 +408,9 @@ describe('开发宿主事件面板：端到端', () => {
     await flush();
 
     await screen.findByTestId('event-block-tree');
-    expect(
-      within(screen.getByTestId('event-block-param-3-text')).getByRole<HTMLInputElement>('textbox').value,
-    ).toContain('你好呀');
+    expect(within(screen.getByTestId('event-block-param-3-0')).getByRole<HTMLInputElement>('textbox').value).toContain(
+      '你好呀',
+    );
 
     await act(async (): Promise<void> => {
       fireEvent.click(screen.getByText('真实格式'));
@@ -391,11 +484,11 @@ describe('开发宿主事件面板：端到端', () => {
     await screen.findByTestId('event-block-tree');
 
     expect(screen.getByTestId('event-block-type-4').textContent).toContain('演示音乐');
-    expect(screen.getByTestId('event-param-multiselect-4-tracks')).not.toBeNull();
+    expect(screen.getByTestId('event-param-multiselect-4-0')).not.toBeNull();
 
-    const option = await screen.findByText('bgm-1（标题曲）', undefined, { timeout: 5000 });
+    const options = await screen.findAllByText('bgm-1（标题曲）', undefined, { timeout: 5000 });
 
-    expect(option).not.toBeNull();
+    expect(options.length).toBeGreaterThan(0);
   });
 
   // 组合根装配了事件注册表、内置 / 演示 pack、事件面板类型与两个演示菜单
