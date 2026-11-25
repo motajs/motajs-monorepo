@@ -365,4 +365,24 @@ describe('屏障与跨事件守卫', () => {
     expect(panel['store'].state.currentEventId).toBe('event-b');
     expect(textValues(panel)).toEqual(before);
   });
+
+  // 多块粘贴一次插入，只记一条撤销；一次撤销即可整体回退
+  it('多块粘贴只记一条撤销', async () => {
+    const { panel, system } = await createHarness([
+      createRecord('event-a', [textBlock('A'), textBlock('B')]),
+      createRecord('event-b', []),
+    ]);
+
+    panel.selectBlock('0');
+    panel.addToSelection('1');
+    panel.copySelection();
+
+    await panel.openEvent('event-b');
+    panel.pasteFromClipboard({ parentPath: null, bodyId: null, index: 0, depth: 0 });
+
+    expect(textValues(panel)).toEqual(['A', 'B']);
+
+    expect(await system.undo()).toBe(true);
+    expect(textValues(panel)).toEqual([]);
+  });
 });

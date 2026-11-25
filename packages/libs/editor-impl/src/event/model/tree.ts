@@ -807,10 +807,7 @@ function readContainerChildren(
  * @param right 序列 B
  * @returns 长度相同且每个位置都是同一节点时为 true
  */
-function isSameNodeSequence(
-  left: readonly IEventBlockNode[],
-  right: readonly IEventBlockNode[],
-): boolean {
+function isSameNodeSequence(left: readonly IEventBlockNode[], right: readonly IEventBlockNode[]): boolean {
   if (left.length !== right.length) return false;
 
   for (let index = 0; index < left.length; index++) {
@@ -858,9 +855,11 @@ export function moveEventBlocks(
   if (fromPaths.length === 1) return moveEventBlockTo(blocks, firstPath, target);
   if (!isEventGroupSlotTargetValid(blocks, fromPaths, target)) return blocks;
 
-  const sources = fromPaths.map((path): { readonly path: EventBlockPath; readonly location: IEventNodeLocation | null } => {
-    return { path, location: locateEventBlock(blocks, path) };
-  });
+  const sources = fromPaths.map(
+    (path): { readonly path: EventBlockPath; readonly location: IEventNodeLocation | null } => {
+      return { path, location: locateEventBlock(blocks, path) };
+    },
+  );
   const firstLocation = sources[0].location;
   if (firstLocation === null) return blocks;
 
@@ -889,14 +888,12 @@ export function moveEventBlocks(
   const sameContainer = target.parentPath === groupParentPath && targetParamIndex === groupParamIndex;
   const originalChildren = sameContainer ? readContainerChildren(blocks, groupParentPath, groupParamIndex) : null;
 
-  const ordered = sources
-    .slice()
-    .sort((left, right): number => {
-      const leftIndex = left.location === null ? 0 : left.location.index;
-      const rightIndex = right.location === null ? 0 : right.location.index;
+  const ordered = sources.slice().sort((left, right): number => {
+    const leftIndex = left.location === null ? 0 : left.location.index;
+    const rightIndex = right.location === null ? 0 : right.location.index;
 
-      return rightIndex - leftIndex;
-    });
+    return rightIndex - leftIndex;
+  });
 
   let without = blocks;
   const collected: IEventBlockNode[] = [];
@@ -1121,9 +1118,7 @@ function cloneSubtreeValue(value: unknown): unknown {
   if (typeof value !== 'object' || value === null) return value;
 
   if (Array.isArray(value)) {
-    return value.map((item) =>
-      isEventBlockNodeLike(item) ? cloneEventBlockSubtree(item) : cloneSubtreeValue(item),
-    );
+    return value.map((item) => (isEventBlockNodeLike(item) ? cloneEventBlockSubtree(item) : cloneSubtreeValue(item)));
   }
 
   const record = value as Record<string, unknown>;

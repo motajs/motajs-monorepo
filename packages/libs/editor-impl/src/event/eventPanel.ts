@@ -340,6 +340,12 @@ export class EventPanel implements IEditorPanel {
         onDeleteSelection: (): void => {
           this.deleteSelection();
         },
+        onCopySelection: (): void => {
+          this.copySelection();
+        },
+        onPaste: (target: IEventSlotTarget | null): void => {
+          this.pasteFromClipboard(target);
+        },
         onToggleCollapse: (path: EventBlockPath): void => {
           this.toggleFold(path);
         },

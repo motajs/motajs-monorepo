@@ -935,6 +935,15 @@ export interface IEventPanelViewProps {
   /** Delete / Backspace：删除全部选中块，只记一条撤销 */
   onDeleteSelection?(): void;
 
+  /** Ctrl+C：复制当前选择到内存剪贴板 */
+  onCopySelection?(): void;
+
+  /**
+   * Ctrl+V：把剪贴板内容粘贴到给定落点；落点为 null 时为空操作
+   * @param target 最近合法落点
+   */
+  onPaste?(target: IEventSlotTarget | null): void;
+
   /**
    * 切换一行的折叠状态
    * @param path 行路径
@@ -1117,6 +1126,15 @@ export interface IEventEditorViewProps {
 
   /** Delete / Backspace：删除全部选中块，只记一条撤销 */
   onDeleteSelection?(): void;
+
+  /** Ctrl+C：复制当前选择到内存剪贴板 */
+  onCopySelection?(): void;
+
+  /**
+   * Ctrl+V：把剪贴板内容粘贴到给定落点；落点为 null 时为空操作
+   * @param target 最近合法落点
+   */
+  onPaste?(target: IEventSlotTarget | null): void;
 
   /**
    * 切换一行的折叠状态

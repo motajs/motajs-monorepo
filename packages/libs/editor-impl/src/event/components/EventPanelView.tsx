@@ -71,6 +71,8 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           onSelectToLayerEnd={props.onSelectToLayerEnd}
           onClearSelection={props.onClearSelection}
           onDeleteSelection={props.onDeleteSelection}
+          onCopySelection={props.onCopySelection}
+          onPaste={props.onPaste}
           onToggleCollapse={props.onToggleCollapse}
           onPickPoint={props.onPickPoint}
           onPickAsset={props.onPickAsset}

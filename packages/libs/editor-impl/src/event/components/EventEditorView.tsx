@@ -32,6 +32,7 @@ import {
   IEventFlattenedRow,
   IEventPaletteDragState,
   IEventPanelViewState,
+  IEventPointerPosition,
   IEventSidebarRenderExtras,
   IEventSlotRect,
   IEventSlotTarget,
@@ -253,6 +254,8 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const rectsRef = useRef<readonly IEventSlotRect[]>([]);
   const pointerClientXRef = useRef(0);
   const pointerClientYRef = useRef(0);
+  // 编辑区最后一次指针位置（视口坐标）：Ctrl+V 是键盘事件、没有坐标，粘贴落点靠它
+  const lastPointerPositionRef = useRef<IEventPointerPosition | null>(null);
   const autoScrollRef = useRef<number | undefined>(undefined);
   // 本次手势是否越过拖动阈值；按下时清零，越过阈值后置真
   const draggedInGestureRef = useRef(false);
@@ -431,6 +434,9 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
   // 拖动中：越过阈值后才算真拖拽并开始自动滚动；其余情况按当前指针重算落点
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
+    // 无论有没有拖拽都记下最后一次指针位置，供 Ctrl+V 找最近落点
+    lastPointerPositionRef.current = { x: event.clientX, y: event.clientY };
+
     const drag = dragRef.current;
     const start = dragStartRef.current;
 
@@ -491,18 +497,73 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     applyDrag(null);
   };
 
-  // 共同祖先上的快捷键：Ctrl+A / Shift+End / Esc / Delete；输入控件内一律放行，不劫持原生行为。
-  // 拖拽中的 Escape 仍先交给调色板取消；树内块拖拽已在子树里 preventDefault，这里按 defaultPrevented 跳过。
+  // Ctrl+V：用此前记录的指针位置找最近合法落点；指针不在积木区、多选或没有落点时一律空操作
+  const handlePasteShortcut = (): void => {
+    const paste = props.onPaste;
+
+    if (paste === undefined) return;
+    if (insertDisabled) {
+      paste(null);
+
+      return;
+    }
+
+    const container = containerRef.current;
+    const position = lastPointerPositionRef.current;
+
+    if (container === null || position === null) {
+      paste(null);
+
+      return;
+    }
+
+    const rect = container.getBoundingClientRect();
+    const inside =
+      position.x >= rect.left && position.x <= rect.right && position.y >= rect.top && position.y <= rect.bottom;
+
+    if (!inside) {
+      paste(null);
+
+      return;
+    }
+
+    const rects = collectSlotRects(container, buildEventVisualTree(rows, schemas), { includeInsertRows: true });
+    const target = resolveEventSlotDropTarget(rects, toContainerY(container, position.y));
+
+    paste(target);
+  };
+
+  // 共同祖先上的快捷键：Ctrl+A / Ctrl+C / Ctrl+V / Shift+End / Esc / Delete；输入控件与文本视图内一律放行，
+  // 不劫持原生行为。拖拽中的 Escape 仍先交给调色板取消；树内块拖拽已在子树里 preventDefault，这里按 defaultPrevented 跳过。
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const target = event.target as HTMLElement;
     const tagName = target.tagName;
     const editable =
       tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable === true;
+    const inTextView = target.closest('[data-test-id="event-text-view"], [data-test-id="event-real-view"]') !== null;
 
-    if (editable) return;
+    if (editable || inTextView) return;
     if (event.defaultPrevented) return;
 
     const control = event.ctrlKey || event.metaKey;
+
+    if (control && (event.key === 'c' || event.key === 'C')) {
+      if (props.onCopySelection === undefined) return;
+
+      event.preventDefault();
+      props.onCopySelection();
+
+      return;
+    }
+
+    if (control && (event.key === 'v' || event.key === 'V')) {
+      if (props.onPaste === undefined) return;
+
+      event.preventDefault();
+      handlePasteShortcut();
+
+      return;
+    }
 
     if (control && (event.key === 'a' || event.key === 'A')) {
       event.preventDefault();

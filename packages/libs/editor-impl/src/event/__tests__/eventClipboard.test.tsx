@@ -1,6 +1,7 @@
 import { IEditorPanel, IEditorPanelContext, IUndoContext } from '@motajs/editor-core';
-import { cleanup, configure } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import { createElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EVENT_NEUTRAL_VERSION } from '../constants';
 import { EventClipboard, IEventClipboard } from '../eventClipboard';
 import { EventPanel } from '../eventPanel';
@@ -15,10 +16,51 @@ configure({ testIdAttribute: 'data-test-id' });
 // 内存剪贴板测试：接口 / 类行为、粘贴前的形状校验、跨事件与跨面板复制粘贴、未注册块复制、多块粘贴一条撤销。
 // 面板层直接调用数据层方法，不渲染 DOM。
 
+beforeEach((): void => {
+  // jsdom 没有 PointerEvent：用 MouseEvent 顶上，才能带 clientX / clientY 记录指针位置
+  Object.defineProperty(window, 'PointerEvent', { configurable: true, writable: true, value: MouseEvent });
+});
+
 afterEach((): void => {
   cleanup();
   vi.restoreAllMocks();
 });
+
+/**
+ * 造一个 DOMRect 形状的矩形
+ * @param top 上沿
+ * @param bottom 下沿
+ * @param left 左沿
+ * @param right 右沿
+ * @returns 矩形替身
+ */
+function createRect(top: number, bottom: number, left: number, right: number): DOMRect {
+  return {
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+    top,
+    left,
+    right,
+    bottom,
+    toJSON: (): Record<string, never> => ({}),
+  };
+}
+
+/**
+ * 给树容器与根部插入行一个矩形；jsdom 的 getBoundingClientRect 恒为 0，粘贴落点必须靠它
+ */
+function stubPasteRects(): void {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
+    const testId = this.getAttribute('data-test-id') ?? '';
+
+    if (testId === 'event-block-tree') return createRect(0, 400, 0, 400);
+    if (testId === 'event-block-slot-root') return createRect(10, 30, 0, 400);
+
+    return createRect(0, 0, 0, 0);
+  });
+}
 
 /**
  * 造一个只有文本参数的叶子块
@@ -316,5 +358,120 @@ describe('跨面板复制粘贴', () => {
 
     expect(viewState(createdB).rows).toHaveLength(2);
     expect(viewState(createdB).rows[0].node.params[0]).toBe('A');
+  });
+});
+
+describe('Ctrl+C / Ctrl+V 接线', () => {
+  // Ctrl+C 复制当前选择，切到另一个事件后指针在树内 Ctrl+V，粘贴成功并可保存读回
+  it('跨事件 Ctrl+C / Ctrl+V 粘贴并保存读回', async () => {
+    const undo = vi.fn<(panel: IEditorPanel, context: IUndoContext<unknown>) => void>();
+    const { panel, port } = await createHarness(
+      [createRecord('event-a', [textBlock('A')]), createRecord('event-b', [])],
+      'event-a',
+      undo,
+    );
+
+    render(createElement(panel.render()));
+    stubPasteRects();
+
+    fireEvent.click(screen.getByTestId('event-block-row-0'));
+    fireEvent.keyDown(screen.getByTestId('event-main'), { key: 'c', ctrlKey: true });
+
+    await act(async (): Promise<void> => {
+      await panel.openEvent('event-b');
+    });
+
+    fireEvent.pointerMove(screen.getByTestId('event-main'), { clientX: 40, clientY: 20, pointerId: 1 });
+    fireEvent.keyDown(screen.getByTestId('event-main'), { key: 'v', ctrlKey: true });
+
+    expect(viewState(panel).rows).toHaveLength(1);
+    expect(viewState(panel).rows[0].node.params[0]).toBe('A');
+
+    await act(async (): Promise<void> => {
+      await panel.save();
+    });
+
+    const record = await port.read('event-b');
+    const parsed = JSON.parse(String(record?.data)) as { blocks: readonly IEventBlockNode[] };
+
+    expect(parsed.blocks[0].params[0]).toBe('A');
+  });
+
+  // 指针不在积木区：Ctrl+V 不粘贴
+  it('指针在树外时不粘贴', async () => {
+    const undo = vi.fn<(panel: IEditorPanel, context: IUndoContext<unknown>) => void>();
+    const { panel } = await createHarness(
+      [createRecord('event-a', [textBlock('A')]), createRecord('event-b', [])],
+      'event-a',
+      undo,
+    );
+
+    render(createElement(panel.render()));
+    stubPasteRects();
+
+    fireEvent.click(screen.getByTestId('event-block-row-0'));
+    fireEvent.keyDown(screen.getByTestId('event-main'), { key: 'c', ctrlKey: true });
+
+    await act(async (): Promise<void> => {
+      await panel.openEvent('event-b');
+    });
+
+    fireEvent.pointerMove(screen.getByTestId('event-main'), { clientX: 40, clientY: -50, pointerId: 1 });
+    fireEvent.keyDown(screen.getByTestId('event-main'), { key: 'v', ctrlKey: true });
+
+    expect(viewState(panel).rows).toHaveLength(0);
+  });
+
+  // 多选状态下不允许插入：Ctrl+V 是空操作
+  it('多选时 Ctrl+V 不粘贴', async () => {
+    const undo = vi.fn<(panel: IEditorPanel, context: IUndoContext<unknown>) => void>();
+    const { panel } = await createHarness(
+      [createRecord('event-a', [textBlock('A')]), createRecord('event-b', [textBlock('X'), textBlock('Y')])],
+      'event-a',
+      undo,
+    );
+
+    render(createElement(panel.render()));
+    stubPasteRects();
+
+    fireEvent.click(screen.getByTestId('event-block-row-0'));
+    fireEvent.keyDown(screen.getByTestId('event-main'), { key: 'c', ctrlKey: true });
+
+    await act(async (): Promise<void> => {
+      await panel.openEvent('event-b');
+    });
+
+    fireEvent.click(screen.getByTestId('event-block-row-0'));
+    fireEvent.click(screen.getByTestId('event-block-row-1'), { ctrlKey: true });
+    fireEvent.pointerMove(screen.getByTestId('event-main'), { clientX: 40, clientY: 20, pointerId: 1 });
+    fireEvent.keyDown(screen.getByTestId('event-main'), { key: 'v', ctrlKey: true });
+
+    expect(viewState(panel).rows).toHaveLength(2);
+  });
+
+  // 输入框内 Ctrl+C / Ctrl+V 一律放行：不复制、不粘贴
+  it('输入框内不劫持 Ctrl+C / Ctrl+V', async () => {
+    const undo = vi.fn<(panel: IEditorPanel, context: IUndoContext<unknown>) => void>();
+    const { panel } = await createHarness(
+      [createRecord('event-a', [textBlock('A')]), createRecord('event-b', [textBlock('Z')])],
+      'event-a',
+      undo,
+    );
+
+    render(createElement(panel.render()));
+
+    fireEvent.click(screen.getByTestId('event-block-row-0'));
+    fireEvent.keyDown(screen.getByTestId('event-main'), { key: 'c', ctrlKey: true });
+
+    await act(async (): Promise<void> => {
+      await panel.openEvent('event-b');
+    });
+
+    const input = within(screen.getByTestId('event-block-param-0-0')).getByRole<HTMLInputElement>('textbox');
+
+    fireEvent.keyDown(input, { key: 'c', ctrlKey: true });
+    fireEvent.keyDown(input, { key: 'v', ctrlKey: true });
+
+    expect(viewState(panel).rows).toHaveLength(1);
   });
 });
