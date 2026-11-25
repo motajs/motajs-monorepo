@@ -1288,8 +1288,11 @@
   overflow: hidden;
   border: 1px solid var(--editor-border, #d0d7de);
   border-radius: 2px;
-  background-color: #fafafa;
-  background-image: repeating-conic-gradient(#e6e6e6 0% 25%, #fafafa 0% 50%);
+  background-color: var(--eevent-map-point-cell-bg, #fafafa);
+  background-image: repeating-conic-gradient(
+    var(--eevent-map-point-cell-alt, #e6e6e6) 0% 25%,
+    var(--eevent-map-point-cell-bg, #fafafa) 0% 50%
+  );
   background-size: calc(var(--eevent-map-point-cell-size, 24px) * 2) calc(var(--eevent-map-point-cell-size, 24px) * 2);
   cursor: crosshair;
   user-select: none;
