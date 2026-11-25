@@ -1,3 +1,4 @@
+import { EVENT_CLIPBOARD_MAX_BLOCKS, EVENT_CLIPBOARD_MAX_DEPTH } from '../constants';
 import { EventBlockPath, IEventBlockNode, IEventFlattenedRow, IEventSlotTarget } from '../types';
 
 // 事件树纯函数：压平、查找、插入、删除、移动、改参数与落点合法性。
@@ -1007,4 +1008,144 @@ export function canDropEventBlock(
   if (target === null) return false;
 
   return target.parentPath === null || !isPathInside(target.parentPath, fromPath);
+}
+
+/** 剪贴板规范化计数器 */
+interface IClipboardCloneCounter {
+  /** 已克隆的块数 */
+  blocks: number;
+}
+
+/**
+ * 判断一个键是否为会改动对象原型链的危险键
+ * @param key 待判断的键
+ * @returns 为 `__proto__` / `constructor` / `prototype` 之一时为 true
+ */
+function isUnsafeClipboardKey(key: string): boolean {
+  return key === '__proto__' || key === 'constructor' || key === 'prototype';
+}
+
+/**
+ * 按不可信输入递归克隆一个参数值：数组逐项、普通对象逐键、数字必须是有限数
+ * @param value 待克隆的值
+ * @param depth 该值所属节点的深度；子块子节点深度为 depth + 1
+ * @param counter 块计数器
+ * @returns 克隆后的新值
+ */
+function cloneClipboardValue(value: unknown, depth: number, counter: IClipboardCloneCounter): unknown {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('剪贴板参数值不得为 NaN / Infinity');
+    return value;
+  }
+
+  if (typeof value === 'string' || typeof value === 'boolean' || value === null || value === undefined) return value;
+
+  if (Array.isArray(value)) {
+    if (value.every((item) => isEventBlockNodeLike(item))) {
+      return value.map((item) => cloneClipboardNode(item, depth + 1, counter));
+    }
+
+    return value.map((item) => cloneClipboardValue(item, depth, counter));
+  }
+
+  if (typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    const result: Record<string, unknown> = Object.create(null);
+
+    for (const key of Object.keys(record).sort()) {
+      if (isUnsafeClipboardKey(key)) continue;
+      result[key] = cloneClipboardValue(record[key], depth, counter);
+    }
+
+    return result;
+  }
+
+  throw new Error('剪贴板里出现无法规范化的值');
+}
+
+/**
+ * 按不可信输入校验并克隆一个块节点：类型非空字符串、参数数组、块数 / 深度上限
+ * @param input 待校验的节点
+ * @param depth 当前节点深度
+ * @param counter 块计数器
+ * @returns 克隆后的新节点
+ */
+function cloneClipboardNode(input: unknown, depth: number, counter: IClipboardCloneCounter): IEventBlockNode {
+  if (depth > EVENT_CLIPBOARD_MAX_DEPTH) throw new Error(`剪贴板深度超过上限 ${EVENT_CLIPBOARD_MAX_DEPTH}`);
+  if (typeof input !== 'object' || input === null) throw new Error('剪贴板节点必须是对象');
+
+  const record = input as Record<string, unknown>;
+  const type = record.type;
+
+  if (typeof type !== 'string' || type.length === 0) throw new Error('剪贴板节点必须带非空 type');
+  if (!Array.isArray(record.params)) throw new Error('剪贴板节点的 params 必须是数组');
+
+  counter.blocks += 1;
+  if (counter.blocks > EVENT_CLIPBOARD_MAX_BLOCKS) {
+    throw new Error(`剪贴板块数超过上限 ${EVENT_CLIPBOARD_MAX_BLOCKS}`);
+  }
+
+  const params = record.params.map((item) => cloneClipboardValue(item, depth, counter));
+
+  if (record.raw === undefined) return { type, params };
+
+  return { type, params, raw: cloneClipboardValue(record.raw, depth, counter) };
+}
+
+/**
+ * 粘贴前对内存内容做形状校验与规范化：不合格内容整批丢弃，绝不部分入树
+ * @param input 待校验的剪贴板内容（不可信）
+ * @returns 规范化后的新节点数组；不合格或为空时为 null
+ */
+export function normalizeClipboardBlocks(input: unknown): readonly IEventBlockNode[] | null {
+  if (!Array.isArray(input) || input.length === 0) return null;
+
+  const counter: IClipboardCloneCounter = { blocks: 0 };
+  const nodes: IEventBlockNode[] = [];
+
+  try {
+    for (const item of input) nodes.push(cloneClipboardNode(item, 0, counter));
+  } catch {
+    return null;
+  }
+
+  return nodes;
+}
+
+/**
+ * 复制用递归克隆：只深拷贝一棵子树，不做形状规范化、不校验上限
+ * @param value 待克隆的值
+ * @returns 克隆后的新值；无法深拷贝的标量按原引用返回
+ */
+function cloneSubtreeValue(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+
+  if (Array.isArray(value)) {
+    return value.map((item) =>
+      isEventBlockNodeLike(item) ? cloneEventBlockSubtree(item) : cloneSubtreeValue(item),
+    );
+  }
+
+  const record = value as Record<string, unknown>;
+  const result: Record<string, unknown> = Object.create(null);
+
+  for (const key of Object.keys(record)) {
+    if (isUnsafeClipboardKey(key)) continue;
+    result[key] = cloneSubtreeValue(record[key]);
+  }
+
+  return result;
+}
+
+/**
+ * 只克隆一棵子树（复制用）：保留参数、子块与未注册块原文，不跑整树规范化
+ * @param node 要克隆的子树根节点
+ * @returns 全新的子树根节点
+ */
+export function cloneEventBlockSubtree(node: IEventBlockNode): IEventBlockNode {
+  const params = node.params.map((item): unknown => cloneSubtreeValue(item));
+
+  if (node.raw === undefined) return { type: node.type, params };
+
+  return { type: node.type, params, raw: cloneSubtreeValue(node.raw) };
 }

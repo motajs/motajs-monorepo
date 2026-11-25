@@ -21,6 +21,7 @@ import {
   moveEventBlock,
   moveEventBlocks,
   moveEventBlockTo,
+  normalizeClipboardBlocks,
   normalizeEventFoldState,
   normalizeNeutralEvent,
   parseNeutralEvent,
@@ -32,6 +33,7 @@ import {
   setEventParam,
   validateEventId,
 } from './model';
+import { EventClipboard, IEventClipboard } from './eventClipboard';
 import { parseTableText } from '../shared/jsonc/tableText';
 import { resolveEventParamStorageIndex } from './params';
 import {
@@ -229,6 +231,9 @@ export class EventPanel implements IEditorPanel {
   /** 宿主注入的事件编辑能力包 */
   private readonly capabilities: IEventEditorCapabilities;
 
+  /** 同类型面板共享的内存剪贴板；由面板类型工厂闭包注入 */
+  private readonly clipboard: IEventClipboard;
+
   /** 面板视图状态的订阅源 */
   private readonly store: Store<IEventPanelViewState>;
 
@@ -271,10 +276,15 @@ export class EventPanel implements IEditorPanel {
   /** 切换事件三态弹窗的结算函数；弹窗未打开时 undefined */
   private switchDialogResolve?: (choice: PanelCloseChoice) => void;
 
-  constructor(param: IEditorPanelFactoryParam, capabilities: IEventEditorCapabilities) {
+  constructor(
+    param: IEditorPanelFactoryParam,
+    capabilities: IEventEditorCapabilities,
+    clipboard: IEventClipboard = new EventClipboard(),
+  ) {
     this.id = param.instanceId;
     this.context = param.context;
     this.capabilities = capabilities;
+    this.clipboard = clipboard;
     this.catalog = createEventCatalog(capabilities.eventSet);
     this.store = new Store<IEventPanelViewState>({
       status: EventPanelStatus.Loading,
@@ -2007,6 +2017,80 @@ export class EventPanel implements IEditorPanel {
     this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
 
     this.recordEdit(EventUndoType.Delete, neutral, next);
+  }
+
+  /**
+   * 复制当前选择到内存剪贴板：只写入剪贴板，不改树、不进撤销
+   */
+  copySelection(): void {
+    const neutral = this.neutral;
+    const selected = this.store.state.selectedPaths;
+
+    if (neutral === undefined || selected.size === 0) return;
+
+    const nodes: IEventBlockNode[] = [];
+
+    for (const row of this.store.state.rows) {
+      if (selected.has(row.path)) nodes.push(row.node);
+    }
+
+    if (nodes.length === 0) return;
+
+    this.clipboard.copy(nodes);
+  }
+
+  /**
+   * 把剪贴板内容粘贴到合法落点：先形状校验与规范化，再一次性插入、只记一条 Insert 撤销
+   * @param target 目标落点；指针不在树内或落点非法时为 null（空操作）
+   */
+  pasteFromClipboard(target: IEventSlotTarget | null): void {
+    if (target === null) return;
+
+    const neutral = this.neutral;
+
+    if (neutral === undefined) return;
+    if (this.store.state.selectedPaths.size > 1) return;
+
+    const contents = this.clipboard.take();
+
+    if (contents === null || contents.length === 0) return;
+
+    const nodes = normalizeClipboardBlocks(contents);
+
+    if (nodes === null || nodes.length === 0) return;
+
+    const first = insertEventBlock(neutral.blocks, nodes[0], target.parentPath, target.bodyId, target.index);
+
+    if (first === neutral.blocks) return;
+
+    let blocks = first;
+
+    for (let index = 1; index < nodes.length; index++) {
+      blocks = insertEventBlock(blocks, nodes[index], target.parentPath, target.bodyId, target.index + index);
+    }
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const nextRows = flattenEventTree(next.blocks);
+    const insertedPaths: EventBlockPath[] = [];
+
+    for (const node of nodes) {
+      const row = nextRows.find((candidate): boolean => candidate.node === node);
+
+      if (row !== undefined) insertedPaths.push(row.path);
+    }
+
+    this.remapFoldState(this.store.state.rows, nextRows);
+
+    this.neutral = next;
+    this.markDirty();
+    this.publish({
+      rows: nextRows,
+      trigger: next.trigger,
+      dirty: true,
+      selectedPaths: new Set<EventBlockPath>(insertedPaths),
+      selectionAnchor: insertedPaths[0] ?? null,
+    });
+    this.recordEdit(EventUndoType.Insert, neutral, next);
   }
 
   /**

@@ -4,5 +4,6 @@ export * from './constants';
 export * from './registry';
 export * from './components';
 export * from './eventSet';
+export * from './eventClipboard';
 export * from './eventPanel';
 export * from './eventPanelType';

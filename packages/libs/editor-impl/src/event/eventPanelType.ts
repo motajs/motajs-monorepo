@@ -1,6 +1,7 @@
 import { IEditorPanelFactoryParam, IEditorPanelType } from '@motajs/editor-core';
 import { createElement, ReactNode } from 'react';
 import { EVENT_PANEL_NAME, EVENT_PANEL_TYPE_ID } from './constants';
+import { EventClipboard } from './eventClipboard';
 import { EventPanel } from './eventPanel';
 import { IEventEditorCapabilities, IEventPanelTarget } from './types';
 
@@ -55,12 +56,15 @@ function isEventPanelTarget(value: unknown): value is IEventPanelTarget {
  * @returns 冻结的事件面板类型
  */
 export function createEventPanelType(capabilities: IEventEditorCapabilities): IEditorPanelType {
+  // 剪贴板在这里创建一次：同一面板类型的所有实例共享它，故可跨面板粘贴；它不是模块级状态。
+  const clipboard = new EventClipboard();
+
   return Object.freeze({
     id: EVENT_PANEL_TYPE_ID,
     name: EVENT_PANEL_NAME,
     icon: createEventIcon(),
     create: (param: IEditorPanelFactoryParam): EventPanel => {
-      const panel = new EventPanel(param, capabilities);
+      const panel = new EventPanel(param, capabilities, clipboard);
 
       if (param.openParam !== undefined) {
         const target = param.openParam.target;

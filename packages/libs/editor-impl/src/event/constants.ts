@@ -57,6 +57,12 @@ export const EVENT_MAX_TEXT_LENGTH = 2_000_000;
 /** 中立树的最大嵌套深度，超出由规范化拒绝 */
 export const EVENT_MAX_DEPTH = 200;
 
+/** 粘贴允许的最大块数；与 EVENT_MAX_BLOCKS 同量级，超出即丢弃整次粘贴 */
+export const EVENT_CLIPBOARD_MAX_BLOCKS = 5000;
+
+/** 粘贴允许的最大嵌套深度；超出即丢弃整次粘贴 */
+export const EVENT_CLIPBOARD_MAX_DEPTH = 200;
+
 /** 内置积木分类的显示顺序 */
 export const EVENT_BUILTIN_CATEGORIES = Object.freeze(['流程', '数据', '调用', '注释']);
 
