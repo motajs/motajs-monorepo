@@ -17,8 +17,11 @@ import {
   buildEventTreeModel,
   EventPointerGesture,
   flattenEventTree,
+  hasSameParentSelection,
+  isEventGroupSlotTargetValid,
   isEventSlotTargetValid,
   moveEventBlock,
+  moveEventBlocks,
   moveEventBlockTo,
   resolveAutoScrollDelta,
   resolveEventPointerGesture,
@@ -73,8 +76,8 @@ function isInsideDeleteZone(
 }
 
 interface IEventDragState {
-  /** 被拖动子树的根路径 */
-  readonly fromPath: EventBlockPath;
+  /** 被拖动子树的根路径集合；整组拖动时是全部同父级来源 */
+  readonly fromPaths: readonly EventBlockPath[];
   /** 拖动开始时测好的槽位矩形；坐标与 pointerY 同源（容器内容坐标） */
   readonly rects: readonly IEventSlotRect[];
   /** 当前命中的落点；未命中时为 null */
@@ -288,6 +291,83 @@ function resolveDragTarget(
   return { target, rect, valid: isEventSlotTargetValid(blocks, fromPath, target) };
 }
 
+/** 一次拖动的来源选择：来源根路径或「跨父级不响应」 */
+interface IDragSourceSelection {
+  /** 本次拖动的来源根路径；跨父级时为空 */
+  readonly sources: readonly EventBlockPath[];
+  /** 跨父级多选时为 true：拖动不响应 */
+  readonly blocked: boolean;
+}
+
+/**
+ * 由按下时的路径与选择集决定本次拖动的来源：选中块同父级多选时整组一起拖
+ * @param rows 当前压平行
+ * @param selectedPaths 选择根集合
+ * @param path 被按下拖柄的路径
+ * @returns 来源根路径；跨父级多选时标记为不响应
+ */
+function resolveDragSources(
+  rows: readonly IEventFlattenedRow[],
+  selectedPaths: ReadonlySet<EventBlockPath> | undefined,
+  path: EventBlockPath,
+): IDragSourceSelection {
+  if (selectedPaths === undefined || selectedPaths.size <= 1) return { sources: [path], blocked: false };
+  if (!isPathCovered(selectedPaths, path)) return { sources: [path], blocked: false };
+  if (!hasSameParentSelection(rows, selectedPaths)) return { sources: [], blocked: true };
+
+  return { sources: [...selectedPaths], blocked: false };
+}
+
+/**
+ * 按指针位置算出整组拖动的落点、命中的槽位矩形与合法性
+ * @param rects 拖动开始时测好的槽位矩形（容器内容坐标）
+ * @param pointerY 指针的容器内容坐标
+ * @param blocks 根块数组
+ * @param fromPaths 被拖动的全部来源根路径
+ * @returns 落点、矩形与合法性；没有命中任何矩形时落点为 null
+ */
+function resolveGroupDragTarget(
+  rects: readonly IEventSlotRect[],
+  pointerY: number,
+  blocks: readonly IEventBlockNode[],
+  fromPaths: readonly EventBlockPath[],
+): IEventDragTarget {
+  const target = resolveEventSlotDropTarget(rects, pointerY);
+
+  if (target === null) return { target: null, rect: undefined, valid: false };
+
+  const rect = rects.find((candidate) => candidate.target === target);
+
+  return { target, rect, valid: isEventGroupSlotTargetValid(blocks, fromPaths, target) };
+}
+
+/**
+ * 按来源数量分派：整组用整组合法性，单块沿用单块合法性；多选禁用插入时一律无落点
+ * @param rects 拖动开始时测好的槽位矩形（容器内容坐标）
+ * @param pointerY 指针的容器内容坐标
+ * @param blocks 根块数组
+ * @param fromPaths 被拖动的全部来源根路径
+ * @param insertDisabled 多选禁用插入
+ * @returns 落点、矩形与合法性
+ */
+function resolveActiveDragTarget(
+  rects: readonly IEventSlotRect[],
+  pointerY: number,
+  blocks: readonly IEventBlockNode[],
+  fromPaths: readonly EventBlockPath[],
+  insertDisabled: boolean,
+): IEventDragTarget {
+  if (insertDisabled) return { target: null, rect: undefined, valid: false };
+
+  if (fromPaths.length > 1) return resolveGroupDragTarget(rects, pointerY, blocks, fromPaths);
+
+  const path = fromPaths[0];
+
+  if (path === undefined) return { target: null, rect: undefined, valid: false };
+
+  return resolveDragTarget(rects, pointerY, blocks, path, false);
+}
+
 /**
  * 找上一个同级兄弟行下标
  * @param rows 完整压平行
@@ -420,11 +500,11 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       setDrag((previous): IEventDragState | undefined => {
         if (previous === undefined || previous.cancelled) return previous;
 
-        const hit = resolveDragTarget(
+        const hit = resolveActiveDragTarget(
           previous.rects,
           pointerY,
           resolveRootBlocks(propsRef.current.rows),
-          previous.fromPath,
+          previous.fromPaths,
           propsRef.current.insertDisabled === true,
         );
 
@@ -499,6 +579,18 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     if (current.insertDisabled === true) return;
     if (rowGesturePathRef.current !== null) return;
 
+    const sourceSelection = resolveDragSources(current.rows, current.selectedPaths, path);
+
+    if (sourceSelection.blocked) return;
+
+    const gesture =
+      sourceSelection.sources.length > 1
+        ? resolveEventPointerGesture(EventPointerGesture.GroupBlock, false)
+        : resolveEventPointerGesture(EventPointerGesture.Block, false);
+
+    if (gesture === EventPointerGesture.None) return;
+
+    const fromPaths = sourceSelection.sources;
     const container = treeRef.current;
     const fromIndex = findRowIndex(current.rows, path);
 
@@ -509,14 +601,14 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     const blocks = resolveRootBlocks(current.rows);
     const rect = container.getBoundingClientRect();
     const pointerY = event.clientY - rect.top + container.scrollTop;
-    const hit = resolveDragTarget(rects, pointerY, blocks, path, false);
+    const hit = resolveActiveDragTarget(rects, pointerY, blocks, fromPaths, false);
 
     if (typeof event.pointerId === 'number') container.setPointerCapture?.(event.pointerId);
 
     draggingRef.current = true;
     pointerClientYRef.current = event.clientY;
     setDrag({
-      fromPath: path,
+      fromPaths,
       rects,
       target: hit.target,
       insertDepth: hit.target?.depth ?? current.rows[fromIndex].depth,
@@ -692,11 +784,11 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     }
 
     const pointerY = event.clientY - rect.top + container.scrollTop;
-    const hit = resolveDragTarget(
+    const hit = resolveActiveDragTarget(
       drag.rects,
       pointerY,
       resolveRootBlocks(props.rows),
-      drag.fromPath,
+      drag.fromPaths,
       props.insertDisabled === true,
     );
 
@@ -728,6 +820,9 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     const tree = treeRef.current;
     const treeRect = tree === null ? null : tree.getBoundingClientRect();
     const target = drag.target;
+    const fromPaths = drag.fromPaths;
+    const primaryPath = fromPaths[0];
+    const isGroup = fromPaths.length > 1;
     const inZone =
       treeRect !== null &&
       isInsideDeleteZone(deleteZoneEnabledRef.current, deleteBoundsRef.current, treeRect.left, event.clientX);
@@ -740,8 +835,9 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
     setDrag(undefined);
 
-    if (inZone && props.onDeleteBlock !== undefined) {
-      props.onDeleteBlock(drag.fromPath);
+    if (inZone) {
+      if (isGroup) props.onDeleteSelection?.();
+      else if (primaryPath !== undefined && props.onDeleteBlock !== undefined) props.onDeleteBlock(primaryPath);
 
       return;
     }
@@ -749,12 +845,14 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     if (drag.cancelled) return;
 
     if (target === null || !drag.valid) return;
+    if (primaryPath === undefined) return;
 
     const blocks = resolveRootBlocks(props.rows);
+    const moved = isGroup ? moveEventBlocks(blocks, fromPaths, target) : moveEventBlockTo(blocks, primaryPath, target);
 
-    if (moveEventBlockTo(blocks, drag.fromPath, target) === blocks) return;
+    if (moved === blocks) return;
 
-    props.onMoveBlockTo?.(drag.fromPath, target);
+    props.onMoveBlockTo?.(primaryPath, target);
   };
 
   // 指针被系统取消：清掉视觉状态，不写模型
@@ -876,7 +974,9 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   }, [props.onMoveBlock, props.onMoveBlockTo]);
 
   // 被拖行的路径只算一遍：递归下传给每一个块，子块据此判断自己是否正被拖动（40% 透明度靠它）
-  const draggingPath: EventBlockPath | null = drag === undefined ? null : drag.fromPath;
+  const draggingPaths: ReadonlySet<EventBlockPath> | undefined =
+    drag === undefined ? undefined : new Set<EventBlockPath>(drag.fromPaths);
+  const draggingPath: EventBlockPath | null = drag === undefined ? null : (drag.fromPaths[0] ?? null);
 
   // 内部逻辑永远读 treeRef；外层要看同一元素时从 props.containerRef 再拿一次
   const setTreeRef = (node: HTMLDivElement | null): void => {
@@ -966,8 +1066,9 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
               gutterActivePath={rowGesture?.mode === EventPointerGesture.Gutter ? rowGesture.activePath : null}
               onGutterPointerDown={handleGutterPointerDown}
               insertDisabled={props.insertDisabled === true}
-              dragging={draggingPath === block.path}
+              dragging={draggingPaths?.has(block.path) === true}
               draggingPath={draggingPath}
+              draggingPaths={draggingPaths}
               dragHintId={DRAG_HINT_ID}
               events={props.events}
               optionsProvider={props.optionsProvider}

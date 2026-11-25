@@ -465,3 +465,53 @@ describe('多选禁用插入', () => {
     expect(viewState(harness.panel).selectedPaths.size).toBe(1);
   });
 });
+
+describe('整组拖动', () => {
+  /**
+   * 造一棵四块顺序文本树
+   * @returns 根块数组
+   */
+  function flatTree(): readonly IEventBlockNode[] {
+    return [textBlock('A'), textBlock('B'), textBlock('C'), textBlock('D')];
+  }
+
+  /**
+   * 读取根行的文本参数值
+   * @param panel 事件面板
+   * @returns 根行文本参数值
+   */
+  function rootTextValues(panel: EventPanel): readonly unknown[] {
+    return viewState(panel)
+      .rows.filter((row): boolean => row.depth === 0)
+      .map((row): unknown => row.node.params[0]);
+  }
+
+  // 同父级多选整组移动：一次算出最终树，只登记一条 Move 撤销
+  it('同父级多选整组移动只记一条撤销', async () => {
+    const harness = await createHarness(flatTree());
+
+    clickRow('1');
+    clickRow('2', { ctrlKey: true });
+
+    harness.panel.moveBlockTo('1', { parentPath: null, bodyId: null, index: 0, depth: 0 });
+
+    expect(rootTextValues(harness.panel)).toEqual(['B', 'C', 'A', 'D']);
+    expect(harness.undo).toHaveBeenCalledTimes(1);
+    expect(harness.undo.mock.calls[0][1].type).toBe(EventUndoType.Move);
+  });
+
+  // 跨父级多选：拖动不响应，不改树、不记撤销
+  it('跨父级多选拖动不响应', async () => {
+    const harness = await createHarness([loopBlock([textBlock('A'), textBlock('B')]), textBlock('C')]);
+    const before = rootTextValues(harness.panel);
+
+    clickRow('0.0');
+    clickRow('1', { ctrlKey: true });
+
+    harness.panel.moveBlockTo('0.0', { parentPath: null, bodyId: null, index: 0, depth: 0 });
+
+    expect(rootTextValues(harness.panel)).toEqual(before);
+    expect(viewState(harness.panel).rows).toHaveLength(4);
+    expect(harness.undo).not.toHaveBeenCalled();
+  });
+});

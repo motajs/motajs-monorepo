@@ -192,7 +192,8 @@ function renderBodyLine(
           onGutterPointerDown={props.onGutterPointerDown}
           insertDisabled={props.insertDisabled === true}
           draggingPath={props.draggingPath ?? null}
-          dragging={props.draggingPath === block.path}
+          draggingPaths={props.draggingPaths}
+          dragging={props.draggingPaths?.has(block.path) === true}
           dragHintId={props.dragHintId}
           events={props.events}
           optionsProvider={props.optionsProvider}
@@ -236,8 +237,9 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
   const keyMapRef = useRef<WeakMap<object, string>>(new WeakMap<object, string>());
   const keyCounterRef = useRef<IRowKeyCounter>({ next: 0 });
   const blockClasses = ['eevent-block'];
+  const dragging = props.dragging === true || props.draggingPaths?.has(path) === true;
 
-  if (props.dragging === true) blockClasses.push('eevent-block-dragging');
+  if (dragging) blockClasses.push('eevent-block-dragging');
   if (schema === null) blockClasses.push('eevent-block-unknown');
 
   const selected = props.selectedPaths?.has(path) === true;
@@ -256,7 +258,7 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
   const dragDisabled = props.onDragHandlePointerDown === undefined;
   const unknownSummary = schema === null ? JSON.stringify(node.params) : '';
   const motionStyle = {
-    opacity: props.dragging === true ? 0.4 : undefined,
+    opacity: dragging ? 0.4 : undefined,
   };
   const blockStyle: CSSProperties = { position: 'relative', ...motionStyle };
 
@@ -326,7 +328,7 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
       aria-level={visual.depth + 1}
       aria-selected={selected}
       aria-expanded={hasChildren ? props.expanded : undefined}
-      aria-describedby={props.dragging === true ? props.dragHintId : undefined}
+      aria-describedby={dragging ? props.dragHintId : undefined}
       style={blockStyle}
       onClick={(event): void => {
         event.stopPropagation();
@@ -481,7 +483,7 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
           )}
         </div>
       </div>
-      {props.dragging === true ? (
+      {dragging ? (
         <span
           className="eevent-block-drag-desc"
           id={props.dragHintId}

@@ -1520,3 +1520,117 @@ describe('多选禁用拖拽落点', () => {
     expect(onMoveBlockTo).not.toHaveBeenCalled();
   });
 });
+
+describe('整组拖动', () => {
+  // 同父级多选：拖任一已选中块的拖柄，整组一起移动，只上报一次 onMoveBlockTo
+  it('同父级多选拖动整组只上报一次', () => {
+    const rows = flattenEventTree([textBlock('A'), textBlock('B'), textBlock('C'), textBlock('D')]);
+    const onMoveBlockTo = vi.fn();
+
+    stubRects(
+      [
+        { path: '0', height: 24 },
+        { path: '1', height: 24 },
+        { path: '2', height: 24 },
+        { path: '3', height: 24 },
+      ],
+      [{ testId: 'event-block-slot-root', top: 104, bottom: 128 }],
+    );
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        selectedPaths={new Set(['0', '1'])}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
+
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+
+    // 整组每个成员都进入 40% 透明的拖动态
+    expect(screen.getByTestId('event-block-row-0').classList.contains('eevent-block-dragging')).toBe(true);
+    expect(screen.getByTestId('event-block-row-1').classList.contains('eevent-block-dragging')).toBe(true);
+
+    fireEvent.pointerMove(handle, { clientY: 110, clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientY: 110, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlockTo).toHaveBeenCalledTimes(1);
+    expect(onMoveBlockTo).toHaveBeenCalledWith('0', { parentPath: null, bodyId: null, index: 4, depth: 0 });
+  });
+
+  // 跨父级多选：拖动不响应，不进入拖动态、不画插入线、松手不写模型
+  it('跨父级多选拖动不响应', () => {
+    const rows = flattenEventTree([loopBlock([textBlock('A'), textBlock('B')]), textBlock('C')]);
+    const onMoveBlockTo = vi.fn();
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '0.0', height: 24 },
+      { path: '0.1', height: 24 },
+      { path: '1', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        selectedPaths={new Set(['0.0', '1'])}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
+
+    const handle = screen.getByTestId('event-block-drag-0.0');
+
+    fireEvent.pointerDown(handle, { clientY: 40, clientX: 0, pointerId: 1 });
+
+    expect(screen.getByTestId('event-block-row-0.0').classList.contains('eevent-block-dragging')).toBe(false);
+
+    fireEvent.pointerMove(handle, { clientY: 90, clientX: 0, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+
+    fireEvent.pointerUp(handle, { clientY: 90, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+  });
+
+  // 整组落点不得落进组内任一成员的子树：插入线不出现，松手不写模型
+  it('整组落进组内子树时落点非法', () => {
+    const rows = flattenEventTree([loopBlock([textBlock('A'), textBlock('B')]), textBlock('C')]);
+    const onMoveBlockTo = vi.fn();
+
+    stubRects(
+      [
+        { path: '0', height: 24 },
+        { path: '0.0', height: 24 },
+        { path: '0.1', height: 24 },
+        { path: '1', height: 24 },
+      ],
+      [{ testId: 'event-block-add-child-0-1', top: 56, bottom: 80 }],
+    );
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        selectedPaths={new Set(['0', '1'])}
+        onParamChange={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+      />,
+    );
+
+    const handle = screen.getByTestId('event-block-drag-0');
+
+    fireEvent.pointerDown(handle, { clientY: 18, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 68, clientX: 24, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+
+    fireEvent.pointerUp(handle, { clientY: 68, clientX: 24, pointerId: 1 });
+
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+  });
+});

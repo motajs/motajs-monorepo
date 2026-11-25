@@ -16,8 +16,10 @@ import {
   findEventBlock,
   flattenEventTree,
   groupEventSearchItems,
+  hasSameParentSelection,
   insertEventBlock,
   moveEventBlock,
+  moveEventBlocks,
   moveEventBlockTo,
   normalizeEventFoldState,
   normalizeNeutralEvent,
@@ -1747,8 +1749,22 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 把已有积木搬到显式槽位落点：产出新树并重算行与脏状态，非法落点与原地不动都不改模型
-   * @param fromPath 被移动子树的路径
+   * 由当前选择集决定本次移动的来源：同父级多选时整组一起移动，跨父级多选时不响应
+   * @param fromPath 被按下拖柄的行路径
+   * @returns 来源根路径；跨父级多选时返回 null
+   */
+  private resolveMoveSources(fromPath: EventBlockPath): readonly EventBlockPath[] | null {
+    const selected = this.store.state.selectedPaths;
+
+    if (selected.size <= 1 || !selected.has(fromPath)) return [fromPath];
+    if (!hasSameParentSelection(this.store.state.rows, selected)) return null;
+
+    return [...selected];
+  }
+
+  /**
+   * 把已有积木搬到显式槽位落点：同父级多选时整组一起移动，产出新树并只记一条 Move 撤销
+   * @param fromPath 被移动子树的路径（整组时取组内任一根路径）
    * @param target 目标槽位
    */
   moveBlockTo(fromPath: EventBlockPath, target: IEventSlotTarget): void {
@@ -1756,7 +1772,14 @@ export class EventPanel implements IEditorPanel {
 
     if (neutral === undefined) return;
 
-    const blocks = moveEventBlockTo(neutral.blocks, fromPath, target);
+    const sources = this.resolveMoveSources(fromPath);
+
+    if (sources === null) return;
+
+    const blocks =
+      sources.length > 1
+        ? moveEventBlocks(neutral.blocks, sources, target)
+        : moveEventBlockTo(neutral.blocks, fromPath, target);
 
     if (blocks === neutral.blocks) return;
 

@@ -16,6 +16,8 @@ export const enum EventPointerGesture {
   None,
   /** 树内块拖动 */
   Block,
+  /** 整组拖动：同父级多选时拖动任一已选中块的拖柄 */
+  GroupBlock,
   /** 调色板拖入 */
   Palette,
   /** Ctrl+拖动刷选 */
@@ -34,6 +36,7 @@ export function resolveEventPointerGesture(source: EventPointerGesture, additive
   switch (source) {
     case EventPointerGesture.Gutter:
     case EventPointerGesture.Block:
+    case EventPointerGesture.GroupBlock:
     case EventPointerGesture.Palette:
       return source;
     case EventPointerGesture.Brush:
@@ -41,6 +44,38 @@ export function resolveEventPointerGesture(source: EventPointerGesture, additive
     default:
       return EventPointerGesture.None;
   }
+}
+
+/**
+ * 判断多选是否全部在同一父级：整组拖动只在同父级时可用
+ * @param rows 当前压平行
+ * @param selectedPaths 选择根集合
+ * @returns 至少两个选中、且全部同父级同深度时为 true
+ */
+export function hasSameParentSelection(
+  rows: readonly IEventFlattenedRow[],
+  selectedPaths: ReadonlySet<EventBlockPath>,
+): boolean {
+  if (selectedPaths.size < 2) return false;
+
+  let firstParent: EventBlockPath | null | undefined = undefined;
+  let firstDepth = -1;
+  let seen = 0;
+
+  for (const row of rows) {
+    if (!selectedPaths.has(row.path)) continue;
+
+    if (seen === 0) {
+      firstParent = row.parentPath;
+      firstDepth = row.depth;
+    } else if (row.parentPath !== firstParent || row.depth !== firstDepth) {
+      return false;
+    }
+
+    seen += 1;
+  }
+
+  return seen === selectedPaths.size;
 }
 
 export interface IEventDropTarget {

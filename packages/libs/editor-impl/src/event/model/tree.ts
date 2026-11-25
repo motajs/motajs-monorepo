@@ -779,6 +779,185 @@ export function moveEventBlockTo(
 }
 
 /**
+ * 读取一个容器的直接子节点数组：根层就是根数组，子块参数就是该参数值
+ * @param blocks 根块数组
+ * @param parentPath 容器父路径；根层为 null
+ * @param paramIndex 子块参数的参数数组下标；根层为 null
+ * @returns 子节点数组；容器不存在或不是节点数组时为 null
+ */
+function readContainerChildren(
+  blocks: readonly IEventBlockNode[],
+  parentPath: EventBlockPath | null,
+  paramIndex: number | null,
+): readonly IEventBlockNode[] | null {
+  if (parentPath === null) return blocks;
+  if (paramIndex === null) return null;
+
+  const parent = findEventBlock(blocks, parentPath);
+  if (parent === null) return null;
+  if (!isEventNodeArray(parent.params[paramIndex])) return null;
+
+  return getChildArray(parent, paramIndex);
+}
+
+/**
+ * 判断两个节点序列是否逐位同一引用（用于识别「落回原位」的空操作）
+ * @param left 序列 A
+ * @param right 序列 B
+ * @returns 长度相同且每个位置都是同一节点时为 true
+ */
+function isSameNodeSequence(
+  left: readonly IEventBlockNode[],
+  right: readonly IEventBlockNode[],
+): boolean {
+  if (left.length !== right.length) return false;
+
+  for (let index = 0; index < left.length; index++) {
+    if (left[index] !== right[index]) return false;
+  }
+
+  return true;
+}
+
+/**
+ * 判断一个显式落点对整组同父级选中项是否都合法（目标不得落在任一成员的子树内）
+ * @param blocks 根块数组
+ * @param fromPaths 被拖动子树的根路径集合
+ * @param target 目标落点
+ * @returns 所有来源都合法时为 true
+ */
+export function isEventGroupSlotTargetValid(
+  blocks: readonly IEventBlockNode[],
+  fromPaths: readonly EventBlockPath[],
+  target: IEventSlotTarget,
+): boolean {
+  if (fromPaths.length === 0) return false;
+
+  for (const path of fromPaths) {
+    if (!isEventSlotTargetValid(blocks, path, target)) return false;
+  }
+
+  return true;
+}
+
+/**
+ * 把一组同父级的子树整组搬到显式落点：按原顺序插入，只产出一棵新树
+ * @param blocks 根块数组
+ * @param fromPaths 被移动子树的根路径集合；必须同父级
+ * @param target 目标落点
+ * @returns 新根块数组；非法落点、来源不同父级、原地不动时返回原数组
+ */
+export function moveEventBlocks(
+  blocks: readonly IEventBlockNode[],
+  fromPaths: readonly EventBlockPath[],
+  target: IEventSlotTarget,
+): readonly IEventBlockNode[] {
+  const firstPath = fromPaths[0];
+  if (firstPath === undefined) return blocks;
+  if (fromPaths.length === 1) return moveEventBlockTo(blocks, firstPath, target);
+  if (!isEventGroupSlotTargetValid(blocks, fromPaths, target)) return blocks;
+
+  const sources = fromPaths.map((path): { readonly path: EventBlockPath; readonly location: IEventNodeLocation | null } => {
+    return { path, location: locateEventBlock(blocks, path) };
+  });
+  const firstLocation = sources[0].location;
+  if (firstLocation === null) return blocks;
+
+  const groupParentPath = firstLocation.parentPath;
+  const groupParamIndex = firstLocation.paramIndex;
+
+  for (const source of sources) {
+    const location = source.location;
+
+    if (location === null) return blocks;
+    if (location.parentPath !== groupParentPath || location.paramIndex !== groupParamIndex) return blocks;
+  }
+
+  for (const outer of sources) {
+    for (const inner of sources) {
+      if (outer === inner) continue;
+      if (isPathInside(inner.path, outer.path)) return blocks;
+    }
+  }
+
+  const targetParamIndex = target.bodyId === null ? null : Number(target.bodyId);
+  const targetParent = target.parentPath === null ? null : findEventBlock(blocks, target.parentPath);
+
+  if (target.parentPath !== null && targetParent === null) return blocks;
+
+  const sameContainer = target.parentPath === groupParentPath && targetParamIndex === groupParamIndex;
+  const originalChildren = sameContainer ? readContainerChildren(blocks, groupParentPath, groupParamIndex) : null;
+
+  const ordered = sources
+    .slice()
+    .sort((left, right): number => {
+      const leftIndex = left.location === null ? 0 : left.location.index;
+      const rightIndex = right.location === null ? 0 : right.location.index;
+
+      return rightIndex - leftIndex;
+    });
+
+  let without = blocks;
+  const collected: IEventBlockNode[] = [];
+
+  for (const source of ordered) {
+    const node = findEventBlock(without, source.path);
+
+    if (node === null) return blocks;
+
+    collected.unshift(node);
+    without = removeEventBlock(without, source.path);
+  }
+
+  let destinationIndex = target.index;
+
+  for (const source of sources) {
+    const location = source.location;
+
+    if (location === null) return blocks;
+    if (
+      location.parentPath === target.parentPath &&
+      location.paramIndex === targetParamIndex &&
+      location.index < target.index
+    ) {
+      destinationIndex -= 1;
+    }
+  }
+
+  let parentPathAfterRemoval: EventBlockPath | null = null;
+
+  if (targetParent !== null) {
+    const relocated = findEventNodePath(without, targetParent);
+
+    if (relocated === null) return blocks;
+
+    parentPathAfterRemoval = relocated;
+  }
+
+  let result = without;
+  let insertIndex = Math.max(0, destinationIndex);
+
+  for (const node of collected) {
+    const inserted = insertEventBlock(result, node, parentPathAfterRemoval, target.bodyId, insertIndex);
+
+    if (inserted === result) return blocks;
+
+    result = inserted;
+    insertIndex += 1;
+  }
+
+  if (countEventNodes(result) !== countEventNodes(blocks)) return blocks;
+
+  if (originalChildren !== null) {
+    const nextChildren = readContainerChildren(result, parentPathAfterRemoval, targetParamIndex);
+
+    if (nextChildren !== null && isSameNodeSequence(originalChildren, nextChildren)) return blocks;
+  }
+
+  return result;
+}
+
+/**
  * 修改一个参数（按数据数组下标）
  * @param blocks 根块数组
  * @param path 行路径

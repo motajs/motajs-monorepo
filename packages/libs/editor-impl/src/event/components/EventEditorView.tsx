@@ -221,6 +221,7 @@ function renderContent(
       onInsertAt={extras.onInsertAt}
       optionsProvider={props.optionsProvider}
       onDeleteBlock={extras.onRequestDeleteBlock}
+      onDeleteSelection={props.onDeleteSelection}
       onDeleteOverlayChange={extras.onDeleteOverlayChange}
       getDeleteZoneBounds={extras.getDeleteZoneBounds}
       containerRef={extras.containerRef}

@@ -313,6 +313,13 @@ export interface IEventSlotRectOptions {
   readonly includeInsertRows: boolean;
 }
 
+export interface IEventPointerPosition {
+  /** 指针横坐标（视口坐标） */
+  readonly x: number;
+  /** 指针纵坐标（视口坐标） */
+  readonly y: number;
+}
+
 export interface IEventDeleteZoneBounds {
   /** 删除区左边界（视口坐标，未扣安全留白）；只关心横向，纵向覆盖整列 */
   readonly left: number;
@@ -1508,6 +1515,8 @@ export interface IBlockNodeProps {
   readonly dragging?: boolean;
   /** 当前被拖动的行路径；递归下传，供 body / 值槽里的子块判断自己是否正被拖动 */
   readonly draggingPath?: EventBlockPath | null;
+  /** 整组拖动时被拖动的全部行路径；递归下传，组内每个块都按 40% 透明显示 */
+  readonly draggingPaths?: ReadonlySet<EventBlockPath>;
   /** 拖动进行时该行 `aria-describedby` 指向的隐藏说明元素 id */
   readonly dragHintId?: string;
   /** 事件引用参数的候选事件列表 */
@@ -1771,6 +1780,9 @@ export interface IBlockTreeProps {
    * @param path 要删除的行路径
    */
   onDeleteBlock?(path: EventBlockPath): void;
+
+  /** 删除整个选择集（整组拖到删除区时使用），只记一条撤销 */
+  onDeleteSelection?(): void;
 
   /** 树里当前待插入的积木类型；非空时所有插入行进入可点击激活态 */
   readonly pendingInsertType?: string | null;
