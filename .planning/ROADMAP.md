@@ -1054,7 +1054,7 @@ Plans:
 **Goal**: 对事件编辑器做细节层面的调整（包括但不限于参数视觉效果、细节交互逻辑），并把事件编辑器基本定型。**具体范围在 discuss-phase 中确定**。
 **Requirements**: EVENT-01
 **Depends on**: Phase 6.1
-**Plans:** 3/12 plans executed
+**Plans:** 4/12 plans executed
 
 Plans:
 **Wave 1**
@@ -1071,7 +1071,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 06.2-04-PLAN.md — 渲染与输入类参数（端到端切片）
+- [x] 06.2-04-PLAN.md — 渲染与输入类参数（端到端切片）
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -1170,7 +1170,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 2.1 → 3 → 4 → 4.1 →
 | 5.1. 代码编辑 UAT 修复 (INSERTED) | 7/7 | Complete | 2026-11-12 |
 | 6. 事件编辑器 | 23/23 | In Progress|  |
 | 6.1. 事件编辑器视觉重做 (INSERTED) | 33/33 | Complete    | 2026-11-22 |
-| 6.2. 事件编辑器细节调整与定型 (INSERTED) | 3/12 | In Progress|  |
+| 6.2. 事件编辑器细节调整与定型 (INSERTED) | 4/12 | In Progress|  |
 
 ### Phase 04.4.1: 地图编辑器 UAT 收尾修复（多开、显示名映射、默认图层、事件层） (INSERTED)
 
