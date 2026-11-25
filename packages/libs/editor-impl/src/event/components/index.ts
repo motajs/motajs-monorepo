@@ -4,6 +4,7 @@ export * from './BlockDeleteDialog';
 export * from './BlockInsertRow';
 export * from './BlockNode';
 export * from './BlockPalette';
+export * from './BlockPalettePreview';
 export * from './BlockParam';
 export * from './BlockSearchPopover';
 export * from './BlockTree';

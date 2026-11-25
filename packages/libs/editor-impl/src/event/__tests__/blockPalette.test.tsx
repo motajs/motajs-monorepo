@@ -19,6 +19,7 @@ import {
   IEventPanelViewState,
 } from '../types';
 import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS } from './fixtures';
+import { InputParam, SubBlockParam, TextParam } from '../params';
 
 configure({ testIdAttribute: 'data-test-id' });
 
@@ -428,9 +429,9 @@ describe('调色板分组与搜索', () => {
     expect(ids).toEqual(['event-palette-group-演示']);
   });
 
-  // 命中片段渲染成 <mark>，不拼 HTML
+  // 命中片段渲染成 <mark>，不拼 HTML（只显示名称模式才有块名文本可高亮）
   it('搜索命中处渲染 mark', () => {
-    const { container } = renderPalette();
+    const { container } = renderPalette(PALETTE_SCHEMAS, (): void => {}, EventPaletteDisplayMode.NameOnly);
 
     fireEvent.change(screen.getByTestId('event-palette-search'), { target: { value: '文本' } });
 
@@ -971,5 +972,51 @@ describe('真实面板调色板插入', () => {
     expect(screen.queryByTestId('event-list')).not.toBeNull();
     expect(screen.queryByTestId('event-palette')).toBeNull();
     expect(screen.getByTestId('event-activity-toggle-events').getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('调色板完整显示预览', () => {
+  /** 预览用例的 schema：固定文字 + 带默认值的输入 + 子块 */
+  const PREVIEW_SCHEMAS: readonly IEventBlockSchema[] = [
+    {
+      type: 'demo.preview',
+      label: '预览块',
+      category: '数据',
+      params: [
+        new TextParam('说明'),
+        new InputParam({ defaultValue: '默认文本' }),
+        new SubBlockParam({ label: '子块' }),
+      ],
+    },
+  ];
+
+  // 完整模式复用渲染链路：显示参数默认值、空子块框，并把侧栏宽度显式传给预览
+  it('完整模式显示默认值、空子块框与侧栏宽度', () => {
+    renderPalette(PREVIEW_SCHEMAS, (): void => {}, EventPaletteDisplayMode.Full, undefined, 180);
+
+    const preview = screen.getByTestId('event-palette-preview-demo.preview');
+
+    expect(preview.style.pointerEvents).toBe('none');
+    expect(preview.style.width).toBe('180px');
+    expect(screen.getByDisplayValue('默认文本')).not.toBeNull();
+    expect(screen.getByText('说明')).not.toBeNull();
+    expect(screen.getByTestId('event-palette-preview-body-demo.preview-1')).not.toBeNull();
+  });
+
+  // 只显示名称模式不渲染预览，只保留块名
+  it('只显示名称时不渲染预览', () => {
+    renderPalette(PREVIEW_SCHEMAS, (): void => {}, EventPaletteDisplayMode.NameOnly);
+
+    expect(screen.queryByTestId('event-palette-preview-demo.preview')).toBeNull();
+    expect(screen.getByTestId('event-palette-item-demo.preview').textContent).toContain('预览块');
+  });
+
+  // 可选参数没有默认值时显示空控件，不崩溃
+  it('没有默认值的参数显示空控件', () => {
+    renderPalette([{ type: 'demo.empty', label: '空块', category: '数据', params: [new InputParam()] }]);
+
+    const input = screen.getByTestId(/^event-param-input-palette-demo\.empty-0$/);
+
+    expect((input as HTMLInputElement).value).toBe('');
   });
 });

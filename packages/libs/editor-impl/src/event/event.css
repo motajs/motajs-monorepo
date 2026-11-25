@@ -196,6 +196,74 @@
   opacity: 0.65;
 }
 
+/* 显示模式开关：窄侧栏下不参与收缩，搜索框自己缩短 */
+.eevent-palette-display-toggle {
+  flex: 0 0 auto;
+}
+
+/* 完整模式只读预览：整块不吃指针事件，点击 / 拖拽热区留在外层调色板项上 */
+.eevent-palette-preview {
+  min-width: 0;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+/* 预览里的块头取消四列网格：类型与参数竖排，窄侧栏下自动换行不溢出 */
+.eevent-palette-preview .eevent-block-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.eevent-palette-preview .eevent-block-leading,
+.eevent-palette-preview .eevent-block-tail {
+  display: none;
+}
+
+.eevent-palette-preview .eevent-block-type {
+  min-width: 0;
+  padding: 4px 8px;
+  border-right: none;
+  white-space: normal;
+}
+
+.eevent-palette-preview .eevent-block-params {
+  width: 100%;
+}
+
+.eevent-palette-preview .eevent-block-param-row {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 2px 0;
+}
+
+.eevent-palette-preview .eevent-block-param {
+  max-width: 100%;
+  padding: 0 8px;
+  border-left: none;
+}
+
+.eevent-palette-preview .eevent-block-param + .eevent-block-param {
+  border-left: none;
+}
+
+.eevent-palette-preview .eevent-param-control {
+  max-width: 100%;
+}
+
+.eevent-palette-preview .eevent-param-label {
+  white-space: normal;
+}
+
+/* 空子块框：只示意结构，不可交互 */
+.eevent-palette-preview-body {
+  min-height: 24px;
+  margin: 4px 8px 4px 24px;
+  border-top: 1px dashed var(--eevent-separator, var(--editor-border, #d0d7de));
+  border-left: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  opacity: 0.5;
+}
+
 .eevent-content {
   display: flex;
   flex: 1 1 auto;

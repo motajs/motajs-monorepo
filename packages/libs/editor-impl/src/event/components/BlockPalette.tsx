@@ -1,8 +1,9 @@
 import { Segmented } from 'antd';
 import { KeyboardEvent, ReactElement, useState } from 'react';
-import { EVENT_PALETTE_DISPLAY_DEFAULT, EVENT_PALETTE_GROUP_CLASS } from '../constants';
+import { EVENT_PALETTE_DISPLAY_DEFAULT, EVENT_PALETTE_GROUP_CLASS, EVENT_SIDEBAR_WIDTH } from '../constants';
 import { groupEventSearchItems, highlightEventSearchLabel } from '../model/search';
 import { EventPaletteDisplayMode, IBlockPaletteProps, IEventSearchGroup, IEventSearchItem } from '../types';
+import { BlockPalettePreview } from './BlockPalettePreview';
 
 // 积木调色板：顶部搜索框、按分类分组、分组可折叠且可同时展开多个。
 // 积木项既是拖拽源（按下指针交给编辑组件）也是「点一下进入待插入」的点击源；
@@ -63,6 +64,8 @@ export function BlockPalette(props: IBlockPaletteProps): ReactElement {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>((): ReadonlySet<string> => new Set<string>());
   const display = props.display ?? EVENT_PALETTE_DISPLAY_DEFAULT;
+  const previewWidth = props.width ?? EVENT_SIDEBAR_WIDTH;
+  const schemaByType = new Map(props.schemas.map((schema) => [schema.type, schema]));
   const groups = groupEventSearchItems(props.schemas, query);
 
   // 显示模式由面板受控：切换只上报意图，偏好落盘由面板负责，本组件不读文件
@@ -93,6 +96,8 @@ export function BlockPalette(props: IBlockPaletteProps): ReactElement {
   const renderItem = (item: IEventSearchItem): ReactElement => {
     const pending = props.pendingType === item.type;
     const className = pending ? 'eevent-palette-item eevent-palette-item-pending' : 'eevent-palette-item';
+    const schema = schemaByType.get(item.type);
+    const fullDisplay = display === EventPaletteDisplayMode.Full;
 
     return (
       <div
@@ -106,7 +111,11 @@ export function BlockPalette(props: IBlockPaletteProps): ReactElement {
         onPointerDown={(event): void => props.onDragItemPointerDown?.(event, item.type)}
         onKeyDown={(event): void => handleItemKeyDown(event, item)}
       >
-        {renderHighlightedLabel(item.label, query)}
+        {fullDisplay && schema !== undefined ? (
+          <BlockPalettePreview schema={schema} width={previewWidth} />
+        ) : (
+          renderHighlightedLabel(item.label, query)
+        )}
       </div>
     );
   };
