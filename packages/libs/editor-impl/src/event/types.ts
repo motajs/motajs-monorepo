@@ -2003,6 +2003,34 @@ export interface IEventMultiSelectDialogProps {
   onCancel(): void;
 }
 
+export interface IEventMapPointDialogResult {
+  /** 确认后的点集；取消时为 null，表示不写 */
+  readonly points: EventMapPointListValue | null;
+}
+
+export interface IEventMapPointDialogRequest {
+  /** 对话框标题 */
+  readonly title: string;
+  /** 是否多点：单点只保留最新一个，多点可继续加、逐条移除 */
+  readonly multiple: boolean;
+  /** 打开时回显的已有点集；本期只含前两项坐标，不写 floorId */
+  readonly points: EventMapPointListValue;
+}
+
+export interface IEventMapPointDialogProps extends IEventMapPointDialogRequest {
+  /** 弹窗是否打开 */
+  readonly open: boolean;
+
+  /**
+   * 确认选择；只有点「确定」才调用
+   * @param result 本次确认的点集
+   */
+  onConfirm(result: IEventMapPointDialogResult): void;
+
+  /** 取消选择；不写回 */
+  onCancel(): void;
+}
+
 export interface IBlockSearchPopoverProps {
   /** 弹层是否打开 */
   readonly open: boolean;

@@ -8,7 +8,9 @@ import {
   InputParam,
   MultiLineCodeParam,
   MultiLineInputParam,
+  MultiPointParam,
   MultiSelectParam,
+  PointParam,
   SelectParam,
 } from '../params';
 import { IBlockParamProps, IEventBlockParam, IEventBlockParamOption, EventColorFormat } from '../types';
@@ -29,7 +31,11 @@ afterEach((): void => {
  * @param onChange 提交回调
  * @returns 参数 props
  */
-function createProps(param: IEventBlockParam, value: unknown, onChange: (next: unknown) => void = vi.fn()): IBlockParamProps {
+function createProps(
+  param: IEventBlockParam,
+  value: unknown,
+  onChange: (next: unknown) => void = vi.fn(),
+): IBlockParamProps {
   return { path: '0', param, paramIndex: 0, value, onChange };
 }
 
@@ -199,7 +205,9 @@ describe('多行输入与代码', () => {
 
   // 多行代码渲染 textarea 并按内容行数控制高度
   it('多行代码渲染 textarea', () => {
-    render(<BlockParam {...createProps(new MultiLineCodeParam({ defaultValue: '', maxLines: 5 }), 'a\nb\nc\nd\ne\nf')} />);
+    render(
+      <BlockParam {...createProps(new MultiLineCodeParam({ defaultValue: '', maxLines: 5 }), 'a\nb\nc\nd\ne\nf')} />,
+    );
 
     const area = screen.getByRole<HTMLTextAreaElement>('textbox');
 
@@ -234,7 +242,9 @@ describe('颜色参数', () => {
 
   // 颜色控件受控显示当前值，格式只有 Hex / RGB 两档
   it('颜色控件显示当前值与两档格式', () => {
-    const { container } = render(<BlockParam {...createProps(new ColorParam({ defaultValue: '#00ff00' }), '#00ff00')} />);
+    const { container } = render(
+      <BlockParam {...createProps(new ColorParam({ defaultValue: '#00ff00' }), '#00ff00')} />,
+    );
 
     const control = screen.getByTestId('event-param-color-0-0');
     const items = Array.from(control.querySelectorAll('.ant-segmented-item'));
@@ -452,6 +462,55 @@ describe('选择类参数', () => {
     });
 
     expect(container.querySelector('.ant-select-disabled')).not.toBeNull();
+  });
+});
+
+describe('地图点参数', () => {
+  // 单点在块上显示坐标；点击打开内建棋盘格对话框，不再请求宿主选点能力
+  it('单点显示坐标，点击打开内建对话框且不调用宿主选点', () => {
+    const onPickPoint = vi.fn();
+
+    render(<BlockParam {...createProps(new PointParam(), [1, 2])} onPickPoint={onPickPoint} />);
+
+    const control = screen.getByRole<HTMLInputElement>('textbox');
+
+    expect(control.value).toBe('(1, 2)');
+
+    fireEvent.click(control);
+
+    expect(screen.getByTestId('event-map-point-board')).not.toBeNull();
+    expect(onPickPoint).not.toHaveBeenCalled();
+  });
+
+  // 多点只显示数量摘要；点击打开同一个内建对话框，也不调用宿主选点
+  it('多点显示数量，点击打开内建对话框且不调用宿主选点', () => {
+    const onPickPoint = vi.fn();
+
+    render(
+      <BlockParam
+        {...createProps(new MultiPointParam(), [
+          [1, 2],
+          [3, 4],
+        ])}
+        onPickPoint={onPickPoint}
+      />,
+    );
+
+    const control = screen.getByRole<HTMLInputElement>('textbox');
+
+    expect(control.value).toBe('2 个点');
+
+    fireEvent.click(control);
+
+    expect(screen.getByTestId('event-map-point-board')).not.toBeNull();
+    expect(onPickPoint).not.toHaveBeenCalled();
+  });
+
+  // 非法元组不参与显示：NaN 分量按未设置处理
+  it('非法点值按未设置显示', () => {
+    render(<BlockParam {...createProps(new PointParam(), [Number.NaN, 2])} />);
+
+    expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('(未设置)');
   });
 });
 

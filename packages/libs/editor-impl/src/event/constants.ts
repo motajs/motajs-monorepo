@@ -110,6 +110,18 @@ export const EVENT_PALETTE_GROUP_CLASS: Readonly<Record<string, string>> = Objec
 /** 单选选项数量阈值：不超过它用下拉，超过它改用专用对话框 */
 export const EVENT_PARAM_SELECT_DIALOG_THRESHOLD = 20;
 
+/** 地图选点棋盘格的单格边长（像素） */
+export const EVENT_MAP_POINT_CELL_SIZE = 24;
+
+/** 地图选点棋盘格的列数 */
+export const EVENT_MAP_POINT_COLUMNS = 16;
+
+/** 地图选点棋盘格的行数 */
+export const EVENT_MAP_POINT_ROWS = 12;
+
+/** 地图多点参数允许的最大点数；超出后点击不再追加 */
+export const EVENT_MAP_POINT_MAX_POINTS = 64;
+
 /** 参数宽度配置下限（像素） */
 export const EVENT_PARAM_WIDTH_MIN = 40;
 

@@ -80,9 +80,6 @@ const INTERNAL_TRIGGER_SAVE_NOTICE = '内部事件触发器不可修改，已拒
 /** 整树无法序列化（含 NaN / Infinity 等）时的提示文案 */
 const SERIALIZE_FAILURE_NOTICE = '事件内容无法序列化，已保留上一份结构文本。';
 
-/** 选点能力返回无效坐标时的提示文案 */
-const POINT_INVALID_NOTICE = '选点返回的坐标无效，已忽略。';
-
 /** 素材能力返回无效数据时的提示文案 */
 const ASSET_INVALID_NOTICE = '素材选择返回的数据无效，已忽略。';
 
@@ -184,31 +181,6 @@ function trySerializeNeutralEvent(event: INeutralEvent): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * 把未知值收窄成有限数字
- * @param value 待判断的值
- * @returns 有限数字；否则为 undefined
- */
-function toFiniteCoordinate(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-}
-
-/**
- * 从一个坐标参数值里读出 `{ x, y }`，供选点能力回填初始坐标
- * @param raw 参数当前值（地图点元组）
- * @returns `{ x, y }`；不是元组或两个分量都不是有限数时为 undefined
- */
-function readCurrentPoint(raw: unknown): { x: number; y: number } | undefined {
-  if (!Array.isArray(raw) || raw.length < 2) return undefined;
-
-  const x = toFiniteCoordinate(raw[0]);
-  const y = toFiniteCoordinate(raw[1]);
-
-  if (x === undefined || y === undefined) return undefined;
-
-  return { x, y };
 }
 
 /**
@@ -1937,38 +1909,13 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 为坐标参数打开注入的选点能力；成功时把 `{ x, y }` 写回该参数，未注入时不做任何事
+   * 地图选点入口：本期选点在块内用内建棋盘格完成，宿主注入的 `pointSelect` 保持声明但这里不再调用
    * @param path 行路径
    * @param paramIndex 参数下标（含不变参数）
    */
   pickPoint(path: EventBlockPath, paramIndex: number): void {
-    const opener = this.capabilities.pointSelect;
-
-    if (opener === undefined) return;
-
-    const neutral = this.neutral;
-    const node = neutral === undefined ? null : findEventBlock(neutral.blocks, path);
-    const schema = node === null ? undefined : this.capabilities.registry.getSchema(node.type);
-    const storageIndex =
-      schema === undefined ? undefined : resolveEventParamStorageIndex(schema.params ?? [], paramIndex);
-    const raw = node === null || storageIndex === undefined ? undefined : node.params[storageIndex];
-    const current = raw === undefined ? undefined : readCurrentPoint(raw);
-    const request = current === undefined ? { title: '选择坐标' } : { title: '选择坐标', x: current.x, y: current.y };
-
-    void opener.open(request).then(
-      (result): void => {
-        if (result === null) return;
-
-        if (!Number.isFinite(result.x) || !Number.isFinite(result.y)) {
-          this.publish({ notice: POINT_INVALID_NOTICE });
-
-          return;
-        }
-
-        this.setParam(path, paramIndex, [result.x, result.y]);
-      },
-      (): void => {},
-    );
+    void path;
+    void paramIndex;
   }
 
   /**

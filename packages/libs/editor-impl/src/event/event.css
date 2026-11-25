@@ -1273,6 +1273,61 @@
   color: var(--editor-accent, #1677ff);
 }
 
+/* ==================== 地图选点棋盘格 ==================== */
+
+.eevent-map-point-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.eevent-map-point-board {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--editor-border, #d0d7de);
+  border-radius: 2px;
+  background-color: #fafafa;
+  background-image: repeating-conic-gradient(#e6e6e6 0% 25%, #fafafa 0% 50%);
+  background-size: calc(var(--eevent-map-point-cell-size, 24px) * 2) calc(var(--eevent-map-point-cell-size, 24px) * 2);
+  cursor: crosshair;
+  user-select: none;
+}
+
+.eevent-map-point-marker {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--editor-accent, #1677ff);
+  background: var(--editor-accent-soft, rgba(22, 119, 255, 0.28));
+  pointer-events: none;
+}
+
+.eevent-map-point-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-height: 120px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.eevent-map-point-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eevent-map-point-cell-label {
+  color: var(--editor-fg, #202124);
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 12px;
+}
+
 .eevent-icon-button {
   display: inline-flex;
   flex: 0 0 auto;

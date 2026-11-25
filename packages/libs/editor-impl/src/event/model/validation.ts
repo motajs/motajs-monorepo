@@ -161,19 +161,21 @@ export function validateEventParamColor(value: unknown): string | undefined {
 }
 
 /**
- * 校验一个地图点值是否是有限数元组（长度 2，或带第三项楼层 id 的字符串）
+ * 校验一个地图点值是否是坐标元组：长度 2 或 3，前两项必须是有限数，第三项存在时必须是非空字符串
  * @param value 待校验的点值
  * @returns 形状符合时为 true
  */
 function isMapPointValue(value: unknown): boolean {
   if (!Array.isArray(value) || (value.length !== 2 && value.length !== 3)) return false;
-  if (
-    !value.every((item: unknown, index: number) => (index < 2 ? typeof item === 'number' : typeof item === 'string'))
-  ) {
-    return false;
-  }
 
-  return typeof value[0] === 'number' && typeof value[1] === 'number';
+  const x = value[0];
+  const y = value[1];
+
+  if (typeof x !== 'number' || typeof y !== 'number') return false;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  if (value.length === 3) return typeof value[2] === 'string' && value[2].length > 0;
+
+  return true;
 }
 
 /**

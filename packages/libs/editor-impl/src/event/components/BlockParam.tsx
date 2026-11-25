@@ -25,12 +25,14 @@ import { validateEventParamColor } from '../model/validation';
 import {
   BlockParamKind,
   EventColorFormat,
+  EventMapPointValue,
   IBlockParamProps,
   ICheckboxParam,
   ICodeParam,
   IColorParam,
   IEventBlockParam,
   IEventBlockParamOption,
+  IEventMapPointDialogResult,
   IEventParamOptionsProvider,
   IEventParamOptionsRequest,
   IInputParam,
@@ -42,6 +44,7 @@ import {
   ISelectParam,
 } from '../types';
 import { BlockCodePopover } from './BlockCodePopover';
+import { EventMapPointDialog } from './EventMapPointDialog';
 import { EventMultiSelectDialog } from './EventMultiSelectDialog';
 import { EventOptionLabel, EventSelectDialog } from './EventSelectDialog';
 
@@ -812,41 +815,103 @@ function renderMultiSelectButtonText(loading: boolean, count: number): string {
 }
 
 /**
- * 地图单点 / 多点控件：只读显示当前值，双击请求选点；本期只用棋盘格占位，真实选点留给后续阶段
+ * 读取一个地图点值：只留前两项有限数，第三项楼层 id 本期不保留
+ * @param value 参数当前值
+ * @returns 点元组；不是长度至少 2 的有限数元组时为 undefined
+ */
+function readEventMapPoint(value: unknown): EventMapPointValue | undefined {
+  if (!Array.isArray(value) || value.length < 2) return undefined;
+
+  const x = value[0];
+  const y = value[1];
+
+  if (typeof x !== 'number' || typeof y !== 'number') return undefined;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+
+  return [x, y];
+}
+
+/**
+ * 读取多点参数的当前值：逐个校验，非法项丢弃
+ * @param value 参数当前值
+ * @returns 合法点元组数组
+ */
+function readEventMapPointList(value: unknown): readonly EventMapPointValue[] {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .map((item): EventMapPointValue | undefined => readEventMapPoint(item))
+    .filter((item): item is EventMapPointValue => item !== undefined);
+}
+
+/**
+ * 地图单点 / 多点控件：只读显示当前值，点击打开内建棋盘格对话框；本期不调用宿主选点能力
  * @param props 参数 props 与已收窄的参数
  * @returns 地图点控件
  */
 function PointControl(props: IPointControlProps): ReactElement {
-  const isMulti = isMultiPointParam(props.param);
-  let label = '(未设置)';
+  const multiple = isMultiPointParam(props.param);
+  const [open, setOpen] = useState(false);
+  const current = readEventMapPoint(props.value);
+  const list = multiple ? readEventMapPointList(props.value) : [];
+  const initialPoints: readonly EventMapPointValue[] = multiple ? list : current === undefined ? [] : [current];
+  const label = multiple
+    ? `${list.length} 个点`
+    : current === undefined
+      ? '(未设置)'
+      : `(${current[0]}, ${current[1]})`;
+  const kind = multiple ? 'multipoint' : 'point';
 
-  if (isMulti) {
-    const points = Array.isArray(props.value) ? props.value : [];
-    label = `${points.length} 个点`;
-  } else if (Array.isArray(props.value) && props.value.length >= 2) {
-    label = `(${String(props.value[0])}, ${String(props.value[1])})`;
-  }
+  // 打开内建对话框；单点与多点共用同一个组件，靠 multiple 区分提交形状
+  const openDialog = (): void => setOpen(true);
 
-  // 打开选点：未提供能力时什么也不做，界面不额外渲染按钮
-  const pick = (): void => {
-    props.onPickPoint?.(props.path, props.paramIndex);
+  // 确定：单点只写一个二元组，多点一次性写入元组数组；两者都不写第三项
+  const handleConfirm = (result: IEventMapPointDialogResult): void => {
+    setOpen(false);
+
+    if (multiple) {
+      const points = result.points ?? [];
+
+      props.onChange(points.map((point): EventMapPointValue => [point[0], point[1]]));
+
+      return;
+    }
+
+    const first = result.points?.[0];
+
+    if (first === undefined) return;
+
+    props.onChange([first[0], first[1]]);
   };
 
   return (
-    <input
-      type="text"
-      readOnly
-      className="eevent-param-input eevent-text-selectable"
-      title={props.onPickPoint === undefined ? '宿主未提供选点能力。' : label}
-      value={label}
-      onDoubleClick={pick}
-      onKeyDown={(event): void => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
+    <>
+      <input
+        type="text"
+        readOnly
+        className="eevent-param-input eevent-text-selectable"
+        title={label}
+        value={label}
+        data-test-id={`event-param-${kind}-${props.path}-${props.paramIndex}`}
+        onClick={openDialog}
+        onKeyDown={(event): void => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
 
-        event.preventDefault();
-        pick();
-      }}
-    />
+          event.preventDefault();
+          openDialog();
+        }}
+      />
+      {open ? (
+        <EventMapPointDialog
+          open
+          title="选择坐标"
+          multiple={multiple}
+          points={initialPoints}
+          onConfirm={handleConfirm}
+          onCancel={(): void => setOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }
 

@@ -14,6 +14,7 @@ export * from './EventDeleteDialog';
 export * from './EventEditorView';
 export * from './EventList';
 export * from './EventListItem';
+export * from './EventMapPointDialog';
 export * from './EventMultiSelectDialog';
 export * from './EventPanelView';
 export * from './EventRealTextView';
