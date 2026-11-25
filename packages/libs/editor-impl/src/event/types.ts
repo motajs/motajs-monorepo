@@ -258,6 +258,21 @@ export interface IEventVisualTree {
   readonly rootSlot: IEventVisualSlot;
 }
 
+/** 路径到行下标的查找表：行号列、范围选择与插入锚点靠它查表，避免每次渲染 O(N²) 扫描 */
+export type IEventRowIndexMap = ReadonlyMap<EventBlockPath, number>;
+
+/** 路径到子孙数的查找表：折叠提示「已折叠 N 个子块」直接查表，不递归统计 */
+export type IEventDescendantCountMap = ReadonlyMap<EventBlockPath, number>;
+
+export interface IEventTreeModel {
+  /** 缓存的视觉树 */
+  readonly visual: IEventVisualTree;
+  /** 路径到行下标 */
+  readonly rowIndexByPath: IEventRowIndexMap;
+  /** 路径到子孙数 */
+  readonly descendantCountByPath: IEventDescendantCountMap;
+}
+
 export interface IEventExternalInsertState {
   /** 外部插入线相对树内容顶部的像素位置 */
   readonly top: number;
@@ -1413,6 +1428,8 @@ export interface IBlockNodeProps {
   readonly expanded: boolean;
   /** 折叠时被隐藏的子块数量 */
   readonly collapsedCount: number;
+  /** 路径到子孙数的缓存表；递归下传，子块据此查表而不再递归统计 */
+  readonly subtreeCounts?: IEventDescendantCountMap;
   /** 已折叠的行路径集合；递归下传，供更深层的子块自己判断展开态 */
   readonly collapsed?: ReadonlySet<string>;
   /** 该块是否选中 */
@@ -1620,6 +1637,8 @@ export interface IBlockTreeProps {
   readonly rows: readonly IEventFlattenedRow[];
   /** 注册表 schema 快照 */
   readonly schemas: readonly IEventBlockSchema[];
+  /** 外部注入的已缓存视觉模型；不传时组件按 rows 与 schemas 自建 */
+  readonly treeModel?: IEventTreeModel;
   /** 事件引用参数的候选事件列表 */
   readonly events?: readonly IEventMeta[];
 

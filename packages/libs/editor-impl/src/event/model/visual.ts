@@ -1,9 +1,11 @@
 import {
+  EventBlockPath,
   EventVisualCellKind,
   EventVisualNodeKind,
   IEventBlockNode,
   IEventBlockSchema,
   IEventFlattenedRow,
+  IEventTreeModel,
   IEventVisualBlock,
   IEventVisualBody,
   IEventVisualFlowCell,
@@ -232,4 +234,42 @@ export function buildEventVisualTree(
       depth: 0,
     },
   };
+}
+
+/**
+ * 一次把可见行编译成「视觉树 + 行下标表 + 子孙数表」：后两张表用一遍栈扫描得出，不再逐块扫描整表
+ * @param rows 当前中立树压平后的可见行
+ * @param schemas 注册表 schema 快照
+ * @returns 视觉树与两张查询表
+ */
+export function buildEventTreeModel(
+  rows: readonly IEventFlattenedRow[],
+  schemas: readonly IEventBlockSchema[],
+): IEventTreeModel {
+  const visual = buildEventVisualTree(rows, schemas);
+  const rowIndexByPath = new Map<EventBlockPath, number>();
+  const descendantCountByPath = new Map<EventBlockPath, number>();
+  const stack: { readonly index: number; readonly depth: number }[] = [];
+
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index];
+
+    rowIndexByPath.set(row.path, index);
+
+    while (stack.length > 0 && stack[stack.length - 1].depth >= row.depth) {
+      const frame = stack.pop()!;
+
+      descendantCountByPath.set(rows[frame.index].path, index - frame.index - 1);
+    }
+
+    stack.push({ index, depth: row.depth });
+  }
+
+  while (stack.length > 0) {
+    const frame = stack.pop()!;
+
+    descendantCountByPath.set(rows[frame.index].path, rows.length - frame.index - 1);
+  }
+
+  return { visual, rowIndexByPath, descendantCountByPath };
 }

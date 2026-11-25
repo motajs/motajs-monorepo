@@ -12,12 +12,7 @@ import {
   TextParam,
 } from '../params';
 import { IEventBlockNode, IEventBlockSchema } from '../types';
-import {
-  EVENT_TEST_SCHEMAS,
-  createIfBlock,
-  createLoopBlock,
-  createTextBlock,
-} from './fixtures';
+import { EVENT_TEST_SCHEMAS, createIfBlock, createLoopBlock, createTextBlock } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
 
@@ -46,11 +41,7 @@ function renderTree(
 describe('积木树渲染', () => {
   // 子块渲染在父块 body 里，缩进由嵌套结构表达
   it('子块按嵌套结构渲染', () => {
-    renderTree([
-      createIfBlock([createTextBlock('你好')]),
-      createTextBlock('根'),
-      { type: 'demo.unknown', params: [] },
-    ]);
+    renderTree([createIfBlock([createTextBlock('你好')]), createTextBlock('根'), { type: 'demo.unknown', params: [] }]);
 
     expect(screen.getByTestId('event-block-row-0').getAttribute('data-depth')).toBe('0');
     expect(within(screen.getByTestId('event-block-body-0-1')).getByTestId('event-block-row-0.0')).not.toBeNull();
@@ -337,5 +328,36 @@ describe('子块结构', () => {
 
     expect(slot.getAttribute('data-insert-parent')).toBe('');
     expect(slot.getAttribute('data-insert-index')).toBe('2');
+  });
+});
+
+describe('视觉模型缓存与路径表', () => {
+  // 多个根块时行下标与子孙数按表查询：折叠根块 0 的提示数量含它下面的全部后代行
+  it('多个根块时行下标与子孙数正确', () => {
+    renderTree([
+      createLoopBlock([createIfBlock([createTextBlock('深')])]),
+      createTextBlock('次'),
+      createTextBlock('尾'),
+    ]);
+
+    expect(screen.getByTestId('event-block-slot-root').getAttribute('data-insert-index')).toBe('3');
+
+    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+
+    // 循环体里是一个条件块 + 它自己的文本子块，共 2 行后代
+    expect(screen.getByText('已折叠 2 个子块')).not.toBeNull();
+  });
+
+  // 参数草稿变化（尚未提交）不重建视觉模型：输入框与其它行的 DOM 身份保持不变
+  it('参数草稿变化不重建视觉模型', () => {
+    renderTree([createTextBlock('A'), createTextBlock('B')]);
+
+    const input = screen.getByTestId('event-param-input-0-0');
+    const siblingRow = screen.getByTestId('event-block-row-1');
+
+    fireEvent.change(input, { target: { value: 'A2' } });
+
+    expect(screen.getByTestId('event-param-input-0-0')).toBe(input);
+    expect(screen.getByTestId('event-block-row-1')).toBe(siblingRow);
   });
 });

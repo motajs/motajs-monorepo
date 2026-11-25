@@ -1,4 +1,4 @@
-import { CSSProperties, Fragment, ReactElement, useRef } from 'react';
+import { CSSProperties, Fragment, memo, ReactElement, useRef } from 'react';
 import { resolveEventParamStorageIndex } from '../params';
 import { sanitizeEventBlockColor } from '../model/validation';
 import {
@@ -7,7 +7,6 @@ import {
   EventVisualCellKind,
   IBlockNodeProps,
   IEventBlockParam,
-  IEventVisualBlock,
   IEventVisualFlowCell,
   IEventVisualFlowLine,
 } from '../types';
@@ -53,23 +52,6 @@ function getStableRowKey(keys: WeakMap<object, string>, counter: IRowKeyCounter,
   keys.set(node, key);
 
   return key;
-}
-
-/**
- * 统计一段块子树里的块数量（含自己），供折叠提示换算子孙数
- * @param blocks 待统计的块
- * @returns 块总数
- */
-function countBlocks(blocks: readonly IEventVisualBlock[]): number {
-  let count = 0;
-
-  for (const block of blocks) {
-    count += 1;
-
-    for (const body of block.bodies) count += countBlocks(body.blocks);
-  }
-
-  return count;
 }
 
 /**
@@ -194,35 +176,34 @@ function renderBodyLine(
       onOpenSearch={props.onOpenSearch}
       onInsertAt={props.onInsertAt}
     >
-      {body.blocks.map(
-        (block): ReactElement => (
-          <BlockNode
-            key={getStableRowKey(keyMap, keyCounter, block.node)}
-            visual={block}
-            expanded={props.collapsed?.has(block.path) !== true}
-            collapsedCount={countBlocks([block]) - 1}
-            collapsed={props.collapsed}
-            selected={props.selectedPath === block.path}
-            selectedPath={props.selectedPath ?? null}
-            draggingPath={props.draggingPath ?? null}
-            dragging={props.draggingPath === block.path}
-            dragHintId={props.dragHintId}
-            events={props.events}
-            optionsProvider={props.optionsProvider}
-            pendingInsertType={props.pendingInsertType ?? null}
-            onParamChange={props.onParamChange}
-            onSelectRow={props.onSelectRow}
-            onToggleCollapse={props.onToggleCollapse}
-            onPickPoint={props.onPickPoint}
-            onPickAsset={props.onPickAsset}
-            onOpenSearch={props.onOpenSearch}
-            onInsertAt={props.onInsertAt}
-            onDeleteBlock={props.onDeleteBlock}
-            onDragHandlePointerDown={props.onDragHandlePointerDown}
-            onDragHandleKeyDown={props.onDragHandleKeyDown}
-          />
-        ),
-      )}
+      {body.blocks.map((block): ReactElement => (
+        <BlockNode
+          key={getStableRowKey(keyMap, keyCounter, block.node)}
+          visual={block}
+          expanded={props.collapsed?.has(block.path) !== true}
+          collapsedCount={props.subtreeCounts?.get(block.path) ?? 0}
+          subtreeCounts={props.subtreeCounts}
+          collapsed={props.collapsed}
+          selected={props.selectedPath === block.path}
+          selectedPath={props.selectedPath ?? null}
+          draggingPath={props.draggingPath ?? null}
+          dragging={props.draggingPath === block.path}
+          dragHintId={props.dragHintId}
+          events={props.events}
+          optionsProvider={props.optionsProvider}
+          pendingInsertType={props.pendingInsertType ?? null}
+          onParamChange={props.onParamChange}
+          onSelectRow={props.onSelectRow}
+          onToggleCollapse={props.onToggleCollapse}
+          onPickPoint={props.onPickPoint}
+          onPickAsset={props.onPickAsset}
+          onOpenSearch={props.onOpenSearch}
+          onInsertAt={props.onInsertAt}
+          onDeleteBlock={props.onDeleteBlock}
+          onDragHandlePointerDown={props.onDragHandlePointerDown}
+          onDragHandleKeyDown={props.onDragHandleKeyDown}
+        />
+      ))}
     </BlockBody>
   );
 }
@@ -242,7 +223,7 @@ interface IEventBlockValueSource {
  * @param props 视觉块、展开态、选中态与全部交互回调
  * @returns 块元素
  */
-export function BlockNode(props: IBlockNodeProps): ReactElement {
+export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactElement {
   const visual = props.visual;
   const node = visual.node;
   const path = visual.path;
@@ -381,9 +362,7 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
           {schema === null ? `未知积木：${node.type}` : schema.label}
         </div>
         <div className="eevent-block-params" data-test-id={`event-block-params-${path}`}>
-          {flowHead.map((line, lineIndex): ReactElement =>
-            renderParamLine(line, path, valueSource, props, lineIndex),
-          )}
+          {flowHead.map((line, lineIndex): ReactElement => renderParamLine(line, path, valueSource, props, lineIndex))}
         </div>
         <div className="eevent-block-tail">
           {schema === null ? (
@@ -461,4 +440,4 @@ export function BlockNode(props: IBlockNodeProps): ReactElement {
       {props.expanded && flowTailNodes.length > 0 ? <div className="eevent-block-flow">{flowTailNodes}</div> : null}
     </div>
   );
-}
+});

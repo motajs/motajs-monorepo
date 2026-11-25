@@ -1,8 +1,19 @@
 import { Button } from 'antd';
-import { Fragment, KeyboardEvent, PointerEvent, ReactElement, Ref, useEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  KeyboardEvent,
+  PointerEvent,
+  ReactElement,
+  Ref,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { EVENT_DELETE_ZONE_MARGIN, EVENT_INDENT_STEP } from '../constants';
 import {
-  buildEventVisualTree,
+  buildEventTreeModel,
   flattenEventTree,
   isEventSlotTargetValid,
   moveEventBlock,
@@ -19,6 +30,7 @@ import {
   IEventFlattenedRow,
   IEventSlotRect,
   IEventSlotTarget,
+  IEventTreeModel,
 } from '../types';
 import { BlockInsertRow } from './BlockInsertRow';
 import { BlockNode } from './BlockNode';
@@ -86,26 +98,6 @@ interface IEventDragTarget {
 interface IRowKeyCounter {
   /** 下一个待分配的序号 */
   next: number;
-}
-
-/**
- * 统计一行在完整 rows 里的子孙行数
- * @param rows 完整压平行
- * @param index 该行下标
- * @returns 子孙行数量
- */
-function countDescendants(rows: readonly IEventFlattenedRow[], index: number): number {
-  if (index < 0) return 0;
-
-  const depth = rows[index].depth;
-  let count = 0;
-
-  for (let cursor = index + 1; cursor < rows.length; cursor++) {
-    if (rows[cursor].depth <= depth) break;
-    count += 1;
-  }
-
-  return count;
 }
 
 /**
@@ -264,13 +256,27 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   const deleteBoundsRef = useRef<IEventDeleteZoneBounds | null>(null);
   /** 最新的叠加层上报回调；卸载清理经 ref 读取，避免把整个 props 塞进依赖数组 */
   const onDeleteOverlayChangeRef = useRef(props.onDeleteOverlayChange);
+  /** 最新 props：稳定的拖拽回调经它读取，避免把整份 props 塞进依赖数组 */
+  const propsRef = useRef(props);
+  /** 最新视觉模型：拖拽开始回调经它复用缓存产物，不再按需重算整棵树 */
+  const treeModelRef = useRef<IEventTreeModel | undefined>(undefined);
 
   useEffect((): void => {
     onDeleteOverlayChangeRef.current = props.onDeleteOverlayChange;
   }, [props.onDeleteOverlayChange]);
 
-  // 折叠只影响渲染：命中的行保留，子孙行暂时不渲染
-  const handleToggle = (path: string): void => {
+  // 视觉模型与两张查询表按 rows / schemas 缓存：选中、拖动等无关重渲染不会重建整棵树
+  const treeModel = useMemo((): IEventTreeModel => {
+    return props.treeModel ?? buildEventTreeModel(props.rows, props.schemas);
+  }, [props.treeModel, props.rows, props.schemas]);
+
+  useEffect((): void => {
+    propsRef.current = props;
+    treeModelRef.current = treeModel;
+  });
+
+  // 折叠只影响渲染：命中的行保留，子孙行暂时不渲染；引用稳定，块组件 memo 才不会整树重渲染
+  const handleToggle = useCallback((path: string): void => {
     setCollapsed((previous): ReadonlySet<string> => {
       const next = new Set(previous);
 
@@ -279,7 +285,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
       return next;
     });
-  };
+  }, []);
 
   // 自动滚动帧：拖动期间每帧检查指针是否贴近上下边缘，贴近则按纯函数给的增量滚动
   const runAutoScrollFrame = (): void => {
@@ -301,7 +307,12 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       setDrag((previous): IEventDragState | undefined => {
         if (previous === undefined || previous.cancelled) return previous;
 
-        const hit = resolveDragTarget(previous.rects, pointerY, resolveRootBlocks(props.rows), previous.fromPath);
+        const hit = resolveDragTarget(
+          previous.rects,
+          pointerY,
+          resolveRootBlocks(propsRef.current.rows),
+          previous.fromPath,
+        );
 
         return {
           ...previous,
@@ -356,26 +367,30 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     if (deleteOverlayRef.current === visible) return;
 
     deleteOverlayRef.current = visible;
-    props.onDeleteOverlayChange?.(visible);
+    onDeleteOverlayChangeRef.current?.(visible);
   };
 
   /**
    * 从拖拽手柄按下指针：仅手柄可发起，捕获指针并记录起点几何与全部槽位矩形
+   *
+   * 回调引用保持稳定，块组件才有机会跳过重渲染；最新 props 与视觉模型经 ref 读取。
    * @param event 指针按下事件
    * @param path 被拖动子树的根路径
    */
-  const handleDragHandlePointerDown = (event: PointerEvent<HTMLElement>, path: EventBlockPath): void => {
+  const handleDragHandlePointerDown = useCallback((event: PointerEvent<HTMLElement>, path: EventBlockPath): void => {
+    const current = propsRef.current;
+
     if (event.button !== 0) return;
-    if (props.onMoveBlockTo === undefined) return;
+    if (current.onMoveBlockTo === undefined) return;
 
     const container = treeRef.current;
-    const fromIndex = findRowIndex(props.rows, path);
+    const fromIndex = findRowIndex(current.rows, path);
 
     if (container === null || fromIndex < 0) return;
 
-    const visual = buildEventVisualTree(props.rows, props.schemas);
+    const visual = treeModelRef.current?.visual ?? buildEventTreeModel(current.rows, current.schemas).visual;
     const rects = collectSlotRects(container, visual);
-    const blocks = resolveRootBlocks(props.rows);
+    const blocks = resolveRootBlocks(current.rows);
     const rect = container.getBoundingClientRect();
     const pointerY = event.clientY - rect.top + container.scrollTop;
     const hit = resolveDragTarget(rects, pointerY, blocks, path);
@@ -388,21 +403,21 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       fromPath: path,
       rects,
       target: hit.target,
-      insertDepth: hit.target?.depth ?? props.rows[fromIndex].depth,
+      insertDepth: hit.target?.depth ?? current.rows[fromIndex].depth,
       insertTop: hit.rect?.top ?? 0,
       valid: hit.valid,
       cancelled: false,
     });
 
     // 删除区在拖拽一开始量一次：拖动过程中侧栏宽度不变，重测只会引入抖动
-    const getBounds = props.getDeleteZoneBounds;
+    const getBounds = current.getDeleteZoneBounds;
     const bounds = getBounds === undefined ? null : getBounds();
 
     deleteZoneEnabledRef.current = getBounds === undefined || bounds !== null;
     deleteBoundsRef.current = bounds;
     updateDeleteOverlay(deleteZoneEnabledRef.current);
     startAutoScroll();
-  };
+  }, []);
 
   /**
    * 拖动中：按同一原点换算指针位置，重算落点 / 让位下标 / 插入线位置
@@ -504,65 +519,68 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
    * @param event 键盘事件
    * @param path 被移动子树的根路径
    */
-  const handleDragHandleKeyDown = (event: KeyboardEvent<HTMLElement>, path: EventBlockPath): void => {
-    if (props.onMoveBlock === undefined) return;
+  const handleDragHandleKeyDown = useCallback((event: KeyboardEvent<HTMLElement>, path: EventBlockPath): void => {
+    const current = propsRef.current;
+    const rows = current.rows;
 
-    const fromIndex = findRowIndex(props.rows, path);
+    if (current.onMoveBlock === undefined) return;
+
+    const fromIndex = findRowIndex(rows, path);
 
     if (fromIndex < 0) return;
 
-    const row = props.rows[fromIndex];
+    const row = rows[fromIndex];
     const depth = row.depth;
     let toIndex = fromIndex;
     let toDepth = depth;
 
     if (event.key === 'ArrowUp') {
-      const prev = findPrevSiblingIndex(props.rows, fromIndex);
+      const prev = findPrevSiblingIndex(rows, fromIndex);
 
       if (prev < 0) return;
 
       toIndex = prev;
     } else if (event.key === 'ArrowDown') {
-      const next = findNextSiblingIndex(props.rows, fromIndex);
+      const next = findNextSiblingIndex(rows, fromIndex);
 
       if (next < 0) return;
 
-      toIndex = resolveSubtreeEnd(props.rows, next);
+      toIndex = resolveSubtreeEnd(rows, next);
     } else if (event.key === 'Home') {
       let first = fromIndex;
-      let prev = findPrevSiblingIndex(props.rows, first);
+      let prev = findPrevSiblingIndex(rows, first);
 
       while (prev >= 0) {
         first = prev;
-        prev = findPrevSiblingIndex(props.rows, first);
+        prev = findPrevSiblingIndex(rows, first);
       }
 
       toIndex = first;
     } else if (event.key === 'End') {
       let last = fromIndex;
-      let next = findNextSiblingIndex(props.rows, last);
+      let next = findNextSiblingIndex(rows, last);
 
       while (next >= 0) {
         last = next;
-        next = findNextSiblingIndex(props.rows, last);
+        next = findNextSiblingIndex(rows, last);
       }
 
-      toIndex = resolveSubtreeEnd(props.rows, last);
+      toIndex = resolveSubtreeEnd(rows, last);
     } else if (event.key === 'ArrowRight' && event.altKey) {
-      const prev = findPrevSiblingIndex(props.rows, fromIndex);
+      const prev = findPrevSiblingIndex(rows, fromIndex);
 
       if (prev < 0) return;
 
-      toIndex = resolveSubtreeEnd(props.rows, prev);
+      toIndex = resolveSubtreeEnd(rows, prev);
       toDepth = depth + 1;
     } else if (event.key === 'ArrowLeft' && event.altKey) {
       if (depth === 0 || row.parentPath === null) return;
 
-      const parentIndex = findRowIndex(props.rows, row.parentPath);
+      const parentIndex = findRowIndex(rows, row.parentPath);
 
       if (parentIndex < 0) return;
 
-      toIndex = resolveSubtreeEnd(props.rows, parentIndex);
+      toIndex = resolveSubtreeEnd(rows, parentIndex);
       toDepth = depth - 1;
     } else {
       return;
@@ -570,14 +588,14 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
     event.preventDefault();
 
-    const blocks = resolveRootBlocks(props.rows);
+    const blocks = resolveRootBlocks(rows);
     const moved = moveEventBlock(blocks, path, toIndex, toDepth);
     const movedRows = flattenEventTree(moved);
 
     if (moved === blocks) return;
-    if (movedRows.length !== props.rows.length) return;
+    if (movedRows.length !== rows.length) return;
 
-    props.onMoveBlock(path, toIndex, toDepth);
+    current.onMoveBlock(path, toIndex, toDepth);
 
     const movedIndex = movedRows.findIndex((candidate) => candidate.node === row.node);
     const movedEntry = movedRows[movedIndex];
@@ -585,16 +603,13 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     if (movedEntry === undefined) return;
 
     setAnnounce(`已移动到第 ${movedIndex + 1} 项，第 ${movedEntry.depth + 1} 级`);
-  };
+  }, []);
 
-  const visual = buildEventVisualTree(props.rows, props.schemas);
-  const pointerHandlers =
-    props.onMoveBlock === undefined && props.onMoveBlockTo === undefined
-      ? undefined
-      : {
-          onDragHandlePointerDown: handleDragHandlePointerDown,
-          onDragHandleKeyDown: handleDragHandleKeyDown,
-        };
+  const pointerHandlers = useMemo(() => {
+    if (props.onMoveBlock === undefined && props.onMoveBlockTo === undefined) return undefined;
+
+    return { onDragHandlePointerDown: handleDragHandlePointerDown, onDragHandleKeyDown: handleDragHandleKeyDown };
+  }, [props.onMoveBlock, props.onMoveBlockTo]);
 
   // 被拖行的路径只算一遍：递归下传给每一个块，子块据此判断自己是否正被拖动（40% 透明度靠它）
   const draggingPath: EventBlockPath | null = drag === undefined ? null : drag.fromPath;
@@ -672,41 +687,38 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
         </div>
       ) : (
         <Fragment>
-          {visual.roots.map((block): ReactElement => {
-            const index = findRowIndex(props.rows, block.path);
-
-            return (
-              <BlockNode
-                key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
-                visual={block}
-                expanded={!collapsed.has(block.path)}
-                collapsedCount={countDescendants(props.rows, index)}
-                selected={props.selectedPath === block.path}
-                selectedPath={props.selectedPath ?? null}
-                dragging={draggingPath === block.path}
-                draggingPath={draggingPath}
-                dragHintId={DRAG_HINT_ID}
-                events={props.events}
-                optionsProvider={props.optionsProvider}
-                pendingInsertType={props.pendingInsertType ?? null}
-                collapsed={collapsed}
-                onParamChange={props.onParamChange}
-                onSelectRow={props.onSelectRow}
-                onToggleCollapse={handleToggle}
-                onPickPoint={props.onPickPoint}
-                onPickAsset={props.onPickAsset}
-                onOpenSearch={props.onOpenSearch}
-                onInsertAt={props.onInsertAt}
-                onDeleteBlock={props.onDeleteBlock}
-                onDragHandlePointerDown={pointerHandlers?.onDragHandlePointerDown}
-                onDragHandleKeyDown={pointerHandlers?.onDragHandleKeyDown}
-              />
-            );
-          })}
+          {treeModel.visual.roots.map((block): ReactElement => (
+            <BlockNode
+              key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
+              visual={block}
+              expanded={!collapsed.has(block.path)}
+              collapsedCount={treeModel.descendantCountByPath.get(block.path) ?? 0}
+              subtreeCounts={treeModel.descendantCountByPath}
+              selected={props.selectedPath === block.path}
+              selectedPath={props.selectedPath ?? null}
+              dragging={draggingPath === block.path}
+              draggingPath={draggingPath}
+              dragHintId={DRAG_HINT_ID}
+              events={props.events}
+              optionsProvider={props.optionsProvider}
+              pendingInsertType={props.pendingInsertType ?? null}
+              collapsed={collapsed}
+              onParamChange={props.onParamChange}
+              onSelectRow={props.onSelectRow}
+              onToggleCollapse={handleToggle}
+              onPickPoint={props.onPickPoint}
+              onPickAsset={props.onPickAsset}
+              onOpenSearch={props.onOpenSearch}
+              onInsertAt={props.onInsertAt}
+              onDeleteBlock={props.onDeleteBlock}
+              onDragHandlePointerDown={pointerHandlers?.onDragHandlePointerDown}
+              onDragHandleKeyDown={pointerHandlers?.onDragHandleKeyDown}
+            />
+          ))}
         </Fragment>
       )}
       <BlockInsertRow
-        slot={visual.rootSlot}
+        slot={treeModel.visual.rootSlot}
         pendingType={props.pendingInsertType ?? null}
         onOpenSearch={props.onOpenSearch}
         onInsertPending={(slot): void => props.onInsertAt?.(props.pendingInsertType ?? '', slot)}

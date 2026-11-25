@@ -1,5 +1,5 @@
 import { Checkbox, ColorPicker, Segmented, Select } from 'antd';
-import { ReactElement, useEffect, useRef, useState } from 'react';
+import { memo, ReactElement, useEffect, useRef, useState } from 'react';
 import {
   EVENT_PARAM_DEFAULT_WIDTH,
   EVENT_PARAM_MAX_LINES_DEFAULT,
@@ -906,7 +906,7 @@ function isFillingParam(param: IEventBlockParam): boolean {
  * @param props 参数 props
  * @returns 参数片段
  */
-export function BlockParam(props: IBlockParamProps): ReactElement {
+export const BlockParam = memo(function BlockParam(props: IBlockParamProps): ReactElement {
   const filling = isFillingParam(props.param);
   const width = resolveControlWidth(readParamWidth(props.param), props.param.kind);
   const className = filling ? 'eevent-block-param eevent-param-fill' : 'eevent-block-param';
@@ -918,4 +918,4 @@ export function BlockParam(props: IBlockParamProps): ReactElement {
       </span>
     </span>
   );
-}
+});
