@@ -1,6 +1,9 @@
 import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockParam } from '../components/BlockParam';
+import { EventMapPointDialog } from '../components/EventMapPointDialog';
+import { EVENT_MAP_POINT_CELL_SIZE, EVENT_MAP_POINT_COLUMNS, EVENT_MAP_POINT_ROWS } from '../constants';
+import { resolveEventMapPointCell } from '../model/mapPoint';
 import { validateEventParamValue } from '../model/validation';
 import { MultiPointParam, PointParam } from '../params';
 import { IBlockParamProps } from '../types';
@@ -13,6 +16,30 @@ configure({ testIdAttribute: 'data-test-id' });
 afterEach((): void => {
   cleanup();
 });
+
+const BOARD_WIDTH = EVENT_MAP_POINT_COLUMNS * EVENT_MAP_POINT_CELL_SIZE;
+const BOARD_HEIGHT = EVENT_MAP_POINT_ROWS * EVENT_MAP_POINT_CELL_SIZE;
+
+/**
+ * 给棋盘格容器装一个固定矩形：jsdom 默认所有元素尺寸都是 0
+ */
+function mockBoardRect(): void {
+  const board = screen.getByTestId('event-map-point-board');
+
+  board.getBoundingClientRect = (): DOMRect => new DOMRect(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
+}
+
+/**
+ * 点击棋盘格上指定的格
+ * @param column 列下标
+ * @param row 行下标
+ */
+function clickCell(column: number, row: number): void {
+  fireEvent.click(screen.getByTestId('event-map-point-board'), {
+    clientX: column * EVENT_MAP_POINT_CELL_SIZE + EVENT_MAP_POINT_CELL_SIZE / 2,
+    clientY: row * EVENT_MAP_POINT_CELL_SIZE + EVENT_MAP_POINT_CELL_SIZE / 2,
+  });
+}
 
 /**
  * 造一份参数控件入参
@@ -80,5 +107,75 @@ describe('内建对话框入口', () => {
 
     expect(screen.getByTestId('event-map-point-board')).not.toBeNull();
     expect(multiPick).not.toHaveBeenCalled();
+  });
+});
+
+describe('棋盘格坐标换算', () => {
+  // 正常尺寸下按比例换算到格，落在格范围内
+  it('按容器尺寸换算格坐标', () => {
+    expect(resolveEventMapPointCell(0, 0, BOARD_WIDTH, BOARD_HEIGHT)).toEqual([0, 0]);
+    expect(resolveEventMapPointCell(30, 30, BOARD_WIDTH, BOARD_HEIGHT)).toEqual([1, 1]);
+    expect(resolveEventMapPointCell(BOARD_WIDTH - 1, BOARD_HEIGHT - 1, BOARD_WIDTH, BOARD_HEIGHT)).toEqual([
+      EVENT_MAP_POINT_COLUMNS - 1,
+      EVENT_MAP_POINT_ROWS - 1,
+    ]);
+  });
+
+  // 0 尺寸容器不做除法，直接返回 null
+  it('0 尺寸返回 null 且不产生 NaN', () => {
+    expect(resolveEventMapPointCell(10, 10, 0, BOARD_HEIGHT)).toBeNull();
+    expect(resolveEventMapPointCell(10, 10, BOARD_WIDTH, 0)).toBeNull();
+    expect(resolveEventMapPointCell(Number.NaN, 10, BOARD_WIDTH, BOARD_HEIGHT)).toBeNull();
+  });
+});
+
+describe('单点棋盘格对话框', () => {
+  // 点击某格得到预期坐标，并画出选中方框；确定后才提交
+  it('选点、显示高亮、确定提交', () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+
+    render(
+      <EventMapPointDialog
+        open
+        title="选择坐标"
+        multiple={false}
+        points={[]}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />,
+    );
+    mockBoardRect();
+    clickCell(1, 2);
+
+    expect(screen.getByTestId('event-map-point-marker-0')).not.toBeNull();
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('event-map-point-confirm'));
+
+    expect(onConfirm).toHaveBeenCalledWith({ points: [[1, 2]] });
+  });
+
+  // 取消路径不提交任何点集
+  it('取消不写', () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+
+    render(
+      <EventMapPointDialog
+        open
+        title="选择坐标"
+        multiple={false}
+        points={[[5, 6]]}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />,
+    );
+    mockBoardRect();
+    clickCell(1, 2);
+    fireEvent.click(screen.getByTestId('event-map-point-cancel'));
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });
