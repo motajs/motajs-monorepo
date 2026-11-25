@@ -484,7 +484,14 @@ describe('开发宿主事件面板：端到端', () => {
     await screen.findByTestId('event-block-tree');
 
     expect(screen.getByTestId('event-block-type-4').textContent).toContain('演示音乐');
-    expect(screen.getByTestId('event-param-multiselect-4-0')).not.toBeNull();
+
+    const open = await screen.findByTestId<HTMLButtonElement>('event-param-multiselect-open-4-0');
+
+    await waitFor((): void => {
+      expect(open.disabled).toBe(false);
+    });
+
+    fireEvent.click(open);
 
     const options = await screen.findAllByText('bgm-1（标题曲）', undefined, { timeout: 5000 });
 

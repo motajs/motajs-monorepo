@@ -405,4 +405,23 @@ describe('事件编辑器视觉契约', () => {
       expect(readRuleBody(selector)).not.toBe('');
     }
   });
+
+  // D-36 / T-06.2-07：事件编辑器根容器不可选中文字
+  it('.eevent-surface 让编辑器根不可选中文字', () => {
+    expect(readRuleBody('.eevent-surface')).toContain('user-select: none');
+  });
+
+  // D-36 / T-06.2-07：真实输入控件用白名单类恢复可选
+  it('.eevent-text-selectable 恢复输入控件可选', () => {
+    expect(readRuleBody('.eevent-text-selectable')).toContain('user-select: text');
+  });
+
+  // D-31 / T-06.2-06：颜色块半边修复——容器不再用 max-width + overflow 挤压文字
+  it('颜色块容器不再挤压色块与文字', () => {
+    const container = readRuleBody('.eevent-param-color');
+
+    expect(container).not.toMatch(/max-width:\s*100%/);
+    expect(container).not.toContain('overflow: hidden');
+    expect(readRuleBody('.eevent-param-color-text')).toContain('white-space: nowrap');
+  });
 });

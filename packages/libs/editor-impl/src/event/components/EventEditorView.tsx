@@ -556,7 +556,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
   return (
     <div
-      className="eevent-main"
+      className="eevent-main eevent-surface"
       data-test-id="event-main"
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}

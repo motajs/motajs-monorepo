@@ -435,3 +435,29 @@ describe('选择类参数', () => {
     expect(container.querySelector('.ant-select-disabled')).not.toBeNull();
   });
 });
+
+describe('user-select 白名单', () => {
+  // 真实输入控件带可选白名单类，恢复 user-select: text
+  it('单行输入、颜色与单选控件带可选白名单类', async () => {
+    const inputView = render(<BlockParam {...createProps(new InputParam({ defaultValue: '' }), 'x')} />);
+
+    expect(screen.getByRole('textbox').className).toContain('eevent-text-selectable');
+
+    inputView.unmount();
+
+    render(<BlockParam {...createProps(new ColorParam({ defaultValue: '#000000' }), '#000000')} />);
+
+    expect(screen.getByTestId('event-param-color-0-0').className).toContain('eevent-text-selectable');
+
+    cleanup();
+
+    const param = new SelectParam({ options: () => createOptionList(2), defaultValue: 'v0' });
+
+    render(<BlockParam {...createProps(param, 'v0')} />);
+    await waitFor((): void => {
+      expect(screen.getByTestId('event-param-select-0-0')).not.toBeNull();
+    });
+
+    expect(screen.getByTestId('event-param-select-0-0').className).toContain('eevent-text-selectable');
+  });
+});

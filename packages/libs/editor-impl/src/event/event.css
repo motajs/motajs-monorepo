@@ -24,6 +24,16 @@
   outline: none;
 }
 
+/* 事件编辑器根容器：默认不可选中文字，避免拖动 / 双击时误选积木、按钮与提示词。
+   真实输入控件（输入框 / 文本域 / 下拉 / 颜色输入）用 .eevent-text-selectable 恢复可选。 */
+.eevent-surface {
+  user-select: none;
+}
+
+.eevent-text-selectable {
+  user-select: text;
+}
+
 .eevent-body {
   display: flex;
   flex: 1 1 auto;
@@ -1111,19 +1121,21 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
+}
+
+/* 颜色块半边修复：色块 + 文本区不参与收缩，保证色块与格式文字完整显示 */
+.eevent-param-color-text {
+  flex: 0 0 auto;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .eevent-param-color .ant-color-picker-trigger {
-  max-width: 100%;
   min-width: 0;
 }
 
 .eevent-param-color .ant-color-picker-trigger-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
