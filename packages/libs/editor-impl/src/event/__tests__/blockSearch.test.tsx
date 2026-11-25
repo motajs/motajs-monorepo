@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockSearchPopover } from '../components/BlockSearchPopover';
 import { EVENT_BUILTIN_CATEGORIES } from '../constants';
 import {
+  collectEventSearchText,
   filterEventBlockSchemas,
   groupEventSearchItems,
   highlightEventSearchLabel,
@@ -10,7 +11,7 @@ import {
 } from '../model/search';
 import { flattenEventTree } from '../model/tree';
 import { EventSearchAnchorKind, IEventBlockNode, IEventBlockSchema } from '../types';
-import { TextParam } from '../params';
+import { InputParam, TextParam } from '../params';
 import { EVENT_TEST_SCHEMAS, createIfBlock, createTextBlock } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -58,6 +59,53 @@ describe('积木搜索过滤', () => {
     expect(filterEventBlockSchemas(schemas, '位移').map((schema) => schema.type)).toEqual(['pack.move']);
     expect(filterEventBlockSchemas(schemas, 'MOVE').map((schema) => schema.type)).toEqual(['pack.move']);
     expect(filterEventBlockSchemas(schemas, '停止条件').map((schema) => schema.type)).toEqual(['pack.stop']);
+  });
+
+  // 搜索目标包含块名、类型 id、关键字与固定文字参数；不包含可变参数的默认值 / 当前值
+  it('按固定文字参数匹配，不匹配可变参数默认值', () => {
+    const schema: IEventBlockSchema = {
+      type: 'pack.marker',
+      label: '标记',
+      params: [new TextParam('放入子块的内容可折叠'), new InputParam({ defaultValue: '我方' })],
+    };
+
+    expect(filterEventBlockSchemas([schema], '内容可折叠')).toHaveLength(1);
+    expect(filterEventBlockSchemas([schema], '标记')).toHaveLength(1);
+    expect(filterEventBlockSchemas([schema], 'pack.marker')).toHaveLength(1);
+    expect(filterEventBlockSchemas([schema], '我方')).toHaveLength(0);
+  });
+
+  // 折叠标记块：说明文字与名称都能命中
+  it('折叠标记块的说明文字与名称都能命中', () => {
+    const foldMarker: IEventBlockSchema = {
+      type: 'comment.foldMarker',
+      label: '折叠标记',
+      params: [
+        new TextParam('放入子块的内容可折叠'),
+        new TextParam('折叠标记名称'),
+        new InputParam({ defaultValue: '' }),
+      ],
+    };
+
+    expect(filterEventBlockSchemas([foldMarker], '折叠标记')).toEqual([foldMarker]);
+    expect(filterEventBlockSchemas([foldMarker], '放入子块')).toEqual([foldMarker]);
+  });
+
+  // 搜索目标是纯文本：只拼接定义里的字段，不读任何事件数据
+  it('收集搜索文本只包含定义里的名称与文字', () => {
+    const schema: IEventBlockSchema = {
+      type: 'pack.only',
+      label: '只读',
+      keywords: ['readonly'],
+      params: [new TextParam('固定说明'), new InputParam({ defaultValue: '运行时值' })],
+    };
+    const text = collectEventSearchText(schema);
+
+    expect(text).toContain('只读');
+    expect(text).toContain('pack.only');
+    expect(text).toContain('readonly');
+    expect(text).toContain('固定说明');
+    expect(text).not.toContain('运行时值');
   });
 });
 

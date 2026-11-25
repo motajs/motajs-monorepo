@@ -36,17 +36,32 @@ interface IEventInsertLocation {
 const EVENT_SEARCH_OTHER_CATEGORY = '其他';
 
 /**
+ * 收集一个块定义的搜索目标：块名 + 类型 id + 关键字 + 定义里的固定文字参数
+ *
+ * 只看定义，不看事件数据；可变输入类参数的当前值 / 默认值都不参与匹配。
+ * @param schema 积木说明书
+ * @returns 小写化后用空格拼接的搜索文本
+ */
+export function collectEventSearchText(schema: IEventBlockSchema): string {
+  const parts: string[] = [schema.label, schema.type];
+
+  for (const keyword of schema.keywords ?? []) parts.push(keyword);
+
+  for (const param of schema.params ?? []) {
+    if (isTextParam(param)) parts.push(param.text);
+  }
+
+  return parts.join(' ').toLowerCase();
+}
+
+/**
  * 判断 schema 是否命中查询串：名称 / 类型 id / 关键字 / 文字参数任一包含即可
  * @param schema 积木说明书
  * @param needle 已转小写的查询串
  * @returns 命中时为 true
  */
 function matchesQuery(schema: IEventBlockSchema, needle: string): boolean {
-  if (schema.label.toLowerCase().includes(needle)) return true;
-  if (schema.type.toLowerCase().includes(needle)) return true;
-  if ((schema.keywords ?? []).some((keyword) => keyword.toLowerCase().includes(needle))) return true;
-
-  return (schema.params ?? []).some((param) => isTextParam(param) && param.text.toLowerCase().includes(needle));
+  return collectEventSearchText(schema).includes(needle);
 }
 
 /**

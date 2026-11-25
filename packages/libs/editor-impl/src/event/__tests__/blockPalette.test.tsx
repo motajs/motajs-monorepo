@@ -447,6 +447,37 @@ describe('调色板分组与搜索', () => {
     expect(screen.getByTestId('event-palette-empty').textContent).toBe('没有匹配的积木。');
   });
 
+  // 固定文字参数也能在调色板里命中块（条件块的「那么」）
+  it('搜索命中块定义里的固定文字参数', () => {
+    renderPalette();
+
+    fireEvent.change(screen.getByTestId('event-palette-search'), { target: { value: '那么' } });
+
+    expect(screen.queryByTestId('event-palette-item-control.if')).not.toBeNull();
+    expect(screen.queryByTestId('event-palette-item-data.text')).toBeNull();
+  });
+
+  // 两种显示模式共用同一套匹配与分组：结果项完全一致
+  it('两种显示模式下搜索结果一致', () => {
+    const first = renderPalette(PALETTE_SCHEMAS, (): void => {}, EventPaletteDisplayMode.Full);
+
+    fireEvent.change(screen.getByTestId('event-palette-search'), { target: { value: '文本' } });
+
+    const fullItems = screen
+      .getAllByTestId(/^event-palette-item-/)
+      .map((element): string | null => element.getAttribute('data-test-id'));
+
+    first.unmount();
+    renderPalette(PALETTE_SCHEMAS, (): void => {}, EventPaletteDisplayMode.NameOnly);
+    fireEvent.change(screen.getByTestId('event-palette-search'), { target: { value: '文本' } });
+
+    const nameItems = screen
+      .getAllByTestId(/^event-palette-item-/)
+      .map((element): string | null => element.getAttribute('data-test-id'));
+
+    expect(nameItems).toEqual(fullItems);
+  });
+
   // Enter / Space 等价于点击
   it('键盘 Enter 与 Space 等价于点选积木', () => {
     const onPick = vi.fn();
