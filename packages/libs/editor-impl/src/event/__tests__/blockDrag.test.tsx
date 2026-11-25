@@ -91,7 +91,7 @@ function makeDomRect(top: number, bottom: number): DOMRect {
  * @param layout 行路径与高度
  * @param slots 槽位元素的 data-test-id 与上下沿；未列出的槽位贴在最后一行之后
  */
-function stubRects(layout: readonly IRowLayout[], slots: readonly ISlotLayout[] = []): void {
+function stubRects(layout: readonly IRowLayout[], slots: readonly ISlotLayout[] = []): ReturnType<typeof vi.spyOn> {
   const indexByPath = new Map<string, number>(layout.map((row, index) => [row.path, index]));
   const tops: number[] = [];
   const slotTops = new Map<string, number>();
@@ -112,7 +112,9 @@ function stubRects(layout: readonly IRowLayout[], slots: readonly ISlotLayout[] 
 
   const containerBottom = Math.max(rowsEnd + 8, ...slots.map((slot) => slot.bottom + 8));
 
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
+  return vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ): DOMRect {
     const testId = this.getAttribute('data-test-id') ?? '';
 
     if (testId === 'event-block-tree') return makeDomRect(0, containerBottom);
@@ -206,10 +208,7 @@ describe('拖拽几何纯函数', () => {
 
   // 把父块拖进自己的子树 → 非法
   it('拖进自身子树时落点非法', () => {
-    const rows = flattenEventTree([
-      { type: 'control.if', params: ['', [textBlock('x')], []] },
-      textBlock('y'),
-    ]);
+    const rows = flattenEventTree([{ type: 'control.if', params: ['', [textBlock('x')], []] }, textBlock('y')]);
     const target = computeEventDropTarget(rows, [24, 24, 24], 24, 24, 0, '0');
 
     expect(target.index).toBe(1);
@@ -417,10 +416,7 @@ describe('指针拖动', () => {
 
   // 非法落点：插入线根本不出现（不再变灰），松手不写模型
   it('非法落点不画线且松手不写模型', () => {
-    const rows = flattenEventTree([
-      { type: 'control.if', params: ['', [textBlock('x')], []] },
-      textBlock('y'),
-    ]);
+    const rows = flattenEventTree([{ type: 'control.if', params: ['', [textBlock('x')], []] }, textBlock('y')]);
     const onMoveBlock = vi.fn();
     const onMoveBlockTo = vi.fn();
     const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
@@ -1099,13 +1095,77 @@ describe('指针拖动', () => {
   });
 });
 
+describe('拖动轻量更新', () => {
+  // 拖动过程中不重测全部槽位矩形：拖动开始量一次后，每次指针移动只量容器一次
+  it('拖动过程中不逐帧重测全部槽位矩形', () => {
+    const rows = flattenEventTree([loopBlock([textBlock('A'), textBlock('B'), textBlock('C')])]);
+    const rectSpy = stubRects([
+      { path: '0', height: 24 },
+      { path: '0.0', height: 24 },
+      { path: '0.1', height: 24 },
+      { path: '0.2', height: 24 },
+    ]);
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0.0');
+
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={vi.fn()}
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 40, clientX: 0, pointerId: 1 });
+
+    const afterDown = rectSpy.mock.calls.length;
+
+    fireEvent.pointerMove(handle(), { clientY: 70, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 84, clientX: 0, pointerId: 1 });
+
+    const afterMoves = rectSpy.mock.calls.length;
+
+    // 两次移动只应各量容器一次；逐帧全量重测会按行 / 槽位数量级增长到 8 次以上
+    expect(afterMoves - afterDown).toBeLessThanOrEqual(4);
+  });
+
+  // 拖动中邻居行保持同一 DOM 节点，不重建整棵树
+  it('拖动中邻居行不重建', () => {
+    const rows = flattenEventTree([loopBlock([textBlock('A'), textBlock('B'), textBlock('C')])]);
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0.0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '0.0', height: 24 },
+      { path: '0.1', height: 24 },
+      { path: '0.2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={vi.fn()}
+      />,
+    );
+
+    const sibling = screen.getByTestId('event-block-row-0.1');
+    const root = screen.getByTestId('event-block-row-0');
+
+    fireEvent.pointerDown(handle(), { clientY: 40, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle(), { clientY: 84, clientX: 0, pointerId: 1 });
+
+    expect(screen.getByTestId('event-block-row-0.1')).toBe(sibling);
+    expect(screen.getByTestId('event-block-row-0')).toBe(root);
+    expect(screen.getByTestId('event-block-insert')).not.toBeNull();
+  });
+});
+
 /** 键盘重排用的树：一个带子块的条件块 + 两个顺序文本块 */
 function keyboardBlocks(): readonly IEventBlockNode[] {
-  return [
-    { type: 'control.if', params: ['', [textBlock('x')], []] },
-    textBlock('B'),
-    textBlock('C'),
-  ];
+  return [{ type: 'control.if', params: ['', [textBlock('x')], []] }, textBlock('B'), textBlock('C')];
 }
 
 /**
@@ -1373,5 +1433,53 @@ describe('真实面板拖动', () => {
     expect(parsed.blocks).toHaveLength(1);
     expect((parsed.blocks[0].params[2] as readonly IEventBlockNode[]).map((block) => block.params[0])).toEqual(['A']);
     expect(parsed.blocks[0].params[1] as readonly IEventBlockNode[]).toHaveLength(0);
+  });
+
+  // 调色板拖拽只在按下时量一次矩形：拖动过程中只换算指针坐标，不重新 querySelectorAll 全量测量
+  it('调色板拖拽拖动中不重测矩形', async () => {
+    const registry = new BlockRegistry();
+
+    registry.registerPack({ id: 'test', version: 1, blocks: EVENT_TEST_SCHEMAS });
+
+    const initial = { version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks: threeTextBlocks() };
+    const port = createFakeEventSetPort([{ id: 'custom-4', trigger: 'on-enter', data: initial }]);
+    const type = createEventPanelType({ registry, eventSet: port, translator: createFakeTranslator() });
+    const created = type.create({
+      context: createFakeContext(),
+      instanceId: 'panel-4',
+      openParam: { target: { eventId: 'custom-4' } },
+    });
+
+    if (!(created instanceof EventPanel)) throw new Error('事件面板工厂未返回 EventPanel');
+
+    const panel = created;
+
+    await panel.initialize();
+
+    const rectSpy = stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+
+    render(createElement(panel.render()));
+
+    // 切到积木调色板视图，让拖拽源出现
+    fireEvent.click(screen.getByTestId('event-activity-toggle-palette'));
+
+    fireEvent.pointerDown(screen.getByTestId('event-palette-item-data.text'), {
+      clientY: 40,
+      clientX: 10,
+      pointerId: 1,
+    });
+
+    const afterDown = rectSpy.mock.calls.length;
+
+    fireEvent.pointerMove(screen.getByTestId('event-main'), { clientY: 80, clientX: 300, pointerId: 1 });
+
+    const afterMove = rectSpy.mock.calls.length;
+
+    // 一次移动只做容器坐标换算；若逐帧全量测量，调用数会按槽位与行数量增长
+    expect(afterMove - afterDown).toBeLessThanOrEqual(4);
   });
 });

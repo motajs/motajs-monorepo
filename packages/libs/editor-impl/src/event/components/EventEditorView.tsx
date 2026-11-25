@@ -420,7 +420,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
     pointerClientXRef.current = event.clientX;
     pointerClientYRef.current = event.clientY;
-    refreshSlotRects();
+    // 槽位矩形在拖动开始时已量一次（内容坐标，滚动不改变它），拖动过程中不重测
     applyDrag({ ...drag, target: resolveTarget(event.clientX, event.clientY) });
   };
 
