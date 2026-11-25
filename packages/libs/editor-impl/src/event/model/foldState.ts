@@ -5,7 +5,7 @@ import { EventBlockPath, IEventBlockNode, IEventFlattenedRow, IEventFoldState } 
 // 本文件不读文件、不碰 React / 宿主，也不含模块级可变状态。
 
 /** 不允许作为事件 id 的危险键 */
-const EVENT_FOLD_FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
+const EVENT_FOLD_FORBIDDEN_KEYS: readonly string[] = Object.freeze(['__proto__', 'constructor', 'prototype']);
 
 /**
  * 判断一个值是否为普通对象（非 null、非数组）
@@ -57,7 +57,7 @@ export function normalizeEventFoldState(raw: unknown): IEventFoldState {
   for (const eventId of Object.keys(raw)) {
     if (eventCount >= EVENT_FOLD_MAX_EVENTS) break;
     if (eventId.length === 0) continue;
-    if (EVENT_FOLD_FORBIDDEN_KEYS.has(eventId)) continue;
+    if (EVENT_FOLD_FORBIDDEN_KEYS.includes(eventId)) continue;
 
     const paths = normalizePaths(raw[eventId]);
 
@@ -126,7 +126,7 @@ export function serializeEventFoldState(state: IEventFoldState): string {
   const result: Record<string, readonly EventBlockPath[]> = Object.create(null);
 
   for (const eventId of Object.keys(state)) {
-    if (EVENT_FOLD_FORBIDDEN_KEYS.has(eventId)) continue;
+    if (EVENT_FOLD_FORBIDDEN_KEYS.includes(eventId)) continue;
 
     const paths = state[eventId];
 
