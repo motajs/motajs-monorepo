@@ -1,8 +1,4 @@
-import {
-  EVENT_FOLD_MAX_EVENTS,
-  EVENT_FOLD_MAX_PATH_LENGTH,
-  EVENT_FOLD_MAX_PATHS_PER_EVENT,
-} from '../constants';
+import { EVENT_FOLD_MAX_EVENTS, EVENT_FOLD_MAX_PATH_LENGTH, EVENT_FOLD_MAX_PATHS_PER_EVENT } from '../constants';
 import { EventBlockPath, IEventBlockNode, IEventFlattenedRow, IEventFoldState } from '../types';
 
 // 折叠状态的纯函数：把文件内容按不可信输入归一化，按节点对象身份迁移路径，并按事件序列化。

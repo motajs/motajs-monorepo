@@ -22,7 +22,9 @@ configure({ testIdAttribute: 'data-test-id' });
 
 /** 调色板测试 schema：内置块去掉 demo.jsonPayload，再加一个「演示」分类的注入块 */
 const PALETTE_SCHEMAS: readonly IEventBlockSchema[] = Object.freeze([
-  ...EVENT_TEST_SCHEMAS.filter((schema): boolean => schema.type !== 'demo.jsonPayload' && schema.type !== 'demo.allParams'),
+  ...EVENT_TEST_SCHEMAS.filter(
+    (schema): boolean => schema.type !== 'demo.jsonPayload' && schema.type !== 'demo.allParams',
+  ),
   { type: 'demo.toggle', label: '演示开关', category: '演示', keywords: ['demo'] },
 ]);
 

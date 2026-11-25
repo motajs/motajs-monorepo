@@ -10,12 +10,7 @@ import {
 } from '../constants';
 import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
-import {
-  flattenEventTree,
-  normalizeEventFoldState,
-  remapEventFoldPaths,
-  serializeEventFoldState,
-} from '../model';
+import { flattenEventTree, normalizeEventFoldState, remapEventFoldPaths, serializeEventFoldState } from '../model';
 import { BlockRegistry } from '../registry';
 import {
   EventPanelStatus,
@@ -24,7 +19,13 @@ import {
   IEventPanelViewState,
   IEventSetRecord,
 } from '../types';
-import { createFakeEventSetPort, createFakeTranslator, createLoopBlock, createTextBlock, EVENT_TEST_SCHEMAS } from './fixtures';
+import {
+  createFakeEventSetPort,
+  createFakeTranslator,
+  createLoopBlock,
+  createTextBlock,
+  EVENT_TEST_SCHEMAS,
+} from './fixtures';
 
 // 折叠状态纯函数测试：坏输入归一、按对象身份迁移路径、只序列化折叠条目。
 
