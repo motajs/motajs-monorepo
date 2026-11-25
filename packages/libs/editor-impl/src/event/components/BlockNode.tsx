@@ -346,8 +346,8 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
           {hasChildren ? (
             <button
               type="button"
-              className="eevent-block-toggle"
-              data-test-id={`event-block-toggle-${path}`}
+              className="eevent-collapse-toggle"
+              data-test-id={`event-collapse-toggle-${path}`}
               aria-label={props.expanded ? '折叠子块' : '展开子块'}
               onClick={(event): void => {
                 event.stopPropagation();
@@ -392,7 +392,11 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
             </Fragment>
           ) : null}
           {hasChildren && !props.expanded ? (
-            <span className="eevent-block-collapsed" style={{ fontSize: 12, opacity: 0.65 }}>
+            <span
+              className="eevent-collapse-hint"
+              data-test-id={`event-collapse-hint-${path}`}
+              style={{ fontSize: 12, opacity: 0.65 }}
+            >
               已折叠 {props.collapsedCount} 个子块
             </span>
           ) : null}

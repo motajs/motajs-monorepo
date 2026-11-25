@@ -873,7 +873,7 @@
 }
 
 .eevent-block-drag:focus-visible,
-.eevent-block-toggle:focus-visible,
+.eevent-collapse-toggle:focus-visible,
 .eevent-block-delete:focus-visible,
 .eevent-block-add-child-button:focus-visible,
 .eevent-value-choose:focus-visible,
@@ -897,7 +897,7 @@
   pointer-events: none;
 }
 
-.eevent-block-toggle {
+.eevent-collapse-toggle {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -951,7 +951,7 @@
   color: var(--editor-danger, #cf1322);
 }
 
-.eevent-block-collapsed {
+.eevent-collapse-hint {
   color: var(--editor-muted, #656d76);
   font-size: 12px;
   line-height: 1.4;

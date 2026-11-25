@@ -1,6 +1,8 @@
 import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import { ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockTree } from '../components/BlockTree';
+import { createBuiltinEventPack } from '../registry';
 import { flattenEventTree } from '../model';
 import {
   CheckboxParam,
@@ -23,8 +25,50 @@ afterEach((): void => {
   cleanup();
 });
 
+interface IControlledTreeProps {
+  /** 根块 */
+  readonly blocks: readonly IEventBlockNode[];
+  /** 块定义 */
+  readonly schemas?: readonly IEventBlockSchema[];
+  /** 参数提交回调 */
+  readonly onParamChange?: (path: string, paramIndex: number, value: unknown) => void;
+  /** 折叠切换回调 */
+  readonly onToggleCollapse?: (path: string) => void;
+}
+
 /**
- * 渲染一棵积木树
+ * 受控积木树：测试侧持有折叠集合，与面板的实际用法一致
+ * @param props 根块、块定义与回调
+ * @returns 受控积木树元素
+ */
+function ControlledTree(props: IControlledTreeProps): ReactElement {
+  const [collapsedPaths, setCollapsedPaths] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const schemas = props.schemas ?? EVENT_TEST_SCHEMAS;
+  const onParamChange = props.onParamChange ?? vi.fn();
+
+  return (
+    <BlockTree
+      rows={flattenEventTree(props.blocks)}
+      schemas={schemas}
+      onParamChange={onParamChange}
+      collapsedPaths={collapsedPaths}
+      onToggleCollapse={(path): void => {
+        props.onToggleCollapse?.(path);
+        setCollapsedPaths((previous): ReadonlySet<string> => {
+          const next = new Set(previous);
+
+          if (next.has(path)) next.delete(path);
+          else next.add(path);
+
+          return next;
+        });
+      }}
+    />
+  );
+}
+
+/**
+ * 渲染一棵受控积木树
  * @param blocks 根块
  * @param schemas 块定义
  * @param onParamChange 参数提交回调
@@ -35,7 +79,7 @@ function renderTree(
   schemas: readonly IEventBlockSchema[] = EVENT_TEST_SCHEMAS,
   onParamChange: (path: string, paramIndex: number, value: unknown) => void = vi.fn(),
 ): ReturnType<typeof render> {
-  return render(<BlockTree rows={flattenEventTree(blocks)} schemas={schemas} onParamChange={onParamChange} />);
+  return render(<ControlledTree blocks={blocks} schemas={schemas} onParamChange={onParamChange} />);
 }
 
 describe('积木树渲染', () => {
@@ -78,14 +122,50 @@ describe('积木树渲染', () => {
 
     expect(screen.getByTestId('event-block-row-0.0')).not.toBeNull();
 
-    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+    fireEvent.click(screen.getByTestId('event-collapse-toggle-0'));
 
     expect(screen.queryByTestId('event-block-row-0.0')).toBeNull();
     expect(screen.getByText('已折叠 1 个子块')).not.toBeNull();
 
-    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+    fireEvent.click(screen.getByTestId('event-collapse-toggle-0'));
 
     expect(screen.getByTestId('event-block-row-0.0')).not.toBeNull();
+  });
+
+  // 无子块的块不显示折叠控件
+  it('无子块的块没有折叠控件', () => {
+    renderTree([createTextBlock('你好')]);
+
+    expect(screen.queryByTestId('event-collapse-toggle-0')).toBeNull();
+  });
+
+  // 折叠控件把切换意图上报给面板，而不是自己改数据
+  it('折叠切换上报给面板', () => {
+    const onToggleCollapse = vi.fn();
+
+    render(<ControlledTree blocks={[createLoopBlock([createTextBlock('a')])]} onToggleCollapse={onToggleCollapse} />);
+
+    fireEvent.click(screen.getByTestId('event-collapse-toggle-0'));
+
+    expect(onToggleCollapse).toHaveBeenCalledWith('0');
+  });
+
+  // 折叠标记块走普通块路径：正常渲染、有子块时可折叠、提示数字正确
+  it('折叠标记块按普通块折叠', () => {
+    const foldSchema = createBuiltinEventPack().blocks.find((schema): boolean => schema.type === 'comment.foldMarker');
+
+    expect(foldSchema).toBeDefined();
+
+    renderTree([{ type: 'comment.foldMarker', params: ['', [createTextBlock('内容')]] }], [foldSchema!]);
+
+    expect(screen.getByText('折叠标记')).not.toBeNull();
+    expect(screen.getByText('放入子块的内容可折叠')).not.toBeNull();
+    expect(screen.getByTestId('event-block-row-0.0')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('event-collapse-toggle-0'));
+
+    expect(screen.queryByTestId('event-block-row-0.0')).toBeNull();
+    expect(screen.getByTestId('event-collapse-hint-0').textContent).toContain('已折叠 1 个子块');
   });
 
   // 单行输入参数渲染当前值，回车提交带上完整参数下标
@@ -119,7 +199,7 @@ describe('积木树渲染', () => {
 
   // 空树显示引导与禁用的「添加积木」按钮
   it('空树显示引导与禁用按钮', () => {
-    render(<BlockTree rows={[]} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
+    render(<ControlledTree blocks={[]} schemas={EVENT_TEST_SCHEMAS} onParamChange={vi.fn()} />);
 
     expect(screen.getByTestId('event-block-tree-empty')).not.toBeNull();
     expect(screen.getByText('这个事件还没有积木')).not.toBeNull();
@@ -314,7 +394,7 @@ describe('子块结构', () => {
   it('折叠后 body 与插入行都不渲染', () => {
     renderTree([createIfBlock([createTextBlock('你好')])]);
 
-    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+    fireEvent.click(screen.getByTestId('event-collapse-toggle-0'));
 
     expect(screen.queryByTestId('event-block-body-0-1')).toBeNull();
     expect(screen.queryByTestId('event-block-add-child-0-1')).toBeNull();
@@ -342,7 +422,7 @@ describe('视觉模型缓存与路径表', () => {
 
     expect(screen.getByTestId('event-block-slot-root').getAttribute('data-insert-index')).toBe('3');
 
-    fireEvent.click(screen.getByTestId('event-block-toggle-0'));
+    fireEvent.click(screen.getByTestId('event-collapse-toggle-0'));
 
     // 循环体里是一个条件块 + 它自己的文本子块，共 2 行后代
     expect(screen.getByText('已折叠 2 个子块')).not.toBeNull();
