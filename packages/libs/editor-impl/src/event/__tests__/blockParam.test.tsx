@@ -290,6 +290,25 @@ describe('选择类参数', () => {
     expect(screen.queryByTestId('event-param-select-open-0-0')).toBeNull();
   });
 
+  // 下拉里输入列表外的值会出现「采用」候选，选中即提交原始输入
+  it('下拉可搜索并可采用列表外的值', async () => {
+    const param = new SelectParam({ options: () => createOptionList(2), defaultValue: 'v0' });
+    const onChange = vi.fn();
+
+    render(<BlockParam {...createProps(param, 'v0', onChange)} />);
+
+    const combobox = await screen.findByRole('combobox');
+
+    fireEvent.mouseDown(combobox);
+    fireEvent.change(combobox, { target: { value: 'zzz' } });
+
+    const adopt = await screen.findByText('使用「zzz」');
+
+    fireEvent.click(adopt);
+
+    expect(onChange).toHaveBeenCalledWith('zzz');
+  });
+
   // 选项超过阈值时块上只有入口按钮，点击打开对话框
   it('选项超过阈值时用入口按钮打开对话框', async () => {
     const param = new SelectParam({ options: () => createOptionList(21), defaultValue: 'v0' });

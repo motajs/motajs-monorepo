@@ -638,6 +638,7 @@ function SelectControl(props: ISelectControlProps): ReactElement {
     props.optionsProvider,
   );
   const [open, setOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
   const current = typeof props.value === 'string' ? props.value : undefined;
   const disabled = state.loading || state.options.length === 0;
   const currentOption = state.options.find((option): boolean => option.value === current);
@@ -647,6 +648,23 @@ function SelectControl(props: ISelectControlProps): ReactElement {
     searchLabel: option.label.toLowerCase(),
     searchValue: option.value.toLowerCase(),
   }));
+  const normalizedSearch = searchText.trim().toLowerCase();
+  const canAdopt =
+    normalizedSearch !== '' &&
+    !state.options.some(
+      (option): boolean =>
+        option.value.toLowerCase() === normalizedSearch || option.label.trim().toLowerCase() === normalizedSearch,
+    );
+
+  // 下拉里补一条「采用」候选：输入不在列表里时可直接选中它，把原始输入当作值
+  if (canAdopt) {
+    selectOptions.push({
+      value: searchText.trim(),
+      label: <span className="eevent-select-adopt">使用「{searchText.trim()}」</span>,
+      searchLabel: normalizedSearch,
+      searchValue: normalizedSearch,
+    });
+  }
 
   // 选项过多：块上只放一个入口按钮，点击打开专用对话框
   if (state.options.length > EVENT_PARAM_SELECT_DIALOG_THRESHOLD) {
@@ -706,6 +724,7 @@ function SelectControl(props: ISelectControlProps): ReactElement {
 
             return searchLabel.includes(text) || searchValue.includes(text);
           },
+          onSearch: (text): void => setSearchText(text),
         }}
         onChange={(next: string | undefined): void => props.onChange(next)}
       />
