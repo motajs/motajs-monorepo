@@ -7,12 +7,7 @@ import {
   EVENT_MAP_POINT_ROWS,
 } from '../constants';
 import { resolveEventMapPointCell } from '../model/mapPoint';
-import {
-  EventMapPointListValue,
-  EventMapPointValue,
-  IEventMapPointDialogProps,
-  IEventMapPointDialogResult,
-} from '../types';
+import { EventMapPointValue, IEventMapPointDialogProps, IEventMapPointDialogResult } from '../types';
 
 // 地图选点棋盘格对话框：用一张 CSS 渐变铺出的棋盘格代替真实地图，零新依赖。
 // 单点 / 多点共用同一个组件：multiple 决定点击是替换还是追加；取消不写，确定才把点集交给调用方。
