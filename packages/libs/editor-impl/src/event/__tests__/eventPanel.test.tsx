@@ -1,7 +1,7 @@
 import { IEditorPanelContext } from '@motajs/editor-core';
 import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, ReactElement, useState } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventToolbar } from '../components/EventToolbar';
 import { EventList } from '../components/EventList';
 import { EventSideBar } from '../components/EventSideBar';
@@ -362,6 +362,28 @@ describe('保存', () => {
     expect(harness.panel['store'].state.dirty).toBe(false);
     expect(harness.panel['store'].state.notice).toBe('已保存');
     expect(screen.queryByTestId('event-unsaved')).toBeNull();
+  });
+
+  // 参数改回原值：布尔脏标记会先置位，但保存时的精确比对判定为不脏，因此不写盘
+  it('改回原值后保存判定为不脏', async () => {
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('data.variable', 'name', '')])],
+    });
+
+    await start(harness);
+    harness.panel.setParam('0', 0, 'hero');
+    harness.panel.setParam('0', 0, '');
+
+    const write = vi.spyOn(harness.port, 'write');
+
+    await act(async (): Promise<void> => {
+      const saved = await harness.panel.save();
+
+      expect(saved).toBe(true);
+    });
+
+    expect(write).not.toHaveBeenCalled();
+    expect(harness.panel['store'].state.dirty).toBe(false);
   });
 
   // 保存失败：保留脏状态，通知行给出原因且提示修改仍保留

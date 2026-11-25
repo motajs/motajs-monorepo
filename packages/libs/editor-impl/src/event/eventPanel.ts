@@ -33,8 +33,10 @@ import {
   EventUndoType,
   EventViewMode,
   IEventBarrierData,
+  IEventBlockNode,
   IEventCatalog,
   IEventEditorCapabilities,
+  IEventFlattenedRow,
   IEventMeta,
   IEventPanelTarget,
   IEventPanelViewState,
@@ -237,6 +239,9 @@ export class EventPanel implements IEditorPanel {
   /** 是否正在保存 */
   private saving: boolean = false;
 
+  /** 布尔脏标记：编辑提交只置位，精确比对只在保存 / 切换 / 关闭询问 / 撤销 / 进入中立视图时执行 */
+  private dirtyMarked: boolean = false;
+
   /** 关闭三态弹窗的结算函数；弹窗未打开时 undefined */
   private closeDialogResolve?: (choice: PanelCloseChoice) => void;
 
@@ -384,7 +389,41 @@ export class EventPanel implements IEditorPanel {
    * @param changes 要覆盖的字段
    */
   private publish(changes: Partial<IEventPanelViewState>): void {
+    if (changes.dirty !== undefined) this.dirtyMarked = changes.dirty;
+
     this.store.setState({ ...this.store.state, ...changes });
+  }
+
+  /**
+   * 置布尔脏标记：不摊平整树、不序列化、不调用 `EventPanel.isDirty`
+   *
+   * 提交路径只调它，把「可能不脏」的判断推迟到保存 / 切换 / 关闭询问 / 撤销 / 进入中立视图时的精确比对。
+   */
+  private markDirty(): void {
+    this.dirtyMarked = true;
+  }
+
+  /**
+   * 只在行数组里替换命中那一行的节点，其余行对象原样复用（只用于参数提交这种非结构变化）
+   * @param rows 当前可见行
+   * @param path 被修改的行路径
+   * @param node 该行更新后的中立节点
+   * @returns 新的行数组；路径不在行数组里时返回原数组
+   */
+  private patchRowNode(
+    rows: readonly IEventFlattenedRow[],
+    path: EventBlockPath,
+    node: IEventBlockNode,
+  ): readonly IEventFlattenedRow[] {
+    const index = rows.findIndex((row) => row.path === path);
+
+    if (index < 0) return rows;
+
+    const next = rows.slice();
+
+    next[index] = { ...rows[index], node };
+
+    return next;
   }
 
   /**
@@ -891,7 +930,11 @@ export class EventPanel implements IEditorPanel {
       return false;
     }
 
-    if (!this.isDirty()) return true;
+    if (!this.isDirty()) {
+      this.publish({ dirty: false });
+
+      return true;
+    }
 
     const result = this.capabilities.translator.toReal(neutral);
 
@@ -932,15 +975,22 @@ export class EventPanel implements IEditorPanel {
     if (neutral.trigger === trigger) return;
 
     const next: INeutralEvent = { version: neutral.version, trigger, blocks: neutral.blocks };
-    const serialized = trySerializeNeutralEvent(next);
 
     this.neutral = next;
+    this.markDirty();
 
-    if (serialized === null) {
-      this.publish({ trigger, dirty: true, notice: SERIALIZE_FAILURE_NOTICE });
+    // 积木视图只置脏标记；只有停在中立文本视图时才需要把草稿同步成新触发器（低频文本视图路径）
+    if (this.store.state.viewMode === EventViewMode.Neutral) {
+      const serialized = trySerializeNeutralEvent(next);
+
+      if (serialized === null) {
+        this.publish({ trigger, dirty: true, notice: SERIALIZE_FAILURE_NOTICE });
+      } else {
+        this.textBaseline = serialized;
+        this.publish({ trigger, dirty: true, textDraft: serialized, textError: null });
+      }
     } else {
-      this.textBaseline = serialized;
-      this.publish({ trigger, dirty: this.computeDirty(serialized), textDraft: serialized, textError: null });
+      this.publish({ trigger, dirty: true });
     }
 
     const data: IEventTriggerUndoData = { eventId, before: neutral.trigger, after: trigger };
@@ -1174,7 +1224,10 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * 提交一个参数：完整参数下标先换算成数据下标，再产出新树并重算行与脏状态，不碰基线
+   * 提交一个参数：完整参数下标先换算成数据下标，只改内存树并置脏标记，不摊平整树、不序列化
+   *
+   * 参数提交不是结构变化，行数组只在命中行上替换节点、其余行对象原样复用；
+   * 精确比对推迟到保存 / 切换 / 关闭询问 / 撤销 / 进入中立视图。
    * @param path 行路径
    * @param paramIndex 参数在块定义 params 数组中的下标（含不变参数）
    * @param value 新参数值
@@ -1198,9 +1251,12 @@ export class EventPanel implements IEditorPanel {
     if (blocks === neutral.blocks) return;
 
     const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const nextNode = findEventBlock(blocks, path);
+    const rows = nextNode === null ? this.store.state.rows : this.patchRowNode(this.store.state.rows, path, nextNode);
 
     this.neutral = next;
-    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+    this.markDirty();
+    this.publish({ rows, trigger: next.trigger, dirty: true });
     this.recordEdit(EventUndoType.Param, neutral, next);
   }
 
@@ -1224,7 +1280,8 @@ export class EventPanel implements IEditorPanel {
     const nextRows = flattenEventTree(next.blocks);
 
     this.neutral = next;
-    this.publish({ rows: nextRows, trigger: next.trigger, dirty: this.isDirty() });
+    this.markDirty();
+    this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
 
     const selected = this.store.state.selectedPath;
 
@@ -1257,7 +1314,8 @@ export class EventPanel implements IEditorPanel {
     const nextRows = flattenEventTree(next.blocks);
 
     this.neutral = next;
-    this.publish({ rows: nextRows, trigger: next.trigger, dirty: this.isDirty() });
+    this.markDirty();
+    this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
 
     const selected = this.store.state.selectedPath;
 
@@ -1409,10 +1467,11 @@ export class EventPanel implements IEditorPanel {
     const inserted = nextRows.find((row) => row.node === node);
 
     this.neutral = next;
+    this.markDirty();
     this.publish({
       rows: nextRows,
       trigger: next.trigger,
-      dirty: this.isDirty(),
+      dirty: true,
       search: { open: false, query: '', groups: [], anchor: null },
     });
     this.recordEdit(EventUndoType.Insert, neutral, next);
@@ -1444,7 +1503,8 @@ export class EventPanel implements IEditorPanel {
     const inserted = nextRows.find((row) => row.node === node);
 
     this.neutral = next;
-    this.publish({ rows: nextRows, trigger: next.trigger, dirty: this.isDirty() });
+    this.markDirty();
+    this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
     this.recordEdit(EventUndoType.Insert, neutral, next);
 
     if (inserted !== undefined) this.selectRow(inserted.path);
@@ -1467,7 +1527,8 @@ export class EventPanel implements IEditorPanel {
     const selected = this.store.state.selectedPath;
 
     this.neutral = next;
-    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: this.isDirty() });
+    this.markDirty();
+    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: true });
 
     if (selected !== null && (selected === path || selected.startsWith(`${path}.`))) {
       this.selectRow(null);
