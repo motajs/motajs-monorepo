@@ -2,6 +2,7 @@ import { Button } from 'antd';
 import {
   Fragment,
   KeyboardEvent,
+  MouseEvent,
   PointerEvent,
   ReactElement,
   Ref,
@@ -274,7 +275,10 @@ function resolveDragTarget(
   pointerY: number,
   blocks: readonly IEventBlockNode[],
   fromPath: EventBlockPath,
+  insertDisabled: boolean,
 ): IEventDragTarget {
+  if (insertDisabled) return { target: null, rect: undefined, valid: false };
+
   const target = resolveEventSlotDropTarget(rects, pointerY);
 
   if (target === null) return { target: null, rect: undefined, valid: false };
@@ -355,6 +359,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   const [drag, setDrag] = useState<IEventDragState | undefined>(undefined);
   const [rowGesture, setRowGesture] = useState<IRowGestureState | undefined>(undefined);
   const rowGesturePathRef = useRef<EventBlockPath | null>(null);
+  const suppressClickRef = useRef(false);
   const [announce, setAnnounce] = useState('');
   const treeRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
@@ -420,6 +425,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           pointerY,
           resolveRootBlocks(propsRef.current.rows),
           previous.fromPath,
+          propsRef.current.insertDisabled === true,
         );
 
         return {
@@ -490,6 +496,8 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
 
     if (event.button !== 0) return;
     if (current.onMoveBlockTo === undefined) return;
+    if (current.insertDisabled === true) return;
+    if (rowGesturePathRef.current !== null) return;
 
     const container = treeRef.current;
     const fromIndex = findRowIndex(current.rows, path);
@@ -501,7 +509,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     const blocks = resolveRootBlocks(current.rows);
     const rect = container.getBoundingClientRect();
     const pointerY = event.clientY - rect.top + container.scrollTop;
-    const hit = resolveDragTarget(rects, pointerY, blocks, path);
+    const hit = resolveDragTarget(rects, pointerY, blocks, path, false);
 
     if (typeof event.pointerId === 'number') container.setPointerCapture?.(event.pointerId);
 
@@ -536,6 +544,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     (event: PointerEvent<HTMLElement>, path: EventBlockPath): void => {
       if (event.button !== 0) return;
       if (drag !== undefined || rowGesture !== undefined) return;
+      if (draggingRef.current) return;
 
       const container = treeRef.current;
 
@@ -561,6 +570,66 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     },
     [drag, rowGesture],
   );
+
+  /**
+   * 捕获阶段吞掉刷选松手后浏览器补发的 click，避免把起点行又切换一次选择
+   * @param event 点击事件
+   */
+  const handleTreeClickCapture = (event: MouseEvent<HTMLDivElement>): void => {
+    if (!suppressClickRef.current) return;
+
+    suppressClickRef.current = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  /**
+   * 从树容器按下指针：Ctrl+拖动进入刷选，把划过的行加进当前选择；其余按下交给行点击
+   * @param event 指针按下事件
+   */
+  const handleTreePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
+    suppressClickRef.current = false;
+
+    if (event.button !== 0) return;
+    if (drag !== undefined || rowGesture !== undefined) return;
+    if (draggingRef.current) return;
+
+    const target = event.target as HTMLElement;
+    const tagName = target.tagName;
+
+    if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable === true)
+      return;
+    if (target.closest('button, input, textarea, select, [contenteditable="true"]') !== null) return;
+
+    const additive = event.ctrlKey || event.metaKey;
+    const gesture = resolveEventPointerGesture(EventPointerGesture.Brush, additive);
+
+    if (gesture !== EventPointerGesture.Brush) return;
+
+    const container = treeRef.current;
+
+    if (container === null) return;
+
+    const rects = collectRowRects(container);
+    const rect = container.getBoundingClientRect();
+    const pointerY = event.clientY - rect.top + container.scrollTop;
+    const path = resolveRowAt(rects, pointerY);
+
+    if (path === undefined) return;
+
+    if (typeof event.pointerId === 'number') container.setPointerCapture?.(event.pointerId);
+
+    rowGesturePathRef.current = path;
+    setRowGesture({
+      mode: EventPointerGesture.Brush,
+      startPath: path,
+      startIndex: rects.findIndex((candidate): boolean => candidate.path === path),
+      rects,
+      activePath: path,
+    });
+
+    if (!isPathCovered(propsRef.current.selectedPaths, path)) propsRef.current.onSelectRow?.(path, true);
+  };
 
   /**
    * 拖动中：按同一原点换算指针位置，重算落点 / 让位下标 / 插入线位置，或推进行号刷选
@@ -623,7 +692,13 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     }
 
     const pointerY = event.clientY - rect.top + container.scrollTop;
-    const hit = resolveDragTarget(drag.rects, pointerY, resolveRootBlocks(props.rows), drag.fromPath);
+    const hit = resolveDragTarget(
+      drag.rects,
+      pointerY,
+      resolveRootBlocks(props.rows),
+      drag.fromPath,
+      props.insertDisabled === true,
+    );
 
     setDrag({
       ...drag,
@@ -641,6 +716,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   // 删除只走既有的 props.onDeleteBlock（EventPanel.deleteBlock 会登记可撤销的删除），不另开写模型路径。
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>): void => {
     if (rowGesture !== undefined) {
+      suppressClickRef.current = rowGesture.mode === EventPointerGesture.Brush;
       rowGesturePathRef.current = null;
       setRowGesture(undefined);
 
@@ -689,6 +765,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     deleteZoneEnabledRef.current = false;
     deleteBoundsRef.current = null;
     rowGesturePathRef.current = null;
+    suppressClickRef.current = false;
     setRowGesture(undefined);
     setDrag(undefined);
   };
@@ -815,6 +892,8 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       data-test-id="event-block-tree"
       role="tree"
       aria-label="积木"
+      onClickCapture={handleTreeClickCapture}
+      onPointerDown={handleTreePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
@@ -861,7 +940,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
             size="small"
             autoInsertSpace={false}
             data-test-id="event-block-add"
-            disabled={props.onOpenSearch === undefined}
+            disabled={props.onOpenSearch === undefined || props.insertDisabled === true}
             title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
             onClick={(): void =>
               props.onOpenSearch?.({
@@ -886,6 +965,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
               rowIndexByPath={treeModel.rowIndexByPath}
               gutterActivePath={rowGesture?.mode === EventPointerGesture.Gutter ? rowGesture.activePath : null}
               onGutterPointerDown={handleGutterPointerDown}
+              insertDisabled={props.insertDisabled === true}
               dragging={draggingPath === block.path}
               draggingPath={draggingPath}
               dragHintId={DRAG_HINT_ID}
@@ -910,9 +990,13 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
       <BlockInsertRow
         slot={treeModel.visual.rootSlot}
         pendingType={props.pendingInsertType ?? null}
+        disabled={props.insertDisabled === true}
         onOpenSearch={props.onOpenSearch}
         onInsertPending={(slot): void => props.onInsertAt?.(props.pendingInsertType ?? '', slot)}
       />
+      {rowGesture?.mode === EventPointerGesture.Brush ? (
+        <div className="eevent-tree-brush" data-test-id="event-tree-brush" aria-hidden="true" />
+      ) : null}
       {/* 非法落点（例如拖进自己的子树）不画线，免得灰线与蓝线混淆；合法性仍由松手守卫把关 */}
       {drag === undefined || drag.cancelled || drag.target === null || !drag.valid ? null : (
         <div

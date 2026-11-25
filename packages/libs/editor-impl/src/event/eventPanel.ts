@@ -809,7 +809,13 @@ export class EventPanel implements IEditorPanel {
 
     this.neutral = next;
     this.markDirty();
-    this.publish({ rows: nextRows, trigger: next.trigger, dirty: true, selectedPaths: new Set(), selectionAnchor: null });
+    this.publish({
+      rows: nextRows,
+      trigger: next.trigger,
+      dirty: true,
+      selectedPaths: new Set(),
+      selectionAnchor: null,
+    });
     this.recordEdit(EventUndoType.Delete, neutral, next);
   }
 
@@ -1879,6 +1885,7 @@ export class EventPanel implements IEditorPanel {
     const anchor = this.store.state.search.anchor;
 
     if (neutral === undefined || anchor === null) return;
+    if (this.store.state.selectedPaths.size > 1) return;
 
     const schema = this.capabilities.registry.getSchema(type);
 
@@ -1928,6 +1935,7 @@ export class EventPanel implements IEditorPanel {
     const neutral = this.neutral;
 
     if (neutral === undefined) return;
+    if (this.store.state.selectedPaths.size > 1) return;
 
     const schema = this.capabilities.registry.getSchema(type);
 

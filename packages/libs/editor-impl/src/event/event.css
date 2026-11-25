@@ -633,10 +633,6 @@
   color: var(--editor-accent, #1677ff);
 }
 
-.eevent-row-selected > .eevent-block-head {
-  background: var(--editor-selected, #dbeafe);
-}
-
 .eevent-tree-brush {
   position: absolute;
   inset: 0;
@@ -653,6 +649,10 @@
   grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
   align-items: stretch;
   min-width: 0;
+}
+
+.eevent-row-selected > .eevent-block-head {
+  background: var(--editor-selected, #dbeafe);
 }
 
 .eevent-block-leading {

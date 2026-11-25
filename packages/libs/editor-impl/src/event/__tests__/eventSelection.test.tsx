@@ -57,9 +57,7 @@ interface ISelectionHarness {
  * @param undo 撤销登记监听
  * @returns 可交给面板工厂的上下文
  */
-function createFakeContext(
-  undo: (panel: IEditorPanel, context: IUndoContext<unknown>) => void,
-): IEditorPanelContext {
+function createFakeContext(undo: (panel: IEditorPanel, context: IUndoContext<unknown>) => void): IEditorPanelContext {
   return {
     requestResource: async () => null,
     createResource: async () => null,
@@ -395,5 +393,75 @@ describe('行号列', () => {
     fireEvent.pointerUp(screen.getByTestId('event-block-tree'), { clientY: 88, clientX: 0, pointerId: 1 });
 
     expect([...viewState(harness.panel).selectedPaths].sort()).toEqual(['0', '1']);
+  });
+});
+
+describe('Ctrl 拖动刷选', () => {
+  // Ctrl+拖动把划过的行加进选择，不替换原有选择
+  it('Ctrl 拖动只加选不替换', async () => {
+    const harness = await createHarness(selectionTree());
+
+    stubRowRects({ '0': 8, '0.0': 32, '0.1': 56, '1': 80, '2': 104 });
+
+    clickRow('2');
+    fireEvent.pointerDown(screen.getByTestId('event-block-tree'), {
+      clientY: 20,
+      clientX: 40,
+      pointerId: 1,
+      ctrlKey: true,
+    });
+
+    expect(screen.queryByTestId('event-tree-brush')).not.toBeNull();
+
+    fireEvent.pointerMove(screen.getByTestId('event-block-tree'), { clientY: 88, clientX: 40, pointerId: 1 });
+
+    expect([...viewState(harness.panel).selectedPaths].sort()).toEqual(['0', '1', '2']);
+
+    fireEvent.pointerUp(screen.getByTestId('event-block-tree'), { clientY: 88, clientX: 40, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-tree-brush')).toBeNull();
+  });
+
+  // 不按 Ctrl 的普通按下不进入刷选
+  it('普通按下不刷选', async () => {
+    const harness = await createHarness(selectionTree());
+
+    stubRowRects({ '0': 8, '0.0': 32, '0.1': 56, '1': 80, '2': 104 });
+
+    fireEvent.pointerDown(screen.getByTestId('event-block-tree'), { clientY: 20, clientX: 40, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-tree-brush')).toBeNull();
+    expect(viewState(harness.panel).selectedPaths.size).toBe(0);
+  });
+});
+
+describe('多选禁用插入', () => {
+  // 多选时搜索按钮、插入行几何与调色板待插入全部失效；回到单选后恢复
+  it('多选禁用全部插入入口并在单选后恢复', async () => {
+    const harness = await createHarness(selectionTree());
+
+    stubRowRects({ '0': 8, '0.0': 32, '0.1': 56, '1': 80, '2': 104 });
+
+    clickRow('0');
+    clickRow('1', { ctrlKey: true });
+
+    expect(screen.getByTestId('event-block-search').hasAttribute('disabled')).toBe(true);
+    expect(screen.getByTestId('event-block-slot-root').hasAttribute('data-insert-parent')).toBe(false);
+    expect(screen.getByTestId('event-block-add-child-0-1').hasAttribute('data-insert-parent')).toBe(false);
+
+    fireEvent.click(screen.getByTestId('event-activity-toggle-palette'));
+    fireEvent.click(screen.getByTestId('event-palette-item-data.text'));
+
+    expect(screen.getByTestId('event-palette-item-data.text').className).not.toContain('eevent-palette-item-pending');
+
+    clickRow('0');
+
+    expect(screen.getByTestId('event-block-search').hasAttribute('disabled')).toBe(false);
+    expect(screen.getByTestId('event-block-slot-root').hasAttribute('data-insert-parent')).toBe(true);
+
+    fireEvent.click(screen.getByTestId('event-palette-item-data.text'));
+
+    expect(screen.getByTestId('event-palette-item-data.text').className).toContain('eevent-palette-item-pending');
+    expect(viewState(harness.panel).selectedPaths.size).toBe(1);
   });
 });

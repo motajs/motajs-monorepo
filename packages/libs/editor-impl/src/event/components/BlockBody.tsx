@@ -27,6 +27,7 @@ export function BlockBody(props: IBlockBodyProps): ReactElement {
         <BlockInsertRow
           slot={body.slot}
           pendingType={props.pendingInsertType ?? null}
+          disabled={props.insertDisabled === true}
           onOpenSearch={props.onOpenSearch}
           onInsertPending={(slot): void => props.onInsertAt?.(props.pendingInsertType ?? '', slot)}
         />

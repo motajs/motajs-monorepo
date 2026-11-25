@@ -173,6 +173,7 @@ function renderBodyLine(
       key={`body-${body.bodyId}`}
       body={body}
       pendingInsertType={props.pendingInsertType ?? null}
+      insertDisabled={props.insertDisabled === true}
       onParamChange={props.onParamChange}
       onOpenSearch={props.onOpenSearch}
       onInsertAt={props.onInsertAt}
@@ -189,6 +190,7 @@ function renderBodyLine(
           rowIndexByPath={props.rowIndexByPath}
           gutterActivePath={props.gutterActivePath ?? null}
           onGutterPointerDown={props.onGutterPointerDown}
+          insertDisabled={props.insertDisabled === true}
           draggingPath={props.draggingPath ?? null}
           dragging={props.draggingPath === block.path}
           dragHintId={props.dragHintId}
@@ -332,7 +334,12 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
         const target = event.target as HTMLElement;
         const tagName = target.tagName;
 
-        if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable === true) {
+        if (
+          tagName === 'INPUT' ||
+          tagName === 'TEXTAREA' ||
+          tagName === 'SELECT' ||
+          target.isContentEditable === true
+        ) {
           return;
         }
 
@@ -376,7 +383,10 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
             aria-label="拖动积木"
             title="拖动积木"
             disabled={dragDisabled}
-            onPointerDown={(event): void => props.onDragHandlePointerDown?.(event, path)}
+            onPointerDown={(event): void => {
+              event.stopPropagation();
+              props.onDragHandlePointerDown?.(event, path);
+            }}
             onKeyDown={(event): void => props.onDragHandleKeyDown?.(event, path)}
             onClick={(event): void => event.stopPropagation()}
             style={{

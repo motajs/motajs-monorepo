@@ -11,7 +11,13 @@ import { EventTextView } from './EventTextView';
 import { EventToolbar } from './EventToolbar';
 import { collectSlotRects } from './slotRects';
 import { EVENT_DELETE_ZONE_MARGIN } from '../constants';
-import { buildEventVisualTree, resolveAutoScrollDelta, resolveEventSlotDropTarget } from '../model';
+import {
+  buildEventVisualTree,
+  EventPointerGesture,
+  resolveAutoScrollDelta,
+  resolveEventPointerGesture,
+  resolveEventSlotDropTarget,
+} from '../model';
 import {
   EventBlockPath,
   EventPanelStatus,
@@ -219,6 +225,7 @@ function renderContent(
       getDeleteZoneBounds={extras.getDeleteZoneBounds}
       containerRef={extras.containerRef}
       pendingInsertType={extras.pendingType}
+      insertDisabled={state.selectedPaths.size > 1}
       externalInsert={extras.externalInsert}
     />
   );
@@ -252,6 +259,9 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   const suppressPickRef = useRef(false);
   const rows: readonly IEventFlattenedRow[] = props.rows ?? state.rows;
   const schemas: readonly IEventBlockSchema[] = props.schemas ?? state.schemas;
+  // 多选时关闭全部插入入口：搜索插入、插入行、调色板待插入与拖拽落点
+  const insertDisabled = state.selectedPaths.size > 1;
+  const effectivePendingType = insertDisabled ? null : pendingType;
 
   // 拖拽状态同时写进 ref 与 state：ref 给帧链和事件回调读最新值，state 驱动插入线渲染
   const applyDrag = (next: IEventPaletteDragState | null): void => {
@@ -265,12 +275,16 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
     if (container === null) return;
 
-    rectsRef.current = collectSlotRects(container, buildEventVisualTree(rows, schemas));
+    rectsRef.current = collectSlotRects(container, buildEventVisualTree(rows, schemas), {
+      includeInsertRows: !insertDisabled,
+    });
   };
 
   // 按指针视口坐标算落点：resolveTarget(clientX: number, clientY: number)，原点与矩形一致，滚动后只需重算 pointerY。
   // 树容器左边界之外就是积木列表所在区域：只按几何判成没有落点，不查 DOM 命中，因此松手也不会插入。
   const resolveTarget = (clientX: number, clientY: number): IEventSlotTarget | null => {
+    if (insertDisabled) return null;
+
     const container = containerRef.current;
 
     if (container === null) return null;
@@ -331,6 +345,8 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   // 点调色板项：进入待插入态；再点同一项取消。
   // 若上一次手势是拖拽，浏览器补发的这次 click 只用来消账，不进入待插入态。
   const handlePalettePick = (type: string): void => {
+    if (insertDisabled) return;
+
     if (suppressPickRef.current) {
       suppressPickRef.current = false;
       return;
@@ -346,6 +362,8 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
   // 点插入行与拖拽松手共用这一条：先退出待插入态，再把落点四字段交给面板
   const handleInsertAt = (type: string, target: IEventSlotTarget): void => {
+    if (insertDisabled) return;
+
     setPendingType(null);
     props.onInsertAt?.(type, {
       parentPath: target.parentPath,
@@ -388,6 +406,11 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
   // 从调色板项按下指针：捕获指针并记下起点；未越过拖动阈值前不产生落点，单击只进入待插入态
   const handlePaletteItemPointerDown = (event: PointerEvent<HTMLElement>, type: string): void => {
     if (event.button !== 0) return;
+    if (insertDisabled) return;
+
+    const gesture = resolveEventPointerGesture(EventPointerGesture.Palette, true);
+
+    if (gesture !== EventPointerGesture.Palette) return;
 
     const container = containerRef.current;
 
@@ -555,7 +578,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
   const extras: IEventEditorRenderExtras = {
     containerRef,
-    pendingType,
+    pendingType: effectivePendingType,
     externalInsert: toExternalInsert(paletteDrag, rectsRef.current),
     onInsertAt: handleInsertAt,
     onDeleteOverlayChange: handleDeleteOverlayChange,
@@ -565,7 +588,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
 
   // 侧栏专用的渲染上下文：只有它带 onPick / onDragItemPointerDown，与正文用的 extras 互不代用
   const sidebarExtras: IEventSidebarRenderExtras = {
-    pendingType,
+    pendingType: effectivePendingType,
     onPick: handlePalettePick,
     onDragItemPointerDown: handlePaletteItemPointerDown,
     onClearPending: handleClearPending,
@@ -578,7 +601,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
       sidebar = (
         <BlockPalette
           schemas={schemas}
-          pendingType={pendingType}
+          pendingType={effectivePendingType}
           onPick={handlePalettePick}
           onDragItemPointerDown={handlePaletteItemPointerDown}
         />
@@ -686,8 +709,14 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
               size="small"
               autoInsertSpace={false}
               data-test-id="event-block-search"
-              disabled={props.onOpenSearch === undefined}
-              title={props.onOpenSearch === undefined ? '搜索能力尚未接入。' : undefined}
+              disabled={props.onOpenSearch === undefined || insertDisabled}
+              title={
+                insertDisabled
+                  ? '多选时不能插入积木。'
+                  : props.onOpenSearch === undefined
+                    ? '搜索能力尚未接入。'
+                    : undefined
+              }
               onClick={(): void =>
                 props.onOpenSearch?.({
                   kind: EventSearchAnchorKind.AfterRow,

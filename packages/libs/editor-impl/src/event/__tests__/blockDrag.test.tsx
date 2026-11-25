@@ -1483,3 +1483,40 @@ describe('真实面板拖动', () => {
     expect(afterMove - afterDown).toBeLessThanOrEqual(4);
   });
 });
+
+describe('多选禁用拖拽落点', () => {
+  // 多选时拖动手柄不进入拖动态，也不出现插入线
+  it('insertDisabled 时手柄拖动不画插入线', () => {
+    const rows = flattenEventTree(threeTextBlocks());
+    const onMoveBlockTo = vi.fn();
+    const handle = (): HTMLElement => screen.getByTestId('event-block-drag-0');
+
+    stubRects([
+      { path: '0', height: 24 },
+      { path: '1', height: 24 },
+      { path: '2', height: 24 },
+    ]);
+    render(
+      <BlockTree
+        rows={rows}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onMoveBlock={vi.fn()}
+        onMoveBlockTo={onMoveBlockTo}
+        insertDisabled
+      />,
+    );
+
+    fireEvent.pointerDown(handle(), { clientY: 18, clientX: 0, pointerId: 1 });
+
+    expect(screen.getByTestId('event-block-row-0').classList.contains('eevent-block-dragging')).toBe(false);
+
+    fireEvent.pointerMove(handle(), { clientY: 56, clientX: 0, pointerId: 1 });
+
+    expect(screen.queryByTestId('event-block-insert')).toBeNull();
+
+    fireEvent.pointerUp(handle(), { clientY: 56, clientX: 0, pointerId: 1 });
+
+    expect(onMoveBlockTo).not.toHaveBeenCalled();
+  });
+});

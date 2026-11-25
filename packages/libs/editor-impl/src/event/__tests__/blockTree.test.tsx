@@ -214,6 +214,26 @@ describe('积木树渲染', () => {
     expect(screen.getAllByTestId('event-block-row-0')).toHaveLength(1);
     expect(screen.getAllByTestId('event-block-row-0.0')).toHaveLength(1);
   });
+
+  // 多选禁用插入：插入行不再导出 data-insert-* 几何落点，只保留禁用视觉
+  it('多选禁用插入行的几何落点', () => {
+    render(
+      <BlockTree
+        rows={flattenEventTree([createLoopBlock([createTextBlock('你好')])])}
+        schemas={EVENT_TEST_SCHEMAS}
+        onParamChange={vi.fn()}
+        onOpenSearch={vi.fn()}
+        insertDisabled
+      />,
+    );
+
+    const root = screen.getByTestId('event-block-slot-root');
+    const child = screen.getByTestId('event-block-add-child-0-1');
+
+    expect(root.hasAttribute('data-insert-parent')).toBe(false);
+    expect(child.hasAttribute('data-insert-parent')).toBe(false);
+    expect(root.getAttribute('aria-disabled')).toBe('true');
+  });
 });
 
 describe('参数视觉流', () => {

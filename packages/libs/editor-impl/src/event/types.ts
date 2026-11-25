@@ -305,6 +305,14 @@ export interface IEventSlotRect {
   readonly bottom: number;
 }
 
+/**
+ * 槽位矩形采集选项
+ */
+export interface IEventSlotRectOptions {
+  /** 是否采集插入行落点；多选时为 false，几何采集不再产插入落点 */
+  readonly includeInsertRows: boolean;
+}
+
 export interface IEventDeleteZoneBounds {
   /** 删除区左边界（视口坐标，未扣安全留白）；只关心横向，纵向覆盖整列 */
   readonly left: number;
@@ -1508,6 +1516,8 @@ export interface IBlockNodeProps {
   readonly optionsProvider?: IEventParamOptionsProvider;
   /** 树里当前待插入的积木类型 */
   readonly pendingInsertType?: string | null;
+  /** 多选时整棵树禁用插入入口；递归下传，子块区一并失效 */
+  readonly insertDisabled?: boolean;
 
   /**
    * 提交一个标量参数
@@ -1586,6 +1596,8 @@ export interface IBlockBodyProps {
   readonly optionsProvider?: IEventParamOptionsProvider;
   /** 树里当前待插入的积木类型 */
   readonly pendingInsertType?: string | null;
+  /** 多选时该子块区的插入行一并禁用 */
+  readonly insertDisabled?: boolean;
   /** 递归渲染好的子块；由外层块组件传入，子块区本身不引用块组件 */
   readonly children?: ReactNode;
 
@@ -1656,6 +1668,8 @@ export interface IBlockInsertRowProps {
   readonly slot: IEventVisualSlot;
   /** 待插入的积木类型；非空时进入可点击激活态 */
   readonly pendingType: string | null;
+  /** 多选时禁用：不可点击、不导出 data-insert-* 几何落点 */
+  readonly disabled?: boolean;
 
   /**
    * 打开积木搜索
@@ -1760,6 +1774,9 @@ export interface IBlockTreeProps {
 
   /** 树里当前待插入的积木类型；非空时所有插入行进入可点击激活态 */
   readonly pendingInsertType?: string | null;
+
+  /** 多选时禁用整棵树的插入入口：视觉与几何采集同时失效 */
+  readonly insertDisabled?: boolean;
 
   /**
    * 切换一行的折叠状态

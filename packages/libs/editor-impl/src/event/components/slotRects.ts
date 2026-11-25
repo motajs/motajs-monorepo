@@ -1,4 +1,11 @@
-import { EventBlockPath, IEventSlotRect, IEventSlotTarget, IEventVisualBlock, IEventVisualTree } from '../types';
+import {
+  EventBlockPath,
+  IEventSlotRect,
+  IEventSlotRectOptions,
+  IEventSlotTarget,
+  IEventVisualBlock,
+  IEventVisualTree,
+} from '../types';
 
 // 槽位测量：从已渲染的树 DOM 里收集每个落点的矩形，全部换算成容器内容坐标。
 // 树内移动拖拽与调色板拖拽共用这一份测量（从 BlockTree 搬出），两边的落点口径因此完全一致。
@@ -25,30 +32,38 @@ function indexVisualBlocks(blocks: readonly IEventVisualBlock[], lookup: Map<Eve
  * 与指针位置换算出来的 pointerY 同一个原点，滚动不会改变已测好的矩形。
  * @param container 树滚动容器
  * @param visual 当前视觉行模型
+ * @param options 采集选项；多选时 includeInsertRows 为 false，几何上不再产插入落点
  * @returns 按 top 升序排列的槽位矩形
  */
-export function collectSlotRects(container: HTMLElement, visual: IEventVisualTree): readonly IEventSlotRect[] {
+export function collectSlotRects(
+  container: HTMLElement,
+  visual: IEventVisualTree,
+  options?: IEventSlotRectOptions,
+): readonly IEventSlotRect[] {
   const containerRect = container.getBoundingClientRect();
   const scrollTop = container.scrollTop;
   const lookup = new Map<EventBlockPath, IEventVisualBlock>();
   const rects: IEventSlotRect[] = [];
+  const includeInsertRows = options?.includeInsertRows !== false;
 
   indexVisualBlocks(visual.roots, lookup);
 
-  for (const element of container.querySelectorAll<HTMLElement>('.eevent-slot[data-insert-parent]')) {
-    const elementRect = element.getBoundingClientRect();
-    const target: IEventSlotTarget = {
-      parentPath: element.getAttribute('data-insert-parent') || null,
-      bodyId: element.getAttribute('data-insert-body') || null,
-      index: Number(element.getAttribute('data-insert-index') ?? ''),
-      depth: Number(element.getAttribute('data-insert-depth') ?? ''),
-    };
+  if (includeInsertRows) {
+    for (const element of container.querySelectorAll<HTMLElement>('.eevent-slot[data-insert-parent]')) {
+      const elementRect = element.getBoundingClientRect();
+      const target: IEventSlotTarget = {
+        parentPath: element.getAttribute('data-insert-parent') || null,
+        bodyId: element.getAttribute('data-insert-body') || null,
+        index: Number(element.getAttribute('data-insert-index') ?? ''),
+        depth: Number(element.getAttribute('data-insert-depth') ?? ''),
+      };
 
-    rects.push({
-      target,
-      top: elementRect.top - containerRect.top + scrollTop,
-      bottom: elementRect.bottom - containerRect.top + scrollTop,
-    });
+      rects.push({
+        target,
+        top: elementRect.top - containerRect.top + scrollTop,
+        bottom: elementRect.bottom - containerRect.top + scrollTop,
+      });
+    }
   }
 
   for (const element of container.querySelectorAll<HTMLElement>('[data-test-id^="event-block-row-"]')) {

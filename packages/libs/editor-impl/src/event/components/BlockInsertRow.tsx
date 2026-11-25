@@ -11,13 +11,15 @@ import { EventSearchAnchorKind, IBlockInsertRowProps } from '../types';
  */
 export function BlockInsertRow(props: IBlockInsertRowProps): ReactElement {
   const slot = props.slot;
-  const disabled = props.onOpenSearch === undefined;
+  // 多选禁用只影响几何与点击；调用方没接入搜索时仍保留 data-insert-*，拖拽落点照旧可用
+  const insertDisabled = props.disabled === true;
+  const interactiveDisabled = insertDisabled || props.onOpenSearch === undefined;
   const testId =
     slot.bodyId === null ? 'event-block-slot-root' : `event-block-add-child-${String(slot.parentPath)}-${slot.bodyId}`;
 
   // 打开搜索：根层槽与 body 槽都走 body 末尾锚点，bodyId 缺省时由搜索侧回退
   const handleClick = (): void => {
-    if (disabled) return;
+    if (interactiveDisabled) return;
 
     if (props.pendingType !== null && props.onInsertPending !== undefined) {
       props.onInsertPending(slot);
@@ -35,13 +37,13 @@ export function BlockInsertRow(props: IBlockInsertRowProps): ReactElement {
     <div
       className="eevent-slot"
       data-test-id={testId}
-      data-insert-parent={slot.parentPath ?? ''}
-      data-insert-body={slot.bodyId ?? ''}
-      data-insert-index={String(slot.index)}
-      data-insert-depth={String(slot.depth)}
+      data-insert-parent={insertDisabled ? undefined : (slot.parentPath ?? '')}
+      data-insert-body={insertDisabled ? undefined : (slot.bodyId ?? '')}
+      data-insert-index={insertDisabled ? undefined : String(slot.index)}
+      data-insert-depth={insertDisabled ? undefined : String(slot.depth)}
       role="button"
-      tabIndex={disabled ? -1 : 0}
-      aria-disabled={disabled ? 'true' : undefined}
+      tabIndex={interactiveDisabled ? -1 : 0}
+      aria-disabled={interactiveDisabled ? 'true' : undefined}
       onClick={(event): void => {
         event.stopPropagation();
         handleClick();
