@@ -179,3 +179,71 @@ describe('单点棋盘格对话框', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 });
+
+describe('多点棋盘格对话框', () => {
+  // 多点可连续加、逐条移除，确定时一次性提交元组数组
+  it('连续加、逐条移除、一次提交', () => {
+    const onConfirm = vi.fn();
+
+    render(<EventMapPointDialog open title="选择坐标" multiple points={[]} onConfirm={onConfirm} onCancel={vi.fn()} />);
+    mockBoardRect();
+    clickCell(1, 2);
+    clickCell(3, 4);
+
+    expect(screen.getByTestId('event-map-point-marker-1')).not.toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: '移除' })[0]);
+    fireEvent.click(screen.getByTestId('event-map-point-confirm'));
+
+    expect(onConfirm).toHaveBeenCalledWith({ points: [[3, 4]] });
+  });
+});
+
+describe('块上的提交形状', () => {
+  // 单点确定只写一个二元组
+  it('单点写入二元组', () => {
+    const onChange = vi.fn();
+
+    render(<BlockParam {...createProps(new PointParam(), undefined, onChange)} />);
+    fireEvent.click(screen.getByRole('textbox'));
+    mockBoardRect();
+    clickCell(2, 3);
+    fireEvent.click(screen.getByTestId('event-map-point-confirm'));
+
+    expect(onChange).toHaveBeenCalledWith([2, 3]);
+  });
+
+  // 多点确定一次性写入元组数组，且每个点都只有 x / y 两项（不写 floorId）
+  it('多点写入元组数组且不含 floorId', () => {
+    const onChange = vi.fn();
+
+    render(<BlockParam {...createProps(new MultiPointParam(), [], onChange)} />);
+    fireEvent.click(screen.getByRole('textbox'));
+    mockBoardRect();
+    clickCell(1, 2);
+    clickCell(3, 4);
+    fireEvent.click(screen.getByTestId('event-map-point-confirm'));
+
+    expect(onChange).toHaveBeenCalledWith([
+      [1, 2],
+      [3, 4],
+    ]);
+
+    const value = onChange.mock.calls[0][0] as readonly (readonly number[])[];
+
+    expect(value.every((point): boolean => point.length === 2)).toBe(true);
+  });
+
+  // 取消对话框不改原值
+  it('取消不改原值', () => {
+    const onChange = vi.fn();
+
+    render(<BlockParam {...createProps(new MultiPointParam(), [[1, 2]], onChange)} />);
+    fireEvent.click(screen.getByRole('textbox'));
+    mockBoardRect();
+    clickCell(3, 4);
+    fireEvent.click(screen.getByTestId('event-map-point-cancel'));
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
