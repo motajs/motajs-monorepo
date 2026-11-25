@@ -2,6 +2,7 @@ import { cleanup, configure, fireEvent, render, screen, within } from '@testing-
 import { ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockTree } from '../components/BlockTree';
+import { EVENT_TREE_CONTENT_INSET } from '../constants';
 import { createBuiltinEventPack } from '../registry';
 import { flattenEventTree } from '../model';
 import {
@@ -109,11 +110,11 @@ describe('积木树渲染', () => {
     ]);
   });
 
-  // 树容器横向内边距 8px
-  it('树容器横向内边距为 8px', () => {
+  // 树容器左侧留出行号列，其余边距仍是 8px
+  it('树容器左侧留出行号列', () => {
     renderTree([createTextBlock('你好')]);
 
-    expect(screen.getByTestId('event-block-tree').style.padding).toBe('8px');
+    expect(screen.getByTestId('event-block-tree').style.padding).toBe(`8px 8px 8px ${EVENT_TREE_CONTENT_INSET}px`);
   });
 
   // 折叠有子块的容器后子行离开 DOM，并显示已折叠数量；再次点击恢复

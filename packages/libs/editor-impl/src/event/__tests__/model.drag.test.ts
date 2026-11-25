@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_AUTO_SCROLL_EDGE, EVENT_AUTO_SCROLL_STEP } from '../constants';
-import { resolveAutoScrollDelta, resolveEventSlotDropTarget } from '../model/drag';
+import { EVENT_AUTO_SCROLL_EDGE, EVENT_AUTO_SCROLL_STEP, EVENT_TREE_CONTENT_INSET } from '../constants';
+import { resolveAutoScrollDelta, resolveEventDropDepth, resolveEventSlotDropTarget } from '../model/drag';
 import { IEventSlotRect } from '../types';
 
 // 槽位几何与自动滚动感应的纯函数测试：落点全部由槽位矩形给出，不再按行高累加。
@@ -102,6 +102,22 @@ describe('resolveEventSlotDropTarget', () => {
       index: 0,
       depth: 0,
     });
+  });
+});
+
+describe('resolveEventDropDepth', () => {
+  // 行号列加宽后，深度吸附以新的树内容左内边距为基准；旧的 8px 起点会让吸附整体偏一列
+  it('以行号列后的内容内边距为基准吸附深度', () => {
+    expect(EVENT_TREE_CONTENT_INSET).toBeGreaterThan(8);
+    expect(resolveEventDropDepth(EVENT_TREE_CONTENT_INSET, 0)).toBe(0);
+    expect(resolveEventDropDepth(EVENT_TREE_CONTENT_INSET + 24, 0)).toBe(1);
+    expect(resolveEventDropDepth(EVENT_TREE_CONTENT_INSET + 48, 0)).toBe(2);
+    expect(resolveEventDropDepth(EVENT_TREE_CONTENT_INSET + 96, 0)).toBe(4);
+  });
+
+  // 旧基准 32px 不再被当成第 1 层，锁住「不整体偏一列」
+  it('旧基准位置保持第 0 层', () => {
+    expect(resolveEventDropDepth(32, 0)).toBe(0);
   });
 });
 

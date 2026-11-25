@@ -1485,6 +1485,17 @@ export interface IBlockNodeProps {
   readonly collapsed?: ReadonlySet<string>;
   /** 高亮选择集：包含被选中块及其整棵子树的行路径；递归下传，供深层子块判断选中态 */
   readonly selectedPaths?: ReadonlySet<EventBlockPath>;
+  /** 路径到绝对行下标的查找表；行号格据此显示行号，不再逐块扫描 */
+  readonly rowIndexByPath?: IEventRowIndexMap;
+  /** 该行的行号格是否处于范围拖动高亮态 */
+  readonly gutterActivePath?: EventBlockPath | null;
+
+  /**
+   * 从行号格按下指针：开始行号拖动范围选择
+   * @param event 指针按下事件
+   * @param path 该行路径
+   */
+  onGutterPointerDown?(event: PointerEvent<HTMLElement>, path: EventBlockPath): void;
   /** 该块是否正在被拖动 */
   readonly dragging?: boolean;
   /** 当前被拖动的行路径；递归下传，供 body / 值槽里的子块判断自己是否正被拖动 */

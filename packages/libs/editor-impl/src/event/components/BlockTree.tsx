@@ -11,14 +11,16 @@ import {
   useRef,
   useState,
 } from 'react';
-import { EVENT_DELETE_ZONE_MARGIN, EVENT_INDENT_STEP } from '../constants';
+import { EVENT_DELETE_ZONE_MARGIN, EVENT_INDENT_STEP, EVENT_TREE_CONTENT_INSET } from '../constants';
 import {
   buildEventTreeModel,
+  EventPointerGesture,
   flattenEventTree,
   isEventSlotTargetValid,
   moveEventBlock,
   moveEventBlockTo,
   resolveAutoScrollDelta,
+  resolveEventPointerGesture,
   resolveEventSlotDropTarget,
 } from '../model';
 import {
@@ -98,6 +100,95 @@ interface IEventDragTarget {
 interface IRowKeyCounter {
   /** 下一个待分配的序号 */
   next: number;
+}
+
+/** 一行已测得的纵向区间（容器内容坐标） */
+interface IRowRect {
+  /** 该行的路径 */
+  readonly path: EventBlockPath;
+  /** 区间上沿 */
+  readonly top: number;
+  /** 区间下沿 */
+  readonly bottom: number;
+}
+
+interface IRowGestureState {
+  /** 当前手势模式：刷选或行号拖动 */
+  readonly mode: EventPointerGesture.Brush | EventPointerGesture.Gutter;
+  /** 起点路径 */
+  readonly startPath: EventBlockPath;
+  /** 起点行在行矩形里的下标 */
+  readonly startIndex: number;
+  /** 拖动开始时量好的行矩形（容器内容坐标） */
+  readonly rects: readonly IRowRect[];
+  /** 当前高亮的行路径 */
+  readonly activePath: EventBlockPath | null;
+}
+
+/** 块行元素的 data-test-id 前缀，用来从 DOM 反查路径 */
+const ROW_TEST_ID_PREFIX = 'event-block-row-';
+
+/**
+ * 收集容器内每一行的纵向区间（容器内容坐标）；行矩形只用于行号拖动与刷选命中，不查 DOM 命中
+ * @param container 树滚动容器
+ * @returns 按上沿升序排列的行矩形
+ */
+function collectRowRects(container: HTMLElement): readonly IRowRect[] {
+  const containerRect = container.getBoundingClientRect();
+  const scrollTop = container.scrollTop;
+  const rects: IRowRect[] = [];
+
+  for (const element of container.querySelectorAll<HTMLElement>('[data-test-id^="event-block-row-"]')) {
+    const path = (element.getAttribute('data-test-id') ?? '').slice(ROW_TEST_ID_PREFIX.length);
+    const elementRect = element.getBoundingClientRect();
+
+    rects.push({
+      path,
+      top: elementRect.top - containerRect.top + scrollTop,
+      bottom: elementRect.bottom - containerRect.top + scrollTop,
+    });
+  }
+
+  return rects.sort((left, right): number => left.top - right.top);
+}
+
+/**
+ * 按指针纵坐标找当前行：取上沿不高于指针的最后一行的路径
+ * @param rects 已按上沿升序排列的行矩形
+ * @param pointerY 指针的容器内容坐标
+ * @returns 命中的行路径；没有任何行时为 undefined
+ */
+function resolveRowAt(rects: readonly IRowRect[], pointerY: number): EventBlockPath | undefined {
+  let hit: EventBlockPath | undefined = undefined;
+
+  for (const rect of rects) {
+    if (rect.top > pointerY) break;
+
+    hit = rect.path;
+  }
+
+  return hit ?? rects[0]?.path;
+}
+
+/**
+ * 判断某一行是否已被选择根集合覆盖（自身或任一祖先被选中）
+ * @param selectedPaths 选择根集合
+ * @param path 要判断的行路径
+ * @returns 已覆盖时为 true
+ */
+function isPathCovered(selectedPaths: ReadonlySet<EventBlockPath> | undefined, path: EventBlockPath): boolean {
+  if (selectedPaths === undefined || selectedPaths.size === 0) return false;
+  if (selectedPaths.has(path)) return true;
+
+  let index = path.lastIndexOf('.');
+
+  while (index > 0) {
+    if (selectedPaths.has(path.slice(0, index))) return true;
+
+    index = path.lastIndexOf('.', index - 1);
+  }
+
+  return false;
 }
 
 /**
@@ -262,6 +353,8 @@ function expandSelection(
  */
 export function BlockTree(props: IBlockTreeProps): ReactElement {
   const [drag, setDrag] = useState<IEventDragState | undefined>(undefined);
+  const [rowGesture, setRowGesture] = useState<IRowGestureState | undefined>(undefined);
+  const rowGesturePathRef = useRef<EventBlockPath | null>(null);
   const [announce, setAnnounce] = useState('');
   const treeRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
@@ -435,15 +528,85 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   }, []);
 
   /**
-   * 拖动中：按同一原点换算指针位置，重算落点 / 让位下标 / 插入线位置
+   * 从行号格按下指针：开始行号拖动范围选择，先把选择替换为该块及子树
+   * @param event 指针按下事件
+   * @param path 被按下的行路径
+   */
+  const handleGutterPointerDown = useCallback(
+    (event: PointerEvent<HTMLElement>, path: EventBlockPath): void => {
+      if (event.button !== 0) return;
+      if (drag !== undefined || rowGesture !== undefined) return;
+
+      const container = treeRef.current;
+
+      if (container === null) return;
+
+      const gesture = resolveEventPointerGesture(EventPointerGesture.Gutter, true);
+
+      if (gesture !== EventPointerGesture.Gutter) return;
+
+      const rects = collectRowRects(container);
+
+      if (typeof event.pointerId === 'number') container.setPointerCapture?.(event.pointerId);
+
+      rowGesturePathRef.current = path;
+      setRowGesture({
+        mode: EventPointerGesture.Gutter,
+        startPath: path,
+        startIndex: rects.findIndex((rect): boolean => rect.path === path),
+        rects,
+        activePath: path,
+      });
+      propsRef.current.onSelectRow?.(path);
+    },
+    [drag, rowGesture],
+  );
+
+  /**
+   * 拖动中：按同一原点换算指针位置，重算落点 / 让位下标 / 插入线位置，或推进行号刷选
    * @param event 指针移动事件
    */
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
-    if (drag === undefined) return;
-
     const container = treeRef.current;
 
     if (container === null) return;
+
+    if (rowGesture !== undefined) {
+      const rect = container.getBoundingClientRect();
+      const pointerY = event.clientY - rect.top + container.scrollTop;
+      const path = resolveRowAt(rowGesture.rects, pointerY);
+
+      if (path === undefined || rowGesturePathRef.current === path) return;
+
+      rowGesturePathRef.current = path;
+      setRowGesture({ ...rowGesture, activePath: path });
+
+      if (rowGesture.mode === EventPointerGesture.Gutter) {
+        props.onSelectRow?.(path, false, true);
+
+        return;
+      }
+
+      const currentIndex = rowGesture.rects.findIndex((candidate): boolean => candidate.path === path);
+
+      if (currentIndex < 0) return;
+
+      const low = Math.min(rowGesture.startIndex, currentIndex);
+      const high = Math.max(rowGesture.startIndex, currentIndex);
+      const selected = propsRef.current.selectedPaths;
+
+      for (let index = low; index <= high; index++) {
+        const candidate = rowGesture.rects[index].path;
+
+        if (isPathCovered(selected, candidate)) continue;
+
+        propsRef.current.onSelectRow?.(candidate, true);
+      }
+
+      return;
+    }
+
+    if (drag === undefined) return;
 
     pointerClientYRef.current = event.clientY;
 
@@ -477,6 +640,13 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   // 删除区内删除优先于取消：把积木拖到调色板最上面的第一个分类处同样能删；带外取消优先，指针回到树内或删除区时取消态会恢复。
   // 删除只走既有的 props.onDeleteBlock（EventPanel.deleteBlock 会登记可撤销的删除），不另开写模型路径。
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>): void => {
+    if (rowGesture !== undefined) {
+      rowGesturePathRef.current = null;
+      setRowGesture(undefined);
+
+      return;
+    }
+
     if (drag === undefined) return;
 
     const tree = treeRef.current;
@@ -518,6 +688,8 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     draggingRef.current = false;
     deleteZoneEnabledRef.current = false;
     deleteBoundsRef.current = null;
+    rowGesturePathRef.current = null;
+    setRowGesture(undefined);
     setDrag(undefined);
   };
 
@@ -653,6 +825,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
         minHeight: 0,
         overflow: 'auto',
         padding: '8px',
+        paddingLeft: EVENT_TREE_CONTENT_INSET,
       }}
     >
       <span
@@ -710,6 +883,9 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
               collapsedCount={treeModel.descendantCountByPath.get(block.path) ?? 0}
               subtreeCounts={treeModel.descendantCountByPath}
               selectedPaths={highlightedPaths}
+              rowIndexByPath={treeModel.rowIndexByPath}
+              gutterActivePath={rowGesture?.mode === EventPointerGesture.Gutter ? rowGesture.activePath : null}
+              onGutterPointerDown={handleGutterPointerDown}
               dragging={draggingPath === block.path}
               draggingPath={draggingPath}
               dragHintId={DRAG_HINT_ID}
@@ -744,7 +920,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           data-test-id="event-block-insert"
           style={{
             position: 'absolute',
-            left: drag.insertDepth * EVENT_INDENT_STEP + 8,
+            left: EVENT_TREE_CONTENT_INSET + drag.insertDepth * EVENT_INDENT_STEP,
             top: drag.insertTop,
             right: 8,
             height: 2,
@@ -760,7 +936,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
           data-test-id="event-block-insert"
           style={{
             position: 'absolute',
-            left: props.externalInsert.depth * EVENT_INDENT_STEP + 8,
+            left: EVENT_TREE_CONTENT_INSET + props.externalInsert.depth * EVENT_INDENT_STEP,
             top: props.externalInsert.top,
             right: 8,
             height: 2,

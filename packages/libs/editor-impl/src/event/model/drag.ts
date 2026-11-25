@@ -1,12 +1,47 @@
-import { EVENT_AUTO_SCROLL_EDGE, EVENT_AUTO_SCROLL_STEP, EVENT_INDENT_STEP, EVENT_ROW_MIN_HEIGHT } from '../constants';
+import {
+  EVENT_AUTO_SCROLL_EDGE,
+  EVENT_AUTO_SCROLL_STEP,
+  EVENT_INDENT_STEP,
+  EVENT_ROW_MIN_HEIGHT,
+  EVENT_TREE_CONTENT_INSET,
+} from '../constants';
 import { canDropEventBlock } from './tree';
 import { EventBlockPath, IEventBlockNode, IEventFlattenedRow, IEventSlotRect, IEventSlotTarget } from '../types';
 
 // 拖拽几何纯函数：把指针坐标与每行实测高度换算成插入下标、目标深度、插入线位置与落点合法性。
 // 无 DOM、无 React、无模块级可变状态；合法性复用 tree.ts 的 canDropEventBlock，组件只负责把坐标交进来。
 
-/** 行首内边距（像素）：深度 0 的行从这个偏移开始，深度吸附与插入线都以它为基准 */
-const EVENT_ROW_INSET = 8;
+export const enum EventPointerGesture {
+  /** 没有活跃手势 */
+  None,
+  /** 树内块拖动 */
+  Block,
+  /** 调色板拖入 */
+  Palette,
+  /** Ctrl+拖动刷选 */
+  Brush,
+  /** 行号拖动范围选择 */
+  Gutter,
+}
+
+/**
+ * 由按下时的目标与修饰键决定手势模式：同一时刻只允许一个活跃手势
+ * @param source 调用点候选手势
+ * @param additive 是否按住了 Ctrl / Meta
+ * @returns 最终手势；不满足修饰条件时为 None
+ */
+export function resolveEventPointerGesture(source: EventPointerGesture, additive: boolean): EventPointerGesture {
+  switch (source) {
+    case EventPointerGesture.Gutter:
+    case EventPointerGesture.Block:
+    case EventPointerGesture.Palette:
+      return source;
+    case EventPointerGesture.Brush:
+      return additive ? EventPointerGesture.Brush : EventPointerGesture.None;
+    default:
+      return EventPointerGesture.None;
+  }
+}
 
 export interface IEventDropTarget {
   /** 插入位置在压平行里的下标（0..行数） */
@@ -28,7 +63,7 @@ export interface IEventDropTarget {
 export function resolveEventDropDepth(pointerX: number, treeLeft: number): number {
   if (!Number.isFinite(pointerX) || !Number.isFinite(treeLeft)) return 0;
 
-  const offset = pointerX - treeLeft - EVENT_ROW_INSET;
+  const offset = pointerX - treeLeft - EVENT_TREE_CONTENT_INSET;
 
   return Math.max(0, Math.round(offset / EVENT_INDENT_STEP));
 }

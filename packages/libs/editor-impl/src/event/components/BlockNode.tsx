@@ -1,4 +1,5 @@
 import { CSSProperties, Fragment, memo, ReactElement, useRef } from 'react';
+import { EVENT_INDENT_STEP, EVENT_ROW_NUMBER_FONT_SIZE, EVENT_ROW_NUMBER_WIDTH } from '../constants';
 import { resolveEventParamStorageIndex } from '../params';
 import { sanitizeEventBlockColor } from '../model/validation';
 import {
@@ -185,6 +186,9 @@ function renderBodyLine(
           subtreeCounts={props.subtreeCounts}
           collapsed={props.collapsed}
           selectedPaths={props.selectedPaths}
+          rowIndexByPath={props.rowIndexByPath}
+          gutterActivePath={props.gutterActivePath ?? null}
+          onGutterPointerDown={props.onGutterPointerDown}
           draggingPath={props.draggingPath ?? null}
           dragging={props.draggingPath === block.path}
           dragHintId={props.dragHintId}
@@ -237,6 +241,9 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
   const selected = props.selectedPaths?.has(path) === true;
 
   if (selected) blockClasses.push('eevent-row-selected');
+
+  const rowNumber = props.rowIndexByPath?.get(path);
+  const gutterActive = props.gutterActivePath === path;
 
   const tone = schema === null ? EventBlockTone.Neutral : (schema.tone ?? EventBlockTone.Neutral);
   const customColor = schema === null ? undefined : sanitizeEventBlockColor(schema.color);
@@ -332,6 +339,34 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
         props.onSelectRow?.(path, event.ctrlKey || event.metaKey, event.shiftKey);
       }}
     >
+      {rowNumber === undefined ? null : (
+        <div
+          className={gutterActive ? 'eevent-row-number eevent-row-number-active' : 'eevent-row-number'}
+          data-test-id={`event-row-number-${path}`}
+          role="button"
+          tabIndex={-1}
+          aria-label={`第 ${rowNumber + 1} 行`}
+          style={{
+            position: 'absolute',
+            left: -(EVENT_ROW_NUMBER_WIDTH + visual.depth * EVENT_INDENT_STEP),
+            top: 0,
+            bottom: 0,
+            width: EVENT_ROW_NUMBER_WIDTH,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: EVENT_ROW_NUMBER_FONT_SIZE,
+            color: 'var(--editor-muted, #656d76)',
+          }}
+          onPointerDown={(event): void => {
+            event.stopPropagation();
+            props.onGutterPointerDown?.(event, path);
+          }}
+          onClick={(event): void => event.stopPropagation()}
+        >
+          {rowNumber + 1}
+        </div>
+      )}
       <div className="eevent-block-head">
         <div className="eevent-block-leading">
           <button

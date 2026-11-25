@@ -197,19 +197,19 @@ describe('拖拽几何纯函数', () => {
     expect(computeEventDropTarget(rows, [24, 24, 24], 100, 0, 0, '0').index).toBe(3);
   });
 
-  // 水平按缩进步长吸附，去掉行首 8px 内边距后换算深度
+  // 水平按缩进步长吸附，去掉行号列后的内容内边距再换算深度
   it('按缩进步长吸附换算目标深度', () => {
     expect(resolveEventDropDepth(0, 0)).toBe(0);
-    expect(resolveEventDropDepth(8, 0)).toBe(0);
-    expect(resolveEventDropDepth(32, 0)).toBe(1);
-    expect(resolveEventDropDepth(56, 0)).toBe(2);
-    expect(resolveEventDropDepth(104, 0)).toBe(4);
+    expect(resolveEventDropDepth(36, 0)).toBe(0);
+    expect(resolveEventDropDepth(60, 0)).toBe(1);
+    expect(resolveEventDropDepth(84, 0)).toBe(2);
+    expect(resolveEventDropDepth(132, 0)).toBe(4);
   });
 
   // 把父块拖进自己的子树 → 非法
   it('拖进自身子树时落点非法', () => {
     const rows = flattenEventTree([{ type: 'control.if', params: ['', [textBlock('x')], []] }, textBlock('y')]);
-    const target = computeEventDropTarget(rows, [24, 24, 24], 24, 24, 0, '0');
+    const target = computeEventDropTarget(rows, [24, 24, 24], 24, 60, 0, '0');
 
     expect(target.index).toBe(1);
     expect(target.depth).toBe(1);
@@ -219,7 +219,7 @@ describe('拖拽几何纯函数', () => {
   // 目标深度超过前一个兄弟深度 + 1 → 隔层悬挂 → 非法
   it('隔层悬挂时落点非法', () => {
     const rows = flattenEventTree(threeTextBlocks());
-    const target = computeEventDropTarget(rows, [24, 24, 24], 48, 56, 0, '0');
+    const target = computeEventDropTarget(rows, [24, 24, 24], 48, 84, 0, '0');
 
     expect(target.index).toBe(2);
     expect(target.depth).toBe(2);

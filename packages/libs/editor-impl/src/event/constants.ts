@@ -33,6 +33,15 @@ export const EVENT_INDENT_STEP = 24;
 /** 积木行最小高度（像素） */
 export const EVENT_ROW_MIN_HEIGHT = 24;
 
+/** 行号格宽度（像素）；行号必须渲染在行内部，不能做成独立列 */
+export const EVENT_ROW_NUMBER_WIDTH = 28;
+
+/** 行号字号（像素） */
+export const EVENT_ROW_NUMBER_FONT_SIZE = 11;
+
+/** 树内容区左内边距（像素）；插入线横向定位与深度吸附的新基准（原行首 8px 平移量 + 行号列宽） */
+export const EVENT_TREE_CONTENT_INSET = 8 + EVENT_ROW_NUMBER_WIDTH;
+
 /** 自动滚动的上下感应边缘宽度（像素） */
 export const EVENT_AUTO_SCROLL_EDGE = 24;
 

@@ -1,18 +1,23 @@
-import { IEditorPanelContext } from '@motajs/editor-core';
+import { IEditorPanel, IEditorPanelContext, IUndoContext } from '@motajs/editor-core';
 import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EVENT_NEUTRAL_VERSION } from '../constants';
 import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
 import { BlockRegistry } from '../registry';
-import { EventUndoType, IEventBlockNode, IEventPanelViewState } from '../types';
+import { EventUndoType, IEventBlockNode, IEventPanelViewState, IEventUndoData } from '../types';
 import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS, IFakeEventSetPort } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
 
 // 选择集、锚点与选择快捷键测试：点击 / Ctrl 加选与减选 / Shift 区间 / Esc / Ctrl+A / Shift+End /
 // 多块删除只记一条撤销 / 输入框内不劫持。全部用真实面板 + 内存事件集端口驱动。
+
+beforeEach((): void => {
+  // jsdom 没有 PointerEvent：用 MouseEvent 顶上，测试才能带 clientY / clientX 触发行号拖动
+  Object.defineProperty(window, 'PointerEvent', { configurable: true, writable: true, value: MouseEvent });
+});
 
 afterEach((): void => {
   cleanup();
@@ -44,7 +49,7 @@ interface ISelectionHarness {
   /** 内存事件集端口 */
   readonly port: IFakeEventSetPort;
   /** 撤销登记监听 */
-  readonly undo: ReturnType<typeof vi.fn>;
+  readonly undo: ReturnType<typeof vi.fn<(panel: IEditorPanel, context: IUndoContext<unknown>) => void>>;
 }
 
 /**
@@ -52,7 +57,9 @@ interface ISelectionHarness {
  * @param undo 撤销登记监听
  * @returns 可交给面板工厂的上下文
  */
-function createFakeContext(undo: ReturnType<typeof vi.fn>): IEditorPanelContext {
+function createFakeContext(
+  undo: (panel: IEditorPanel, context: IUndoContext<unknown>) => void,
+): IEditorPanelContext {
   return {
     requestResource: async () => null,
     createResource: async () => null,
@@ -81,7 +88,7 @@ async function createHarness(blocks: readonly IEventBlockNode[]): Promise<ISelec
   const port = createFakeEventSetPort([
     { id: 'custom-1', trigger: 'on-enter', data: { version: EVENT_NEUTRAL_VERSION, trigger: 'on-enter', blocks } },
   ]);
-  const undo = vi.fn();
+  const undo = vi.fn<(panel: IEditorPanel, context: IUndoContext<unknown>) => void>();
   const type = createEventPanelType({
     registry,
     eventSet: port,
@@ -134,6 +141,48 @@ function pressMain(key: string, init: KeyboardEventInit = {}): void {
  */
 function selectionTree(): readonly IEventBlockNode[] {
   return [loopBlock([textBlock('A'), textBlock('B')]), textBlock('C'), textBlock('D')];
+}
+
+/**
+ * 按路径给每行一个纵向矩形；jsdom 的 getBoundingClientRect 恒为 0，行号拖动命中要靠这里
+ * @param tops 路径到上沿的映射；行高固定 24px
+ */
+function stubRowRects(tops: Readonly<Record<string, number>>): void {
+  const containerBottom = 400;
+
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement): DOMRect {
+    const testId = this.getAttribute('data-test-id') ?? '';
+    const scrollTop = this.closest('.eevent-tree')?.scrollTop ?? 0;
+
+    if (testId === 'event-block-tree') return createRect(0, containerBottom - scrollTop);
+
+    const path = testId.startsWith('event-block-row-') ? testId.slice('event-block-row-'.length) : null;
+    const top = path === null ? undefined : tops[path];
+
+    if (top === undefined) return createRect(0, 0);
+
+    return createRect(top - scrollTop, top + 24 - scrollTop);
+  });
+}
+
+/**
+ * 造一个 DOMRect 形状的矩形
+ * @param top 上沿
+ * @param bottom 下沿
+ * @returns 矩形替身
+ */
+function createRect(top: number, bottom: number): DOMRect {
+  return {
+    x: 0,
+    y: top,
+    width: 400,
+    height: bottom - top,
+    top,
+    left: 0,
+    right: 400,
+    bottom,
+    toJSON: (): Record<string, never> => ({}),
+  };
 }
 
 describe('选择集与锚点', () => {
@@ -265,10 +314,11 @@ describe('多块删除', () => {
     expect(harness.undo).toHaveBeenCalledTimes(1);
 
     const context = harness.undo.mock.calls[0][1];
+    const data = context.data as IEventUndoData;
 
     expect(context.type).toBe(EventUndoType.Delete);
-    expect(context.data.before.blocks).toHaveLength(3);
-    expect(context.data.after.blocks).toHaveLength(1);
+    expect(data.before.blocks).toHaveLength(3);
+    expect(data.after.blocks).toHaveLength(1);
   });
 
   // 选择只是视图状态：不写事件集、不进撤销、不影响脏状态
@@ -282,5 +332,68 @@ describe('多块删除', () => {
     expect(harness.port.records.get('custom-1')).toBe(before);
     expect(harness.undo).not.toHaveBeenCalled();
     expect(viewState(harness.panel).dirty).toBe(false);
+  });
+});
+
+describe('行号列', () => {
+  // 行号渲染在行内部，显示绝对行号：父块 1、第一个子块 2、第二个子块 3
+  it('每行显示绝对行号', async () => {
+    await createHarness(selectionTree());
+    stubRowRects({ '0': 8, '0.0': 32, '0.1': 56, '1': 80, '2': 104 });
+
+    expect(screen.getByTestId('event-row-number-0').textContent).toBe('1');
+    expect(screen.getByTestId('event-row-number-0.0').textContent).toBe('2');
+    expect(screen.getByTestId('event-row-number-0.1').textContent).toBe('3');
+    expect(screen.getByTestId('event-row-number-1').textContent).toBe('4');
+    expect(screen.getByTestId('event-row-number-2').textContent).toBe('5');
+    expect(screen.getByTestId('event-block-row-0').contains(screen.getByTestId('event-row-number-0'))).toBe(true);
+  });
+
+  // 点击行号：选中该块及子树，锚点更新为该块
+  it('点击行号选中该块及子树', async () => {
+    const harness = await createHarness(selectionTree());
+
+    stubRowRects({ '0': 8, '0.0': 32, '0.1': 56, '1': 80, '2': 104 });
+
+    fireEvent.pointerDown(screen.getByTestId('event-row-number-0'), { clientY: 20, clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(screen.getByTestId('event-block-tree'), { clientY: 20, clientX: 0, pointerId: 1 });
+
+    expect([...viewState(harness.panel).selectedPaths]).toEqual(['0']);
+    expect(viewState(harness.panel).selectionAnchor).toBe('0');
+    expect(screen.getByTestId('event-block-row-0.0').getAttribute('aria-selected')).toBe('true');
+  });
+
+  // 按住行号上下拖动：选择替换为起点到当前行的连续范围
+  it('行号拖动把选择替换为范围', async () => {
+    const harness = await createHarness(selectionTree());
+
+    stubRowRects({ '0': 8, '0.0': 32, '0.1': 56, '1': 80, '2': 104 });
+
+    fireEvent.pointerDown(screen.getByTestId('event-row-number-0'), { clientY: 20, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(screen.getByTestId('event-block-tree'), { clientY: 88, clientX: 0, pointerId: 1 });
+
+    expect([...viewState(harness.panel).selectedPaths].sort()).toEqual(['0', '1']);
+
+    fireEvent.pointerMove(screen.getByTestId('event-block-tree'), { clientY: 112, clientX: 0, pointerId: 1 });
+
+    expect([...viewState(harness.panel).selectedPaths].sort()).toEqual(['0', '1', '2']);
+
+    fireEvent.pointerUp(screen.getByTestId('event-block-tree'), { clientY: 112, clientX: 0, pointerId: 1 });
+
+    expect(viewState(harness.panel).selectionAnchor).toBe('0');
+  });
+
+  // 行号拖动替换而不是加选：先选中最后一行，再拖 0→1，最后一行必须退出选择
+  it('行号拖动替换已有选择', async () => {
+    const harness = await createHarness(selectionTree());
+
+    stubRowRects({ '0': 8, '0.0': 32, '0.1': 56, '1': 80, '2': 104 });
+
+    clickRow('2');
+    fireEvent.pointerDown(screen.getByTestId('event-row-number-0'), { clientY: 20, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(screen.getByTestId('event-block-tree'), { clientY: 88, clientX: 0, pointerId: 1 });
+    fireEvent.pointerUp(screen.getByTestId('event-block-tree'), { clientY: 88, clientX: 0, pointerId: 1 });
+
+    expect([...viewState(harness.panel).selectedPaths].sort()).toEqual(['0', '1']);
   });
 });

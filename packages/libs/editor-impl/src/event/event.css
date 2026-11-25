@@ -616,6 +616,34 @@
   border-top: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
 }
 
+/* 行号格：渲染在行内部（同一容器、同一高度），横向移到树内容区左侧的行号列 */
+.eevent-row-number {
+  user-select: none;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.eevent-row-number:hover {
+  color: var(--editor-fg, #202124);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.eevent-row-number-active {
+  background: var(--editor-selected, #dbeafe);
+  color: var(--editor-accent, #1677ff);
+}
+
+.eevent-row-selected > .eevent-block-head {
+  background: var(--editor-selected, #dbeafe);
+}
+
+.eevent-tree-brush {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(22, 119, 255, 0.06);
+}
+
 .eevent-tree > .eevent-block:first-of-type {
   border-top: none;
 }
