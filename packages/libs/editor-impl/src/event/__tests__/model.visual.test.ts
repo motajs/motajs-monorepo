@@ -103,6 +103,19 @@ describe('buildEventVisualTree', () => {
     expect(flow[1].separator).toBe(true);
   });
 
+  it('末尾换行不产生额外行、不画分隔线', () => {
+    const schema: IEventBlockSchema = {
+      type: 'demo.trailing',
+      label: '末尾换行',
+      params: [new InputParam({ defaultValue: '' }), new LineBreakParam()],
+    };
+    const node: IEventBlockNode = { type: 'demo.trailing', params: ['a'] };
+    const flow = buildEventVisualTree(flattenEventTree([node]), [schema]).roots[0].flow;
+
+    expect(flow.length).toBe(1);
+    expect(flow[0].separator).toBe(false);
+  });
+
   it('多行参数前后强制换行、独占一行', () => {
     const schema: IEventBlockSchema = {
       type: 'demo.multiline',
