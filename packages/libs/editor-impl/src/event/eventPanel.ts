@@ -1,4 +1,5 @@
 import {
+  EditorEntryKind,
   IEditorPanel,
   IEditorPanelContext,
   IEditorPanelFactoryParam,
@@ -8,7 +9,7 @@ import {
 import { Store } from '@tanstack/store';
 import { createElement, FC } from 'react';
 import { EventPanelView } from './components';
-import { EVENT_INTERNAL_ID_PREFIX, EVENT_NEUTRAL_VERSION, EVENT_PANEL_NAME } from './constants';
+import { EVENT_FOLD_STATE_PATH, EVENT_INTERNAL_ID_PREFIX, EVENT_NEUTRAL_VERSION, EVENT_PANEL_NAME } from './constants';
 import { createEventCatalog } from './eventSet';
 import {
   createBlockNode,
@@ -18,14 +19,18 @@ import {
   insertEventBlock,
   moveEventBlock,
   moveEventBlockTo,
+  normalizeEventFoldState,
   normalizeNeutralEvent,
   parseNeutralEvent,
   removeEventBlock,
+  remapEventFoldPaths,
   resolveEventInsertAnchor,
+  serializeEventFoldState,
   serializeNeutralEvent,
   setEventParam,
   validateEventId,
 } from './model';
+import { parseTableText } from '../shared/jsonc/tableText';
 import { resolveEventParamStorageIndex } from './params';
 import {
   EventBlockPath,
@@ -37,6 +42,7 @@ import {
   IEventCatalog,
   IEventEditorCapabilities,
   IEventFlattenedRow,
+  IEventFoldState,
   IEventMeta,
   IEventPanelTarget,
   IEventPanelViewState,
@@ -81,6 +87,18 @@ interface ITextApplyResult {
  */
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 判断路径能否交给资源层：拒绝空路径、绝对路径与含 `..` 段的路径
+ * @param path 项目内相对路径
+ * @returns 路径合法时为 true
+ */
+function isSafeProjectPath(path: string): boolean {
+  if (path.length === 0) return false;
+  if (path.startsWith('/') || path.startsWith('\\')) return false;
+
+  return !path.split(/[\\/]/).includes('..');
 }
 
 /**
@@ -242,6 +260,9 @@ export class EventPanel implements IEditorPanel {
   /** 布尔脏标记：编辑提交只置位，精确比对只在保存 / 切换 / 关闭询问 / 撤销 / 进入中立视图时执行 */
   private dirtyMarked: boolean = false;
 
+  /** 全部事件的折叠状态快照；键是事件 id，值是该事件被折叠的行路径 */
+  private foldState: IEventFoldState = {};
+
   /** 关闭三态弹窗的结算函数；弹窗未打开时 undefined */
   private closeDialogResolve?: (choice: PanelCloseChoice) => void;
 
@@ -266,6 +287,7 @@ export class EventPanel implements IEditorPanel {
       dirty: false,
       saving: false,
       selectedPath: null,
+      collapsedPaths: new Set<EventBlockPath>(),
       viewMode: EventViewMode.Blocks,
       search: { open: false, query: '', groups: [], anchor: null },
       closeDialog: { open: false, saving: false },
@@ -292,6 +314,9 @@ export class EventPanel implements IEditorPanel {
         },
         onSelectRow: (path: EventBlockPath | null): void => {
           this.selectRow(path);
+        },
+        onToggleCollapse: (path: EventBlockPath): void => {
+          this.toggleFold(path);
         },
         onPickPoint: (path: EventBlockPath, paramIndex: number): void => {
           this.pickPoint(path, paramIndex);
@@ -461,6 +486,8 @@ export class EventPanel implements IEditorPanel {
     const rows = flattenEventTree(next.blocks);
     const selected = this.store.state.selectedPath;
 
+    this.remapFoldState(this.store.state.rows, rows);
+
     this.neutral = next;
 
     if (serialized === null) {
@@ -586,6 +613,150 @@ export class EventPanel implements IEditorPanel {
    */
   selectRow(path: EventBlockPath | null): void {
     this.publish({ selectedPath: path });
+  }
+
+  /**
+   * 切换一行的折叠状态：只影响画面，不进事件数据、撤销与脏判定
+   * @param path 要切换的行路径
+   */
+  toggleFold(path: EventBlockPath): void {
+    const next = new Set(this.store.state.collapsedPaths);
+
+    if (next.has(path)) next.delete(path);
+    else next.add(path);
+
+    this.publish({ collapsedPaths: next });
+  }
+
+  /**
+   * 打开事件时读取折叠文件：路径先过安全校验，缺失 / 损坏 / 路径对不上一律回「全展开」
+   *
+   * 文件里其它事件的折叠记录会一并保留在内存里，写回时按整份状态输出；
+   * 当前事件里对不上任何现有行的路径会被丢弃，并且不发布错误态。
+   * @param eventId 当前事件 id
+   * @param rows 当前事件压平后的行
+   * @returns 当前事件可用的折叠路径集合
+   */
+  async loadFoldState(eventId: string, rows: readonly IEventFlattenedRow[]): Promise<ReadonlySet<EventBlockPath>> {
+    const path = EVENT_FOLD_STATE_PATH;
+
+    try {
+      if (!isSafeProjectPath(path)) throw new Error('折叠状态文件路径非法。');
+
+      if (await this.hasProjectFile(path)) {
+        const resource = await this.context.requestResource(path);
+
+        if (resource === null) throw new Error('折叠状态文件不可用。');
+
+        const content = await resource.request();
+
+        if (typeof content !== 'string') throw new Error('折叠状态文件不是文本。');
+
+        this.foldState = normalizeEventFoldState(parseTableText(content).value);
+      } else {
+        this.foldState = normalizeEventFoldState(undefined);
+      }
+    } catch {
+      this.foldState = normalizeEventFoldState(undefined);
+    }
+
+    const existingPaths = new Set(rows.map((row) => row.path));
+    const storedPaths = this.foldState[eventId] ?? [];
+    const validPaths = storedPaths.filter((storedPath) => existingPaths.has(storedPath));
+
+    this.setFoldEventPaths(eventId, validPaths);
+
+    return new Set(validPaths);
+  }
+
+  /**
+   * 把当前事件的折叠集合写回折叠文件，并在写后立刻 flush 保证切走即落盘
+   *
+   * 写入沿用「存在则 write、不存在则 createResource」的资源通道；任何失败都静默忽略，不影响事件保存。
+   */
+  async saveFoldState(): Promise<void> {
+    const path = EVENT_FOLD_STATE_PATH;
+
+    if (!isSafeProjectPath(path)) return;
+
+    this.syncFoldState();
+
+    const text = serializeEventFoldState(this.foldState);
+
+    try {
+      if (await this.hasProjectFile(path)) {
+        const resource = await this.context.requestResource(path);
+
+        if (resource !== null) await resource.write(text);
+      } else {
+        await this.context.createResource(path, text);
+      }
+
+      await this.context.flushResource(path);
+    } catch {
+      return;
+    }
+  }
+
+  /**
+   * 按节点对象身份把当前事件的折叠记录迁到新路径；节点已不存在的条目丢弃
+   * @param beforeRows 变更前的压平行
+   * @param afterRows 变更后的压平行
+   */
+  remapFoldState(beforeRows: readonly IEventFlattenedRow[], afterRows: readonly IEventFlattenedRow[]): void {
+    const current = this.store.state.collapsedPaths;
+
+    if (current.size === 0) return;
+
+    const next = new Set(remapEventFoldPaths(beforeRows, afterRows, [...current]));
+
+    this.publish({ collapsedPaths: next });
+  }
+
+  /**
+   * 把当前事件的折叠集合同步进整份折叠状态
+   */
+  private syncFoldState(): void {
+    const eventId = this.currentEventId;
+
+    if (eventId === undefined) return;
+
+    this.setFoldEventPaths(eventId, [...this.store.state.collapsedPaths]);
+  }
+
+  /**
+   * 替换整份折叠状态里某个事件的条目；空数组表示从文件里去掉该事件
+   * @param eventId 事件 id
+   * @param paths 该事件的折叠路径
+   */
+  private setFoldEventPaths(eventId: string, paths: readonly EventBlockPath[]): void {
+    const next: Record<string, readonly EventBlockPath[]> = Object.create(null);
+
+    for (const key of Object.keys(this.foldState)) {
+      if (key === eventId) continue;
+
+      const existing = this.foldState[key];
+
+      if (existing.length > 0) next[key] = existing;
+    }
+
+    if (paths.length > 0) next[eventId] = paths;
+
+    this.foldState = next;
+  }
+
+  /**
+   * 判断项目内某个文件是否存在：按父目录列出直接子条目，不读取内容
+   * @param path 文件的项目内相对路径
+   * @returns 文件存在时为 true
+   */
+  private async hasProjectFile(path: string): Promise<boolean> {
+    const index = path.lastIndexOf('/');
+    const directory = index < 0 ? '' : path.slice(0, index);
+    const name = index < 0 ? path : path.slice(index + 1);
+    const entries = await this.context.listDirectory(directory);
+
+    return entries.some((entry) => entry.name === name && entry.kind === EditorEntryKind.File);
   }
 
   /**
@@ -778,7 +949,13 @@ export class EventPanel implements IEditorPanel {
 
     if (next === undefined) {
       this.discardTextDraft();
-      this.publish({ currentEventId: null, rows: [], trigger: '', dirty: false });
+      this.publish({
+        currentEventId: null,
+        rows: [],
+        collapsedPaths: new Set<EventBlockPath>(),
+        trigger: '',
+        dirty: false,
+      });
       this.setStatus(EventPanelStatus.Ready);
       this.selectRow(null);
 
@@ -845,6 +1022,8 @@ export class EventPanel implements IEditorPanel {
       }
     }
 
+    if (this.currentEventId !== undefined) await this.saveFoldState();
+
     this.setStatus(EventPanelStatus.Loading);
 
     try {
@@ -857,6 +1036,8 @@ export class EventPanel implements IEditorPanel {
       if (!result.ok || result.value === undefined) throw new Error(describeTranslateDiagnostics(result.diagnostics));
 
       const neutral = normalizeNeutralEvent(result.value);
+      const rows = flattenEventTree(neutral.blocks);
+      const collapsedPaths = await this.loadFoldState(id, rows);
 
       if (this.currentEventId !== undefined) this.registerBarrier(id);
 
@@ -866,7 +1047,8 @@ export class EventPanel implements IEditorPanel {
       this.textBaseline = '';
       this.publish({
         currentEventId: id,
-        rows: flattenEventTree(neutral.blocks),
+        rows,
+        collapsedPaths,
         trigger: neutral.trigger,
         dirty: false,
         notice: null,
@@ -921,6 +1103,8 @@ export class EventPanel implements IEditorPanel {
     const neutral = this.neutral;
 
     if (neutral === undefined) return false;
+
+    await this.saveFoldState();
 
     const baseline = this.baseline;
 
@@ -1279,6 +1463,8 @@ export class EventPanel implements IEditorPanel {
     const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
     const nextRows = flattenEventTree(next.blocks);
 
+    this.remapFoldState(this.store.state.rows, nextRows);
+
     this.neutral = next;
     this.markDirty();
     this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
@@ -1312,6 +1498,8 @@ export class EventPanel implements IEditorPanel {
 
     const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
     const nextRows = flattenEventTree(next.blocks);
+
+    this.remapFoldState(this.store.state.rows, nextRows);
 
     this.neutral = next;
     this.markDirty();
@@ -1466,6 +1654,8 @@ export class EventPanel implements IEditorPanel {
     const nextRows = flattenEventTree(next.blocks);
     const inserted = nextRows.find((row) => row.node === node);
 
+    this.remapFoldState(this.store.state.rows, nextRows);
+
     this.neutral = next;
     this.markDirty();
     this.publish({
@@ -1502,6 +1692,8 @@ export class EventPanel implements IEditorPanel {
     const nextRows = flattenEventTree(next.blocks);
     const inserted = nextRows.find((row) => row.node === node);
 
+    this.remapFoldState(this.store.state.rows, nextRows);
+
     this.neutral = next;
     this.markDirty();
     this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
@@ -1524,11 +1716,14 @@ export class EventPanel implements IEditorPanel {
     if (blocks === neutral.blocks) return;
 
     const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const nextRows = flattenEventTree(next.blocks);
     const selected = this.store.state.selectedPath;
+
+    this.remapFoldState(this.store.state.rows, nextRows);
 
     this.neutral = next;
     this.markDirty();
-    this.publish({ rows: flattenEventTree(next.blocks), trigger: next.trigger, dirty: true });
+    this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
 
     if (selected !== null && (selected === path || selected.startsWith(`${path}.`))) {
       this.selectRow(null);
@@ -1686,6 +1881,8 @@ export class EventPanel implements IEditorPanel {
    * @returns 释放完成的 Promise
    */
   async dispose(): Promise<void> {
+    await this.saveFoldState();
+
     const closeResolve = this.closeDialogResolve;
     const switchResolve = this.switchDialogResolve;
 

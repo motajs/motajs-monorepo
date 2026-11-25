@@ -202,8 +202,10 @@ function renderContent(
       schemas={props.schemas ?? state.schemas}
       events={state.events}
       selectedPath={state.selectedPath}
+      collapsedPaths={state.collapsedPaths}
       onParamChange={props.onParamChange}
       onSelectRow={props.onSelectRow}
+      onToggleCollapse={props.onToggleCollapse}
       onPickPoint={props.onPickPoint}
       onPickAsset={props.onPickAsset}
       onOpenSearch={props.onOpenSearch}

@@ -185,6 +185,7 @@ function createState(blocks: readonly IEventBlockNode[]): IEventPanelViewState {
     dirty: false,
     saving: false,
     selectedPath: null,
+    collapsedPaths: new Set<string>(),
     viewMode: EventViewMode.Blocks,
     search: { open: false, query: '', groups: [], anchor: null },
     closeDialog: { open: false, saving: false },

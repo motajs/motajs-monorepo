@@ -67,6 +67,7 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           onSave={props.onSave}
           onParamChange={props.onParamChange}
           onSelectRow={props.onSelectRow}
+          onToggleCollapse={props.onToggleCollapse}
           onPickPoint={props.onPickPoint}
           onPickAsset={props.onPickAsset}
           onOpenSearch={props.onOpenSearch}

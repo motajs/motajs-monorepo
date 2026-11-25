@@ -239,7 +239,6 @@ function findNextSiblingIndex(rows: readonly IEventFlattenedRow[], fromIndex: nu
  * @returns 积木树元素
  */
 export function BlockTree(props: IBlockTreeProps): ReactElement {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>((): ReadonlySet<string> => new Set<string>());
   const [drag, setDrag] = useState<IEventDragState | undefined>(undefined);
   const [announce, setAnnounce] = useState('');
   const treeRef = useRef<HTMLDivElement | null>(null);
@@ -274,18 +273,6 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
     propsRef.current = props;
     treeModelRef.current = treeModel;
   });
-
-  // 折叠只影响渲染：命中的行保留，子孙行暂时不渲染；引用稳定，块组件 memo 才不会整树重渲染
-  const handleToggle = useCallback((path: string): void => {
-    setCollapsed((previous): ReadonlySet<string> => {
-      const next = new Set(previous);
-
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-
-      return next;
-    });
-  }, []);
 
   // 自动滚动帧：拖动期间每帧检查指针是否贴近上下边缘，贴近则按纯函数给的增量滚动
   const runAutoScrollFrame = (): void => {
@@ -691,7 +678,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
             <BlockNode
               key={getStableRowKey(keyMapRef.current, keyCounterRef.current, block.node)}
               visual={block}
-              expanded={!collapsed.has(block.path)}
+              expanded={props.collapsedPaths?.has(block.path) !== true}
               collapsedCount={treeModel.descendantCountByPath.get(block.path) ?? 0}
               subtreeCounts={treeModel.descendantCountByPath}
               selected={props.selectedPath === block.path}
@@ -702,10 +689,10 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
               events={props.events}
               optionsProvider={props.optionsProvider}
               pendingInsertType={props.pendingInsertType ?? null}
-              collapsed={collapsed}
+              collapsed={props.collapsedPaths}
               onParamChange={props.onParamChange}
               onSelectRow={props.onSelectRow}
-              onToggleCollapse={handleToggle}
+              onToggleCollapse={props.onToggleCollapse}
               onPickPoint={props.onPickPoint}
               onPickAsset={props.onPickAsset}
               onOpenSearch={props.onOpenSearch}

@@ -220,6 +220,7 @@ function createEditorState(blocks: readonly IEventBlockNode[]): IEventPanelViewS
     dirty: false,
     saving: false,
     selectedPath: null,
+    collapsedPaths: new Set<string>(),
     viewMode: EventViewMode.Blocks,
     search: { open: false, query: '', groups: [], anchor: null },
     closeDialog: { open: false, saving: false },

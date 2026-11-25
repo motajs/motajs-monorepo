@@ -851,6 +851,8 @@ export interface IEventPanelViewState {
   readonly saving: boolean;
   /** 当前选中的积木行路径；未选中时为 null */
   readonly selectedPath: EventBlockPath | null;
+  /** 当前事件被折叠的行路径集合；只影响画面，不进数据、撤销与脏判定 */
+  readonly collapsedPaths: ReadonlySet<EventBlockPath>;
   /** 当前视图 */
   readonly viewMode: EventViewMode;
   /** 积木搜索弹层状态 */
@@ -901,6 +903,12 @@ export interface IEventPanelViewProps {
    * @param path 行路径；取消选中时为 null
    */
   onSelectRow(path: EventBlockPath | null): void;
+
+  /**
+   * 切换一行的折叠状态
+   * @param path 行路径
+   */
+  onToggleCollapse?(path: EventBlockPath): void;
 
   /**
    * 为坐标参数打开选点
@@ -1064,6 +1072,12 @@ export interface IEventEditorViewProps {
    * @param path 行路径；取消选中时为 null
    */
   onSelectRow(path: EventBlockPath | null): void;
+
+  /**
+   * 切换一行的折叠状态
+   * @param path 行路径
+   */
+  onToggleCollapse?(path: EventBlockPath): void;
 
   /**
    * 为坐标参数打开选点
@@ -1646,6 +1660,8 @@ export interface IBlockTreeProps {
   readonly schemas: readonly IEventBlockSchema[];
   /** 外部注入的已缓存视觉模型；不传时组件按 rows 与 schemas 自建 */
   readonly treeModel?: IEventTreeModel;
+  /** 已折叠的行路径集合；由面板持有，组件不再自己保存 */
+  readonly collapsedPaths?: ReadonlySet<EventBlockPath>;
   /** 事件引用参数的候选事件列表 */
   readonly events?: readonly IEventMeta[];
 
@@ -1702,6 +1718,12 @@ export interface IBlockTreeProps {
 
   /** 树里当前待插入的积木类型；非空时所有插入行进入可点击激活态 */
   readonly pendingInsertType?: string | null;
+
+  /**
+   * 切换一行的折叠状态
+   * @param path 行路径
+   */
+  onToggleCollapse?(path: EventBlockPath): void;
 
   /**
    * 在指定落点插入一个新积木
