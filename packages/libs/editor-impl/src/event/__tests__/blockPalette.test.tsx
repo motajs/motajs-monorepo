@@ -22,7 +22,7 @@ configure({ testIdAttribute: 'data-test-id' });
 
 /** 调色板测试 schema：内置块去掉 demo.jsonPayload，再加一个「演示」分类的注入块 */
 const PALETTE_SCHEMAS: readonly IEventBlockSchema[] = Object.freeze([
-  ...EVENT_TEST_SCHEMAS.filter((schema): boolean => schema.type !== 'demo.jsonPayload'),
+  ...EVENT_TEST_SCHEMAS.filter((schema): boolean => schema.type !== 'demo.jsonPayload' && schema.type !== 'demo.allParams'),
   { type: 'demo.toggle', label: '演示开关', category: '演示', keywords: ['demo'] },
 ]);
 
@@ -487,12 +487,12 @@ describe('调色板插入', () => {
 
     renderEditor([ifBlock()], onInsertAt);
     fireEvent.click(screen.getByTestId('event-palette-item-data.text'));
-    fireEvent.click(screen.getByTestId('event-block-add-child-0-then'));
+    fireEvent.click(screen.getByTestId('event-block-add-child-0-1'));
 
     expect(onInsertAt).toHaveBeenCalledTimes(1);
     expect(onInsertAt).toHaveBeenCalledWith('data.text', {
       parentPath: '0',
-      bodyId: 'then',
+      bodyId: '1',
       index: 0,
       depth: 1,
     });
@@ -588,8 +588,8 @@ describe('调色板插入', () => {
         { path: '1', height: 24 },
       ],
       [
-        { testId: 'event-block-add-child-0-then', top: 56, bottom: 80 },
-        { testId: 'event-block-add-child-0-else', top: 80, bottom: 104 },
+        { testId: 'event-block-add-child-0-1', top: 56, bottom: 80 },
+        { testId: 'event-block-add-child-0-2', top: 80, bottom: 104 },
         { testId: 'event-block-slot-root', top: 104, bottom: 128 },
       ],
     );
@@ -607,7 +607,7 @@ describe('调色板插入', () => {
     expect(onInsertAt).toHaveBeenCalledTimes(1);
     expect(onInsertAt).toHaveBeenCalledWith('data.text', {
       parentPath: '0',
-      bodyId: 'then',
+      bodyId: '1',
       index: 0,
       depth: 1,
     });
@@ -624,8 +624,8 @@ describe('调色板插入', () => {
         { path: '1', height: 24 },
       ],
       [
-        { testId: 'event-block-add-child-0-then', top: 56, bottom: 80 },
-        { testId: 'event-block-add-child-0-else', top: 80, bottom: 104 },
+        { testId: 'event-block-add-child-0-1', top: 56, bottom: 80 },
+        { testId: 'event-block-add-child-0-2', top: 80, bottom: 104 },
       ],
     );
     renderEditor([ifBlock(), textBlock('A')], onInsertAt);
@@ -653,8 +653,8 @@ describe('调色板插入', () => {
         { path: '1', height: 24 },
       ],
       [
-        { testId: 'event-block-add-child-0-then', top: 56, bottom: 80 },
-        { testId: 'event-block-add-child-0-else', top: 80, bottom: 104 },
+        { testId: 'event-block-add-child-0-1', top: 56, bottom: 80 },
+        { testId: 'event-block-add-child-0-2', top: 80, bottom: 104 },
       ],
     );
     renderEditor([ifBlock(), textBlock('A')], onInsertAt);
@@ -684,7 +684,7 @@ describe('调色板插入', () => {
         { path: '0', height: 24 },
         { path: '1', height: 24 },
       ],
-      [{ testId: 'event-block-add-child-0-then', top: 56, bottom: 80 }],
+      [{ testId: 'event-block-add-child-0-1', top: 56, bottom: 80 }],
     );
     renderEditor([ifBlock(), textBlock('A')], onInsertAt);
 
@@ -720,8 +720,8 @@ describe('调色板自动滚动', () => {
         { path: '1', height: 24 },
       ],
       [
-        { testId: 'event-block-add-child-0-then', top: 180, bottom: 200 },
-        { testId: 'event-block-add-child-0-else', top: 210, bottom: 230 },
+        { testId: 'event-block-add-child-0-1', top: 180, bottom: 200 },
+        { testId: 'event-block-add-child-0-2', top: 210, bottom: 230 },
       ],
       200,
     );
@@ -751,7 +751,7 @@ describe('调色板自动滚动', () => {
     expect(onInsertAt).toHaveBeenCalledTimes(1);
     expect(onInsertAt).toHaveBeenCalledWith('data.text', {
       parentPath: '0',
-      bodyId: 'else',
+      bodyId: '2',
       index: 0,
       depth: 1,
     });
@@ -785,13 +785,13 @@ describe('真实面板调色板插入', () => {
     fireEvent.click(screen.getByTestId('event-activity-toggle-palette'));
     fireEvent.click(screen.getByTestId('event-palette-item-data.text'));
 
-    const body = screen.getByTestId('event-block-body-0-then');
+    const body = screen.getByTestId('event-block-body-0-1');
 
     expect(within(body).queryAllByTestId(/^event-block-row-/)).toHaveLength(0);
 
-    fireEvent.click(screen.getByTestId('event-block-add-child-0-then'));
+    fireEvent.click(screen.getByTestId('event-block-add-child-0-1'));
 
-    expect(within(screen.getByTestId('event-block-body-0-then')).getAllByTestId(/^event-block-row-/)).toHaveLength(1);
+    expect(within(screen.getByTestId('event-block-body-0-1')).getAllByTestId(/^event-block-row-/)).toHaveLength(1);
     expect(screen.getByTestId('event-block-type-0.0').textContent).toBe('文本');
   });
 
@@ -822,10 +822,10 @@ describe('真实面板调色板插入', () => {
 
     expect(screen.queryByTestId('event-block-search-popover')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('event-block-add-child-0-then'));
+    fireEvent.click(screen.getByTestId('event-block-add-child-0-1'));
 
     expect(screen.queryByTestId('event-block-search-popover')).not.toBeNull();
-    expect(within(screen.getByTestId('event-block-body-0-then')).queryAllByTestId(/^event-block-row-/)).toHaveLength(0);
+    expect(within(screen.getByTestId('event-block-body-0-1')).queryAllByTestId(/^event-block-row-/)).toHaveLength(0);
   });
 
   // 默认视图是事件列表：调色板不在 DOM 里；点活动栏图标后两个视图互斥切换

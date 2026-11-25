@@ -1,4 +1,4 @@
-﻿import { IEditorPanelContext } from '@motajs/editor-core';
+import { IEditorPanelContext } from '@motajs/editor-core';
 import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -1062,7 +1062,7 @@ describe('选点与素材能力', () => {
       open: () => Promise.resolve({ x: Number.NaN, y: 1 }),
     };
     const harness = createHarness({
-      records: [createRecord('custom-1', 'on-enter', [paramBlock('demo.point', 'at', { x: 1, y: 2 })])],
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('demo.point', 'at', [1, 2])])],
       extraSchemas: CAPABILITY_SCHEMAS,
       pointSelect: opener,
     });
@@ -1075,7 +1075,7 @@ describe('选点与素材能力', () => {
       await Promise.resolve();
     });
 
-    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toEqual({ x: 1, y: 2 });
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toEqual([1, 2]);
     expect(harness.panel['store'].state.notice).toContain('选点返回的坐标无效');
   });
 
@@ -1089,7 +1089,7 @@ describe('选点与素材能力', () => {
       },
     };
     const harness = createHarness({
-      records: [createRecord('custom-1', 'on-enter', [paramBlock('demo.point', 'at', { x: 1, y: 2 })])],
+      records: [createRecord('custom-1', 'on-enter', [paramBlock('demo.point', 'at', [1, 2])])],
       extraSchemas: CAPABILITY_SCHEMAS,
       pointSelect: opener,
     });
@@ -1104,7 +1104,7 @@ describe('选点与素材能力', () => {
 
     expect(requests[0]?.x).toBe(1);
     expect(requests[0]?.y).toBe(2);
-    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toEqual({ x: 3, y: 4 });
+    expect(harness.panel['store'].state.rows[0]?.node.params[0]).toEqual([3, 4]);
   });
 
   // 素材能力回填已选素材，确认后把结果写成逗号分隔字符串

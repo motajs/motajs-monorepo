@@ -376,7 +376,7 @@ describe('指针拖动', () => {
     fireEvent.pointerUp(handle(), { clientY: 84, clientX: 0, pointerId: 1 });
 
     expect(onMoveBlockTo).toHaveBeenCalledTimes(1);
-    expect(onMoveBlockTo).toHaveBeenCalledWith('0.0', { parentPath: '0', bodyId: 'body', index: 2, depth: 1 });
+    expect(onMoveBlockTo).toHaveBeenCalledWith('0.0', { parentPath: '0', bodyId: '1', index: 2, depth: 1 });
     expect(onMoveBlock).not.toHaveBeenCalled();
   });
 
@@ -464,7 +464,7 @@ describe('指针拖动', () => {
         { path: '0', height: 24 },
         { path: '0.0', height: 24 },
       ],
-      [{ testId: 'event-block-add-child-0-body', top: 56, bottom: 80 }],
+      [{ testId: 'event-block-add-child-0-1', top: 56, bottom: 80 }],
     );
     render(
       <BlockTree
@@ -1022,8 +1022,8 @@ describe('指针拖动', () => {
         { path: '2', height: 24 },
       ],
       [
-        { testId: 'event-block-add-child-0-then', top: 60, bottom: 64 },
-        { testId: 'event-block-add-child-0-else', top: 70, bottom: 74 },
+        { testId: 'event-block-add-child-0-1', top: 60, bottom: 64 },
+        { testId: 'event-block-add-child-0-2', top: 70, bottom: 74 },
         { testId: 'event-block-slot-root', top: 90, bottom: 94 },
       ],
     );
@@ -1329,7 +1329,7 @@ describe('真实面板拖动', () => {
     const initial = {
       version: EVENT_NEUTRAL_VERSION,
       trigger: 'on-enter',
-      blocks: [{ type: 'control.if', params: {}, bodies: { then: [], else: [] }, values: {} }, textBlock('A')],
+      blocks: [{ type: 'control.if', params: ['', [], []] }, textBlock('A')],
     };
     const port = createFakeEventSetPort([{ id: 'custom-3', trigger: 'on-enter', data: initial }]);
     const type = createEventPanelType({ registry, eventSet: port, translator: createFakeTranslator() });
@@ -1350,8 +1350,8 @@ describe('真实面板拖动', () => {
         { path: '1', height: 24 },
       ],
       [
-        { testId: 'event-block-add-child-0-then', top: 56, bottom: 80 },
-        { testId: 'event-block-add-child-0-else', top: 80, bottom: 104 },
+        { testId: 'event-block-add-child-0-1', top: 56, bottom: 80 },
+        { testId: 'event-block-add-child-0-2', top: 80, bottom: 104 },
         { testId: 'event-block-slot-root', top: 104, bottom: 128 },
       ],
     );
