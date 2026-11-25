@@ -849,8 +849,10 @@ export interface IEventPanelViewState {
   readonly dirty: boolean;
   /** 是否正在保存 */
   readonly saving: boolean;
-  /** 当前选中的积木行路径；未选中时为 null */
-  readonly selectedPath: EventBlockPath | null;
+  /** 选择集：被选中块的路径；选中父块即包含其整棵子树；不进事件数据、撤销与脏判定 */
+  readonly selectedPaths: ReadonlySet<EventBlockPath>;
+  /** 锚点 = 最后点中的块；Shift 点击 / Shift+End 从这里扩展范围 */
+  readonly selectionAnchor: EventBlockPath | null;
   /** 当前事件被折叠的行路径集合；只影响画面，不进数据、撤销与脏判定 */
   readonly collapsedPaths: ReadonlySet<EventBlockPath>;
   /** 当前视图 */
@@ -899,10 +901,24 @@ export interface IEventPanelViewProps {
   onParamChange(path: EventBlockPath, paramIndex: number, value: unknown): void;
 
   /**
-   * 选中 / 取消选中一行积木
+   * 点击一行积木：普通点击替换为单选，Ctrl 加选 / 减选，Shift 扩展为连续范围
    * @param path 行路径；取消选中时为 null
+   * @param additive Ctrl 点击：加选 / 取消选
+   * @param range Shift 点击：从锚点扩展到该行
    */
-  onSelectRow(path: EventBlockPath | null): void;
+  onSelectRow(path: EventBlockPath | null, additive?: boolean, range?: boolean): void;
+
+  /** Ctrl+A：选中锚点所在层的全部兄弟；无选中时选顶层全部 */
+  onSelectSiblings?(): void;
+
+  /** Shift+End：从当前块选到本层最后一个兄弟 */
+  onSelectToLayerEnd?(): void;
+
+  /** Esc：清空选择 */
+  onClearSelection?(): void;
+
+  /** Delete / Backspace：删除全部选中块，只记一条撤销 */
+  onDeleteSelection?(): void;
 
   /**
    * 切换一行的折叠状态
@@ -1068,10 +1084,24 @@ export interface IEventEditorViewProps {
   onParamChange(path: EventBlockPath, paramIndex: number, value: unknown): void;
 
   /**
-   * 选中 / 取消选中一行积木
+   * 点击一行积木：普通点击替换为单选，Ctrl 加选 / 减选，Shift 扩展为连续范围
    * @param path 行路径；取消选中时为 null
+   * @param additive Ctrl 点击：加选 / 取消选
+   * @param range Shift 点击：从锚点扩展到该行
    */
-  onSelectRow(path: EventBlockPath | null): void;
+  onSelectRow(path: EventBlockPath | null, additive?: boolean, range?: boolean): void;
+
+  /** Ctrl+A：选中锚点所在层的全部兄弟；无选中时选顶层全部 */
+  onSelectSiblings?(): void;
+
+  /** Shift+End：从当前块选到本层最后一个兄弟 */
+  onSelectToLayerEnd?(): void;
+
+  /** Esc：清空选择 */
+  onClearSelection?(): void;
+
+  /** Delete / Backspace：删除全部选中块，只记一条撤销 */
+  onDeleteSelection?(): void;
 
   /**
    * 切换一行的折叠状态
@@ -1453,10 +1483,8 @@ export interface IBlockNodeProps {
   readonly subtreeCounts?: IEventDescendantCountMap;
   /** 已折叠的行路径集合；递归下传，供更深层的子块自己判断展开态 */
   readonly collapsed?: ReadonlySet<string>;
-  /** 该块是否选中 */
-  readonly selected: boolean;
-  /** 当前选中的行路径；未选中时为 null／undefined；递归下传，供 body 与值槽里的子块判断选中态 */
-  readonly selectedPath?: EventBlockPath | null;
+  /** 高亮选择集：包含被选中块及其整棵子树的行路径；递归下传，供深层子块判断选中态 */
+  readonly selectedPaths?: ReadonlySet<EventBlockPath>;
   /** 该块是否正在被拖动 */
   readonly dragging?: boolean;
   /** 当前被拖动的行路径；递归下传，供 body / 值槽里的子块判断自己是否正被拖动 */
@@ -1482,7 +1510,7 @@ export interface IBlockNodeProps {
    * 选中 / 取消选中该块
    * @param path 行路径；取消选中时为 null
    */
-  onSelectRow?(path: EventBlockPath | null): void;
+  onSelectRow?(path: EventBlockPath | null, additive?: boolean, range?: boolean): void;
 
   /**
    * 切换该块折叠状态
@@ -1545,8 +1573,6 @@ export interface IBlockBodyProps {
   readonly events?: readonly IEventMeta[];
   /** 宿主注入的异步选项能力，往下透传给参数控件 */
   readonly optionsProvider?: IEventParamOptionsProvider;
-  /** 当前选中的行路径；未选中时为 null */
-  readonly selectedPath?: EventBlockPath | null;
   /** 树里当前待插入的积木类型 */
   readonly pendingInsertType?: string | null;
   /** 递归渲染好的子块；由外层块组件传入，子块区本身不引用块组件 */
@@ -1564,7 +1590,7 @@ export interface IBlockBodyProps {
    * 选中 / 取消选中一行
    * @param path 行路径；取消选中时为 null
    */
-  onSelectRow?(path: EventBlockPath | null): void;
+  onSelectRow?(path: EventBlockPath | null, additive?: boolean, range?: boolean): void;
 
   /**
    * 为坐标参数打开选点
@@ -1673,14 +1699,19 @@ export interface IBlockTreeProps {
    */
   onParamChange(path: EventBlockPath, paramIndex: number, value: unknown): void;
 
-  /** 当前选中的行路径；未选中时为 null */
-  readonly selectedPath?: EventBlockPath | null;
+  /** 选择集：被选中块的路径；选中父块即包含整棵子树 */
+  readonly selectedPaths?: ReadonlySet<EventBlockPath>;
+
+  /** 锚点 = 最后点中的块；Shift 点击 / Shift+End 从这里扩展范围 */
+  readonly selectionAnchor?: EventBlockPath | null;
 
   /**
-   * 选中 / 取消选中一行
+   * 点击一行积木：普通点击替换为单选，Ctrl 加选 / 减选，Shift 扩展为连续范围
    * @param path 行路径；取消选中时为 null
+   * @param additive Ctrl 点击：加选 / 取消选
+   * @param range Shift 点击：从锚点扩展到该行
    */
-  onSelectRow?(path: EventBlockPath | null): void;
+  onSelectRow?(path: EventBlockPath | null, additive?: boolean, range?: boolean): void;
 
   /**
    * 为坐标参数打开选点

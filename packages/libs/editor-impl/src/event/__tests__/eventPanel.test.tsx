@@ -1069,7 +1069,8 @@ describe('移动后选中', () => {
     harness.panel.selectRow('0.0');
     harness.panel.moveBlock('0.0', 4, 1);
 
-    expect(harness.panel['store'].state.selectedPath).toBe('0.2');
+    expect(harness.panel['store'].state.selectedPaths.has('0.2')).toBe(true);
+    expect(harness.panel['store'].state.selectionAnchor).toBe('0.2');
 
     const moved = harness.panel['store'].state.rows.find((row) => row.path === '0.2');
 

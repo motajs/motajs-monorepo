@@ -286,7 +286,8 @@ export class EventPanel implements IEditorPanel {
       triggerCatalogAvailable: false,
       dirty: false,
       saving: false,
-      selectedPath: null,
+      selectedPaths: new Set<EventBlockPath>(),
+      selectionAnchor: null,
       collapsedPaths: new Set<EventBlockPath>(),
       viewMode: EventViewMode.Blocks,
       search: { open: false, query: '', groups: [], anchor: null },
@@ -312,8 +313,20 @@ export class EventPanel implements IEditorPanel {
         onParamChange: (path: EventBlockPath, paramIndex: number, value: unknown): void => {
           this.setParam(path, paramIndex, value);
         },
-        onSelectRow: (path: EventBlockPath | null): void => {
-          this.selectRow(path);
+        onSelectRow: (path: EventBlockPath | null, additive?: boolean, range?: boolean): void => {
+          this.selectRow(path, additive, range);
+        },
+        onSelectSiblings: (): void => {
+          this.selectSiblings();
+        },
+        onSelectToLayerEnd: (): void => {
+          this.selectToLayerEnd();
+        },
+        onClearSelection: (): void => {
+          this.clearSelection();
+        },
+        onDeleteSelection: (): void => {
+          this.deleteSelection();
         },
         onToggleCollapse: (path: EventBlockPath): void => {
           this.toggleFold(path);
@@ -484,9 +497,10 @@ export class EventPanel implements IEditorPanel {
   private applySnapshot(next: INeutralEvent): void {
     const serialized = trySerializeNeutralEvent(next);
     const rows = flattenEventTree(next.blocks);
-    const selected = this.store.state.selectedPath;
+    const beforeRows = this.store.state.rows;
 
-    this.remapFoldState(this.store.state.rows, rows);
+    this.remapFoldState(beforeRows, rows);
+    this.remapSelection(beforeRows, rows);
 
     this.neutral = next;
 
@@ -502,8 +516,6 @@ export class EventPanel implements IEditorPanel {
         textError: null,
       });
     }
-
-    if (selected !== null && !rows.some((row) => row.path === selected)) this.selectRow(null);
 
     this.refreshRealTextIfVisible();
   }
@@ -608,11 +620,267 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
-   * `selectedPath` 的唯一写入点：只改选中路径，不重算行、不清脏、不进撤销
-   * @param path 要选中的行路径；取消选中时为 null
+   * 点击一行积木的统一入口：普通点击替换单选，Ctrl 加选 / 减选，Shift 从锚点扩展范围
+   * @param path 行路径；取消选中时为 null
+   * @param additive Ctrl 点击：加选 / 取消选
+   * @param range Shift 点击：从锚点扩展到该行
    */
-  selectRow(path: EventBlockPath | null): void {
-    this.publish({ selectedPath: path });
+  selectRow(path: EventBlockPath | null, additive: boolean = false, range: boolean = false): void {
+    if (path === null) {
+      this.clearSelection();
+
+      return;
+    }
+
+    if (range) {
+      this.selectRangeTo(path);
+
+      return;
+    }
+
+    if (additive) {
+      if (this.store.state.selectedPaths.has(path)) this.removeFromSelection(path);
+      else this.addToSelection(path);
+
+      return;
+    }
+
+    this.selectBlock(path);
+  }
+
+  /**
+   * 单选一块：选择集替换为「该块及整棵子树」的根，锚点更新为该块
+   * @param path 要选中的块路径
+   */
+  selectBlock(path: EventBlockPath): void {
+    this.publish({ selectedPaths: new Set<EventBlockPath>([path]), selectionAnchor: path });
+  }
+
+  /**
+   * 加选一块：父块即代表整棵子树；同层已被祖先覆盖的条目在归一化时去重
+   * @param path 要加选的块路径
+   */
+  addToSelection(path: EventBlockPath): void {
+    const next = new Set(this.store.state.selectedPaths);
+
+    next.add(path);
+    this.publish({ selectedPaths: this.normalizeSelection(next), selectionAnchor: path });
+  }
+
+  /**
+   * 减选一块：只移除该块自身，不连带子树里的其他独立选中项
+   * @param path 要减选的块路径
+   */
+  removeFromSelection(path: EventBlockPath): void {
+    const next = new Set(this.store.state.selectedPaths);
+
+    next.delete(path);
+
+    const anchor = this.store.state.selectionAnchor === path ? null : this.store.state.selectionAnchor;
+
+    this.publish({ selectedPaths: next, selectionAnchor: anchor });
+  }
+
+  /**
+   * 从锚点到目标扩展为连续范围：按压平顺序取区间，父块覆盖子树后多余条目会被去重
+   * @param path 范围终点
+   */
+  selectRangeTo(path: EventBlockPath): void {
+    const anchor = this.store.state.selectionAnchor;
+    const rows = this.store.state.rows;
+
+    if (anchor === null) {
+      this.selectBlock(path);
+
+      return;
+    }
+
+    const start = rows.findIndex((row): boolean => row.path === anchor);
+    const end = rows.findIndex((row): boolean => row.path === path);
+
+    if (start < 0 || end < 0) {
+      this.selectBlock(path);
+
+      return;
+    }
+
+    const candidates = new Set<EventBlockPath>();
+    const low = Math.min(start, end);
+    const high = Math.max(start, end);
+
+    for (let index = low; index <= high; index++) candidates.add(rows[index].path);
+
+    this.publish({ selectedPaths: this.normalizeSelection(candidates) });
+  }
+
+  /**
+   * Ctrl+A：选中锚点所在层的全部兄弟；无锚点时选中顶层全部
+   */
+  selectSiblings(): void {
+    const rows = this.store.state.rows;
+    const anchor = this.store.state.selectionAnchor;
+    const candidates = new Set<EventBlockPath>();
+
+    if (anchor === null) {
+      for (const row of rows) {
+        if (row.depth === 0) candidates.add(row.path);
+      }
+    } else {
+      const anchorRow = rows.find((row): boolean => row.path === anchor);
+
+      if (anchorRow === undefined) {
+        this.clearSelection();
+
+        return;
+      }
+
+      for (const row of rows) {
+        if (row.depth === anchorRow.depth && row.parentPath === anchorRow.parentPath) candidates.add(row.path);
+      }
+    }
+
+    this.publish({ selectedPaths: this.normalizeSelection(candidates) });
+  }
+
+  /**
+   * Shift+End：从当前块选到本层最后一个兄弟
+   */
+  selectToLayerEnd(): void {
+    const rows = this.store.state.rows;
+    const anchor = this.store.state.selectionAnchor;
+
+    if (anchor === null) return;
+
+    const anchorIndex = rows.findIndex((row): boolean => row.path === anchor);
+
+    if (anchorIndex < 0) return;
+
+    const anchorRow = rows[anchorIndex];
+    const candidates = new Set<EventBlockPath>();
+
+    for (let index = anchorIndex; index < rows.length; index++) {
+      const row = rows[index];
+
+      if (row.depth < anchorRow.depth) break;
+      if (row.depth === anchorRow.depth && row.parentPath === anchorRow.parentPath) candidates.add(row.path);
+    }
+
+    this.publish({ selectedPaths: this.normalizeSelection(candidates) });
+  }
+
+  /**
+   * Esc：清空选择与锚点；只改视图状态，不碰事件数据、撤销与脏判定
+   */
+  clearSelection(): void {
+    this.publish({ selectedPaths: new Set<EventBlockPath>(), selectionAnchor: null });
+  }
+
+  /**
+   * Delete / Backspace：删除全部选中块（含子树），先算出最终树，只登记一条撤销
+   */
+  deleteSelection(): void {
+    const neutral = this.neutral;
+    const selected = this.store.state.selectedPaths;
+
+    if (neutral === undefined || selected.size === 0) return;
+
+    const rows = this.store.state.rows;
+    const roots = this.normalizeSelection(selected);
+    const ordered = [...roots]
+      .map((path): { readonly path: EventBlockPath; readonly index: number } => ({
+        path,
+        index: rows.findIndex((row): boolean => row.path === path),
+      }))
+      .filter((item): boolean => item.index >= 0)
+      .sort((left, right): number => right.index - left.index);
+
+    if (ordered.length === 0) return;
+
+    let blocks = neutral.blocks;
+
+    for (const item of ordered) blocks = removeEventBlock(blocks, item.path);
+
+    if (blocks === neutral.blocks) return;
+
+    const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
+    const nextRows = flattenEventTree(next.blocks);
+
+    this.remapFoldState(rows, nextRows);
+
+    this.neutral = next;
+    this.markDirty();
+    this.publish({ rows: nextRows, trigger: next.trigger, dirty: true, selectedPaths: new Set(), selectionAnchor: null });
+    this.recordEdit(EventUndoType.Delete, neutral, next);
+  }
+
+  /**
+   * 把选择集归一成互不嵌套的根集合：父块已覆盖的子树条目直接丢弃
+   * @param candidates 候选路径集合
+   * @returns 去重后的选择根集合
+   */
+  private normalizeSelection(candidates: ReadonlySet<EventBlockPath>): Set<EventBlockPath> {
+    const rows = this.store.state.rows;
+    const parentByPath = new Map<EventBlockPath, EventBlockPath | null>();
+    const result = new Set<EventBlockPath>();
+
+    for (const row of rows) parentByPath.set(row.path, row.parentPath);
+
+    for (const row of rows) {
+      if (!candidates.has(row.path)) continue;
+
+      let parent = row.parentPath;
+      let covered = false;
+
+      while (parent !== null) {
+        if (result.has(parent)) {
+          covered = true;
+
+          break;
+        }
+
+        parent = parentByPath.get(parent) ?? null;
+      }
+
+      if (!covered) result.add(row.path);
+    }
+
+    return result;
+  }
+
+  /**
+   * 按节点对象身份把选择集与锚点迁到新路径；节点已不存在的条目丢弃
+   * @param beforeRows 变更前的压平行
+   * @param afterRows 变更后的压平行
+   */
+  private remapSelection(beforeRows: readonly IEventFlattenedRow[], afterRows: readonly IEventFlattenedRow[]): void {
+    const selected = this.store.state.selectedPaths;
+    const anchor = this.store.state.selectionAnchor;
+
+    if (selected.size === 0 && anchor === null) return;
+
+    const nodeByPath = new Map<EventBlockPath, object>();
+
+    for (const row of beforeRows) nodeByPath.set(row.path, row.node);
+
+    const pathByNode = new Map<object, EventBlockPath>();
+
+    for (const row of afterRows) {
+      if (!pathByNode.has(row.node)) pathByNode.set(row.node, row.path);
+    }
+
+    const next = new Set<EventBlockPath>();
+
+    for (const path of selected) {
+      const node = nodeByPath.get(path);
+      const mapped = node === undefined ? undefined : pathByNode.get(node);
+
+      if (mapped !== undefined) next.add(mapped);
+    }
+
+    const anchorNode = anchor === null ? undefined : nodeByPath.get(anchor);
+    const mappedAnchor = anchorNode === undefined ? null : (pathByNode.get(anchorNode) ?? null);
+
+    this.publish({ selectedPaths: next, selectionAnchor: mappedAnchor });
   }
 
   /**
@@ -1455,7 +1723,6 @@ export class EventPanel implements IEditorPanel {
 
     if (neutral === undefined) return;
 
-    const movedNode = findEventBlock(neutral.blocks, fromPath);
     const blocks = moveEventBlock(neutral.blocks, fromPath, toIndex, toDepth);
 
     if (blocks === neutral.blocks) return;
@@ -1464,19 +1731,11 @@ export class EventPanel implements IEditorPanel {
     const nextRows = flattenEventTree(next.blocks);
 
     this.remapFoldState(this.store.state.rows, nextRows);
+    this.remapSelection(this.store.state.rows, nextRows);
 
     this.neutral = next;
     this.markDirty();
     this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
-
-    const selected = this.store.state.selectedPath;
-
-    if (selected !== null && movedNode !== null && (selected === fromPath || selected.startsWith(`${fromPath}.`))) {
-      const movedPath = nextRows.find((row) => row.node === movedNode)?.path ?? null;
-
-      if (movedPath === null) this.selectRow(null);
-      else this.selectRow(`${movedPath}${selected.slice(fromPath.length)}`);
-    }
 
     this.recordEdit(EventUndoType.Move, neutral, next);
   }
@@ -1491,7 +1750,6 @@ export class EventPanel implements IEditorPanel {
 
     if (neutral === undefined) return;
 
-    const movedNode = findEventBlock(neutral.blocks, fromPath);
     const blocks = moveEventBlockTo(neutral.blocks, fromPath, target);
 
     if (blocks === neutral.blocks) return;
@@ -1500,19 +1758,11 @@ export class EventPanel implements IEditorPanel {
     const nextRows = flattenEventTree(next.blocks);
 
     this.remapFoldState(this.store.state.rows, nextRows);
+    this.remapSelection(this.store.state.rows, nextRows);
 
     this.neutral = next;
     this.markDirty();
     this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
-
-    const selected = this.store.state.selectedPath;
-
-    if (selected !== null && movedNode !== null && (selected === fromPath || selected.startsWith(`${fromPath}.`))) {
-      const movedPath = nextRows.find((row) => row.node === movedNode)?.path ?? null;
-
-      if (movedPath === null) this.selectRow(null);
-      else this.selectRow(`${movedPath}${selected.slice(fromPath.length)}`);
-    }
 
     this.recordEdit(EventUndoType.Move, neutral, next);
   }
@@ -1638,7 +1888,7 @@ export class EventPanel implements IEditorPanel {
     const rows = this.store.state.rows;
     const location = resolveEventInsertAnchor(
       rows,
-      this.store.state.selectedPath,
+      this.store.state.selectionAnchor,
       anchor.kind,
       anchor.targetPath ?? undefined,
       anchor.bodyId,
@@ -1717,17 +1967,13 @@ export class EventPanel implements IEditorPanel {
 
     const next: INeutralEvent = { version: neutral.version, trigger: neutral.trigger, blocks };
     const nextRows = flattenEventTree(next.blocks);
-    const selected = this.store.state.selectedPath;
 
     this.remapFoldState(this.store.state.rows, nextRows);
+    this.remapSelection(this.store.state.rows, nextRows);
 
     this.neutral = next;
     this.markDirty();
     this.publish({ rows: nextRows, trigger: next.trigger, dirty: true });
-
-    if (selected !== null && (selected === path || selected.startsWith(`${path}.`))) {
-      this.selectRow(null);
-    }
 
     this.recordEdit(EventUndoType.Delete, neutral, next);
   }

@@ -201,7 +201,8 @@ function renderContent(
       rows={props.rows ?? state.rows}
       schemas={props.schemas ?? state.schemas}
       events={state.events}
-      selectedPath={state.selectedPath}
+      selectedPaths={state.selectedPaths}
+      selectionAnchor={state.selectionAnchor}
       collapsedPaths={state.collapsedPaths}
       onParamChange={props.onParamChange}
       onSelectRow={props.onSelectRow}
@@ -466,12 +467,46 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
     applyDrag(null);
   };
 
-  // 共同祖先上的 Escape：拖拽中取消这次拖拽（此时焦点在调色板项，事件会正常冒泡到这里）
+  // 共同祖先上的快捷键：Ctrl+A / Shift+End / Esc / Delete；输入控件内一律放行，不劫持原生行为。
+  // 拖拽中的 Escape 仍先交给调色板取消；树内块拖拽已在子树里 preventDefault，这里按 defaultPrevented 跳过。
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'Escape' || dragRef.current === null) return;
+    const target = event.target as HTMLElement;
+    const tagName = target.tagName;
+    const editable =
+      tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable === true;
+
+    if (editable) return;
+    if (event.defaultPrevented) return;
+
+    const control = event.ctrlKey || event.metaKey;
+
+    if (control && (event.key === 'a' || event.key === 'A')) {
+      event.preventDefault();
+      props.onSelectSiblings?.();
+
+      return;
+    }
+
+    if (event.shiftKey && event.key === 'End') {
+      event.preventDefault();
+      props.onSelectToLayerEnd?.();
+
+      return;
+    }
+
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      props.onDeleteSelection?.();
+
+      return;
+    }
+
+    if (event.key !== 'Escape') return;
 
     event.preventDefault();
-    cancelPaletteDrag();
+
+    if (dragRef.current !== null) cancelPaletteDrag();
+    else props.onClearSelection?.();
   };
 
   // 算出此刻有没有删除区、左右到哪：侧栏没在显示积木调色板时返回 null（整个删除区停用）；
@@ -656,7 +691,7 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
               onClick={(): void =>
                 props.onOpenSearch?.({
                   kind: EventSearchAnchorKind.AfterRow,
-                  targetPath: state.selectedPath,
+                  targetPath: state.selectionAnchor,
                 })
               }
             >

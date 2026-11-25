@@ -184,8 +184,7 @@ function renderBodyLine(
           collapsedCount={props.subtreeCounts?.get(block.path) ?? 0}
           subtreeCounts={props.subtreeCounts}
           collapsed={props.collapsed}
-          selected={props.selectedPath === block.path}
-          selectedPath={props.selectedPath ?? null}
+          selectedPaths={props.selectedPaths}
           draggingPath={props.draggingPath ?? null}
           dragging={props.draggingPath === block.path}
           dragHintId={props.dragHintId}
@@ -234,6 +233,10 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
 
   if (props.dragging === true) blockClasses.push('eevent-block-dragging');
   if (schema === null) blockClasses.push('eevent-block-unknown');
+
+  const selected = props.selectedPaths?.has(path) === true;
+
+  if (selected) blockClasses.push('eevent-row-selected');
 
   const tone = schema === null ? EventBlockTone.Neutral : (schema.tone ?? EventBlockTone.Neutral);
   const customColor = schema === null ? undefined : sanitizeEventBlockColor(schema.color);
@@ -312,13 +315,21 @@ export const BlockNode = memo(function BlockNode(props: IBlockNodeProps): ReactE
       data-depth={String(visual.depth)}
       role="treeitem"
       aria-level={visual.depth + 1}
-      aria-selected={props.selected}
+      aria-selected={selected}
       aria-expanded={hasChildren ? props.expanded : undefined}
       aria-describedby={props.dragging === true ? props.dragHintId : undefined}
       style={blockStyle}
       onClick={(event): void => {
         event.stopPropagation();
-        props.onSelectRow?.(path);
+
+        const target = event.target as HTMLElement;
+        const tagName = target.tagName;
+
+        if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || target.isContentEditable === true) {
+          return;
+        }
+
+        props.onSelectRow?.(path, event.ctrlKey || event.metaKey, event.shiftKey);
       }}
     >
       <div className="eevent-block-head">

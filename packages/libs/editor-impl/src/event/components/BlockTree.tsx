@@ -234,6 +234,28 @@ function findNextSiblingIndex(rows: readonly IEventFlattenedRow[], fromIndex: nu
 }
 
 /**
+ * 把选择根集合展开成高亮集合：父块被选中时，它整棵子树的每一行都算选中
+ * @param rows 当前压平行
+ * @param selectedPaths 选择根集合；未选择时为 undefined
+ * @returns 高亮行路径集合；没有任何选择时为 undefined
+ */
+function expandSelection(
+  rows: readonly IEventFlattenedRow[],
+  selectedPaths: ReadonlySet<EventBlockPath> | undefined,
+): ReadonlySet<EventBlockPath> | undefined {
+  if (selectedPaths === undefined || selectedPaths.size === 0) return undefined;
+
+  const highlighted = new Set<EventBlockPath>();
+
+  for (const row of rows) {
+    if (selectedPaths.has(row.path)) highlighted.add(row.path);
+    else if (row.parentPath !== null && highlighted.has(row.parentPath)) highlighted.add(row.path);
+  }
+
+  return highlighted;
+}
+
+/**
  * 积木树根组件：渲染空树态或逐行积木，并把参数 / 值槽 / 选点 / 搜索 / 拖动交回面板
  * @param props 可见行、schema 快照、选中路径与交互回调
  * @returns 积木树元素
@@ -268,6 +290,12 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
   const treeModel = useMemo((): IEventTreeModel => {
     return props.treeModel ?? buildEventTreeModel(props.rows, props.schemas);
   }, [props.treeModel, props.rows, props.schemas]);
+
+  // 选择根集合展开成高亮集合：父块被选中时子树每一行都高亮，但面板侧仍只保存根，便于判断单选 / 多选
+  const highlightedPaths = useMemo(
+    (): ReadonlySet<EventBlockPath> | undefined => expandSelection(props.rows, props.selectedPaths),
+    [props.rows, props.selectedPaths],
+  );
 
   useEffect((): void => {
     propsRef.current = props;
@@ -665,7 +693,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
             onClick={(): void =>
               props.onOpenSearch?.({
                 kind: EventSearchAnchorKind.AfterRow,
-                targetPath: props.selectedPath ?? null,
+                targetPath: props.selectionAnchor ?? null,
               })
             }
           >
@@ -681,8 +709,7 @@ export function BlockTree(props: IBlockTreeProps): ReactElement {
               expanded={props.collapsedPaths?.has(block.path) !== true}
               collapsedCount={treeModel.descendantCountByPath.get(block.path) ?? 0}
               subtreeCounts={treeModel.descendantCountByPath}
-              selected={props.selectedPath === block.path}
-              selectedPath={props.selectedPath ?? null}
+              selectedPaths={highlightedPaths}
               dragging={draggingPath === block.path}
               draggingPath={draggingPath}
               dragHintId={DRAG_HINT_ID}
