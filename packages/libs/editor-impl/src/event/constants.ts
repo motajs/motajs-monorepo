@@ -3,6 +3,21 @@ import { BlockParamKind } from './types';
 /** 面板类型标识，外壳注册与打开都按它找类型 */
 export const EVENT_PANEL_TYPE_ID = 'event-editor';
 
+/** 折叠状态文件：`.editor` 下唯一的折叠记录文件（代码常量，绝不由事件 id 拼出） */
+export const EVENT_FOLD_STATE_PATH = '.editor/event-fold.json';
+
+/** 调色板偏好文件：Plan 10 使用，路径同样是代码常量 */
+export const EVENT_PALETTE_PREFS_PATH = '.editor/event-palette.json';
+
+/** 折叠文件里最多记录多少个事件；超出丢弃后续条目 */
+export const EVENT_FOLD_MAX_EVENTS = 2000;
+
+/** 单个事件最多记录多少条折叠路径；超出截断 */
+export const EVENT_FOLD_MAX_PATHS_PER_EVENT = 5000;
+
+/** 单条折叠路径的最大长度（字符）；超长路径直接丢弃 */
+export const EVENT_FOLD_MAX_PATH_LENGTH = 512;
+
 /** 面板显示名，出现在空白标签的类型选择与标签标题回退里 */
 export const EVENT_PANEL_NAME = '事件编辑器';
 

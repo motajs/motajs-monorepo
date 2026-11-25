@@ -1,4 +1,5 @@
 export * from './blockNode';
+export * from './foldState';
 export * from './tree';
 export * from './normalize';
 export * from './serialize';

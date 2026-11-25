@@ -273,6 +273,13 @@ export interface IEventTreeModel {
   readonly descendantCountByPath: IEventDescendantCountMap;
 }
 
+/**
+ * 折叠状态：事件 id → 被折叠行的路径数组；只记被折叠的条目，空数组不写
+ */
+export interface IEventFoldState {
+  readonly [eventId: string]: readonly EventBlockPath[];
+}
+
 export interface IEventExternalInsertState {
   /** 外部插入线相对树内容顶部的像素位置 */
   readonly top: number;
