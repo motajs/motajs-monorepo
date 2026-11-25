@@ -1113,6 +1113,108 @@
   flex: 0 0 auto;
 }
 
+/* ==================== 单选 / 多选控件 ==================== */
+
+.eevent-param-select {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.eevent-param-select-button,
+.eevent-param-multiselect-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--eevent-separator, var(--editor-border, #d0d7de));
+  border-radius: 2px;
+  background: var(--eevent-param-bg, var(--editor-surface, #ffffff));
+  color: var(--editor-fg, #202124);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.eevent-param-select-button:disabled,
+.eevent-param-multiselect-open:disabled {
+  color: var(--editor-muted, #656d76);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.eevent-option-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.eevent-option-label-text {
+  overflow: hidden;
+  color: var(--editor-fg, #202124);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eevent-option-value-text {
+  color: var(--editor-muted, #656d76);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.eevent-select-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eevent-select-options {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.eevent-select-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 2px;
+  background: none;
+  color: var(--editor-fg, #202124);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.eevent-select-option:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.eevent-select-option[aria-selected='true'] {
+  background: var(--editor-accent-soft, rgba(22, 119, 255, 0.12));
+}
+
+.eevent-select-option input[type='checkbox'] {
+  flex: 0 0 auto;
+}
+
+.eevent-select-adopt {
+  color: var(--editor-accent, #1677ff);
+}
+
 .eevent-icon-button {
   display: inline-flex;
   flex: 0 0 auto;

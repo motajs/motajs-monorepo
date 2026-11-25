@@ -74,6 +74,9 @@ export const EVENT_PALETTE_GROUP_CLASS: Readonly<Record<string, string>> = Objec
   注释: 'eevent-palette-group-comment',
 });
 
+/** 单选选项数量阈值：不超过它用下拉，超过它改用专用对话框 */
+export const EVENT_PARAM_SELECT_DIALOG_THRESHOLD = 20;
+
 /** 参数宽度配置下限（像素） */
 export const EVENT_PARAM_WIDTH_MIN = 40;
 

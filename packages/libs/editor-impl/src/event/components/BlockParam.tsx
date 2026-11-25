@@ -5,6 +5,7 @@ import {
   EVENT_PARAM_MAX_LINES_DEFAULT,
   EVENT_PARAM_MAX_LINES_MAX,
   EVENT_PARAM_MAX_LINES_MIN,
+  EVENT_PARAM_SELECT_DIALOG_THRESHOLD,
   EVENT_PARAM_WIDTH_MAX,
   EVENT_PARAM_WIDTH_MIN,
 } from '../constants';
@@ -41,6 +42,8 @@ import {
   ISelectParam,
 } from '../types';
 import { BlockCodePopover } from './BlockCodePopover';
+import { EventMultiSelectDialog } from './EventMultiSelectDialog';
+import { EventOptionLabel, EventSelectDialog } from './EventSelectDialog';
 
 // 参数控件：唯一分派点在 renderParamControl —— switch (param.kind) 后调用对应类型守卫收窄，再渲染具体控件。
 // 参数类本身没有渲染 / 读写 / 校验方法，判定类型不使用 instanceof。
@@ -338,7 +341,7 @@ function InputControl(props: IInputControlProps): ReactElement {
     <>
       <input
         type="text"
-        className="eevent-param-input eevent-param-input-single"
+        className="eevent-param-input eevent-param-input-single eevent-text-selectable"
         title={current}
         value={draft}
         data-test-id={`event-param-input-${props.path}-${props.paramIndex}`}
@@ -400,7 +403,7 @@ function CodeControl(props: ICodeControlProps): ReactElement {
     <>
       <input
         type="text"
-        className="eevent-param-input eevent-param-code-single"
+        className="eevent-param-input eevent-param-code-single eevent-text-selectable"
         title={current}
         value={draft}
         data-test-id={`event-param-code-${props.path}-${props.paramIndex}`}
@@ -462,7 +465,7 @@ function MultiLineInputControl(props: IMultiLineInputControlProps): ReactElement
   return (
     <>
       <textarea
-        className="eevent-param-input eevent-param-input-multi eevent-param-input-scroll"
+        className="eevent-param-input eevent-param-input-multi eevent-param-input-scroll eevent-text-selectable"
         title={current}
         value={draft}
         rows={rows}
@@ -515,7 +518,7 @@ function MultiLineCodeControl(props: IMultiLineCodeControlProps): ReactElement {
   return (
     <>
       <textarea
-        className="eevent-param-input eevent-param-code-multi eevent-param-input-scroll"
+        className="eevent-param-input eevent-param-code-multi eevent-param-input-scroll eevent-text-selectable"
         title={current}
         value={draft}
         rows={rows}
@@ -585,24 +588,26 @@ function ColorControl(props: IColorControlProps): ReactElement {
 
   return (
     <span
-      className="eevent-param-color"
+      className="eevent-param-color eevent-text-selectable"
       data-test-id={`event-param-color-${props.path}-${props.paramIndex}`}
       title={committed}
     >
-      <ColorPicker
-        size="small"
-        allowClear
-        showText
-        disabledFormat
-        format={resolveColorPickerFormat(format)}
-        value={preview}
-        onChange={handleChange}
-        onChangeComplete={handleChangeComplete}
-        onClear={(): void => {
-          setPreview('');
-          commitText(props.param, '', props.onChange);
-        }}
-      />
+      <span className="eevent-param-color-text">
+        <ColorPicker
+          size="small"
+          allowClear
+          showText
+          disabledFormat
+          format={resolveColorPickerFormat(format)}
+          value={preview}
+          onChange={handleChange}
+          onChangeComplete={handleChangeComplete}
+          onClear={(): void => {
+            setPreview('');
+            commitText(props.param, '', props.onChange);
+          }}
+        />
+      </span>
       <span className="eevent-param-color-format">
         <Segmented
           size="small"
@@ -620,7 +625,7 @@ function ColorControl(props: IColorControlProps): ReactElement {
 }
 
 /**
- * 单选控件：候选项来自参数实例的 options 函数，选中即提交字符串值
+ * 单选控件：选项来自参数实例的 options 函数；不超过阈值用下拉，超过阈值打开专用对话框
  * @param props 参数 props 与已收窄的参数
  * @returns 单选控件
  */
@@ -632,21 +637,103 @@ function SelectControl(props: ISelectControlProps): ReactElement {
     props.path,
     props.optionsProvider,
   );
+  const [open, setOpen] = useState(false);
+  const current = typeof props.value === 'string' ? props.value : undefined;
+  const disabled = state.loading || state.options.length === 0;
+  const currentOption = state.options.find((option): boolean => option.value === current);
+  const selectOptions = state.options.map((option) => ({
+    value: option.value,
+    label: <EventOptionLabel label={option.label} value={option.value} />,
+    searchLabel: option.label.toLowerCase(),
+    searchValue: option.value.toLowerCase(),
+  }));
 
+  // 选项过多：块上只放一个入口按钮，点击打开专用对话框
+  if (state.options.length > EVENT_PARAM_SELECT_DIALOG_THRESHOLD) {
+    return (
+      <>
+        <button
+          type="button"
+          className="eevent-param-select-button"
+          data-test-id={`event-param-select-open-${props.path}-${props.paramIndex}`}
+          disabled={disabled}
+          onClick={(): void => setOpen(true)}
+        >
+          {renderSelectButtonText(state.loading, currentOption, current)}
+        </button>
+        {open ? (
+          <EventSelectDialog
+            open
+            title="选择选项"
+            options={state.options}
+            value={current}
+            onConfirm={(next): void => {
+              setOpen(false);
+
+              if (next !== current) props.onChange(next);
+            }}
+            onCancel={(): void => setOpen(false)}
+          />
+        ) : null}
+      </>
+    );
+  }
+
+  // 选项不多：antd 下拉，搜索同时匹配显示文本与值
   return (
-    <Select
-      size="small"
-      loading={state.loading}
-      style={{ width: '100%' }}
-      value={typeof props.value === 'string' ? props.value : undefined}
-      options={state.options.map((option) => ({ value: option.value, label: option.label }))}
-      onChange={(value: string): void => props.onChange(value)}
-    />
+    <span
+      className="eevent-param-select eevent-text-selectable"
+      data-test-id={`event-param-select-${props.path}-${props.paramIndex}`}
+    >
+      <Select
+        size="small"
+        loading={state.loading}
+        disabled={disabled}
+        style={{ width: '100%' }}
+        value={current}
+        placeholder="选择…"
+        options={selectOptions}
+        showSearch={{
+          filterOption: (input, option): boolean => {
+            if (option === undefined) return false;
+
+            const text = input.trim().toLowerCase();
+
+            if (text === '') return true;
+
+            const searchLabel = String(option.searchLabel ?? '').toLowerCase();
+            const searchValue = String(option.searchValue ?? '').toLowerCase();
+
+            return searchLabel.includes(text) || searchValue.includes(text);
+          },
+        }}
+        onChange={(next: string | undefined): void => props.onChange(next)}
+      />
+    </span>
   );
 }
 
 /**
- * 多选控件：候选项来自参数实例的 options 函数，提交字符串数组（Plan 05 再改为对话框）
+ * 算出单选入口按钮上的显示文本：加载中 / 无可选项 / 已选（显示文本 + 浅灰值）/ 未选
+ * @param loading 是否正在加载
+ * @param currentOption 当前值对应的候选项
+ * @param current 当前值
+ * @returns 按钮内容
+ */
+function renderSelectButtonText(
+  loading: boolean,
+  currentOption: IEventBlockParamOption | undefined,
+  current: string | undefined,
+): ReactElement | string {
+  if (loading) return '正在加载…';
+
+  if (currentOption !== undefined) return <EventOptionLabel label={currentOption.label} value={currentOption.value} />;
+
+  return current === undefined ? '选择…' : current;
+}
+
+/**
+ * 多选控件：块上只有一个按钮，点击打开 checkbox 对话框；提交字符串数组
  * @param props 参数 props 与已收窄的参数
  * @returns 多选控件
  */
@@ -658,26 +745,51 @@ function MultiSelectControl(props: IMultiSelectControlProps): ReactElement {
     props.path,
     props.optionsProvider,
   );
+  const [open, setOpen] = useState(false);
   const value = Array.isArray(props.value)
     ? props.value.filter((item): item is string => typeof item === 'string')
     : [];
+  const disabled = state.loading || state.options.length === 0;
 
   return (
-    <span
-      data-test-id={`event-param-multiselect-${props.path}-${props.paramIndex}`}
-      title={state.loading ? '正在加载选项…' : undefined}
-    >
-      <Select
-        mode="multiple"
-        size="small"
-        loading={state.loading}
-        style={{ width: '100%' }}
-        value={value}
-        options={state.options.map((option) => ({ value: option.value, label: option.label }))}
-        onChange={(next: string[]): void => props.onChange(next)}
-      />
-    </span>
+    <>
+      <button
+        type="button"
+        className="eevent-param-multiselect-open"
+        data-test-id={`event-param-multiselect-open-${props.path}-${props.paramIndex}`}
+        disabled={disabled}
+        onClick={(): void => setOpen(true)}
+      >
+        {renderMultiSelectButtonText(state.loading, value.length)}
+      </button>
+      {open ? (
+        <EventMultiSelectDialog
+          open
+          title="选择多个选项"
+          options={state.options}
+          value={value}
+          onConfirm={(next): void => {
+            setOpen(false);
+            props.onChange(next);
+          }}
+          onCancel={(): void => setOpen(false)}
+        />
+      ) : null}
+    </>
   );
+}
+
+/**
+ * 算出多选入口按钮上的显示文本
+ * @param loading 是否正在加载
+ * @param count 已选数量
+ * @returns 按钮文案
+ */
+function renderMultiSelectButtonText(loading: boolean, count: number): string {
+  if (loading) return '正在加载…';
+  if (count === 0) return '选择…';
+
+  return `已选 ${count} 项`;
 }
 
 /**
@@ -705,7 +817,7 @@ function PointControl(props: IPointControlProps): ReactElement {
     <input
       type="text"
       readOnly
-      className="eevent-param-input"
+      className="eevent-param-input eevent-text-selectable"
       title={props.onPickPoint === undefined ? '宿主未提供选点能力。' : label}
       value={label}
       onDoubleClick={pick}

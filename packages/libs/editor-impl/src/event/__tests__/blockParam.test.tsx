@@ -1,4 +1,4 @@
-import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockParam, resolveColorParamValue } from '../components/BlockParam';
 import {
@@ -8,8 +8,10 @@ import {
   InputParam,
   MultiLineCodeParam,
   MultiLineInputParam,
+  MultiSelectParam,
+  SelectParam,
 } from '../params';
-import { IBlockParamProps, IEventBlockParam, EventColorFormat } from '../types';
+import { IBlockParamProps, IEventBlockParam, IEventBlockParamOption, EventColorFormat } from '../types';
 
 configure({ testIdAttribute: 'data-test-id' });
 
@@ -240,5 +242,196 @@ describe('颜色参数', () => {
     expect((control.textContent ?? '').toUpperCase()).toContain('#00FF00');
     expect(items.map((item): string => item.textContent ?? '')).toEqual(['Hex', 'RGB']);
     expect(container.querySelectorAll('.ant-color-picker-trigger')).toHaveLength(1);
+  });
+});
+
+/**
+ * 造一份指定数量的候选项清单
+ * @param count 选项数量
+ * @returns 值 `v<i>`、显示文本 `标签<i>` 的候选项
+ */
+function createOptionList(count: number): IEventBlockParamOption[] {
+  return Array.from({ length: count }, (_, index) => ({ value: `v${index}`, label: `标签${index}` }));
+}
+
+describe('选择类参数', () => {
+  // 单选候选项只由 param.options(request, provider) 取得，请求带块类型、参数下标与行路径
+  it('单选选项由 options 函数按请求取得', async () => {
+    const options = vi.fn((): readonly IEventBlockParamOption[] => [{ value: 'a', label: '甲' }]);
+    const param = new SelectParam({ options, defaultValue: 'a' });
+    const props: IBlockParamProps = { ...createProps(param, 'a'), blockType: 'demo.pick' };
+
+    render(<BlockParam {...props} />);
+
+    await waitFor((): void => {
+      expect(options).toHaveBeenCalled();
+    });
+    expect(options).toHaveBeenCalledWith(
+      { blockType: 'demo.pick', paramIndex: 0, path: '0' },
+      expect.objectContaining({ load: expect.any(Function) }),
+    );
+  });
+
+  // 选项不超过阈值时用下拉，选中项同时显示文本与浅灰值
+  it('选项不超过阈值时用下拉并显示文本与值', async () => {
+    const param = new SelectParam({ options: () => createOptionList(2), defaultValue: 'v0' });
+
+    render(<BlockParam {...createProps(param, 'v0')} />);
+
+    await waitFor((): void => {
+      expect(screen.getByRole('combobox')).not.toBeNull();
+    });
+
+    const root = screen.getByTestId('event-block-param-0-0');
+
+    expect(root.querySelector('.ant-select')).not.toBeNull();
+    expect(root.textContent).toContain('标签0');
+    expect(root.textContent).toContain('v0');
+    expect(screen.queryByTestId('event-param-select-open-0-0')).toBeNull();
+  });
+
+  // 选项超过阈值时块上只有入口按钮，点击打开对话框
+  it('选项超过阈值时用入口按钮打开对话框', async () => {
+    const param = new SelectParam({ options: () => createOptionList(21), defaultValue: 'v0' });
+
+    render(<BlockParam {...createProps(param, 'v0')} />);
+
+    const open = await screen.findByTestId('event-param-select-open-0-0');
+
+    expect(screen.queryByRole('combobox')).toBeNull();
+
+    fireEvent.click(open);
+
+    expect(screen.getByTestId('event-select-dialog')).not.toBeNull();
+  });
+
+  // 对话框输入框可按值或显示文本过滤，列表外内容可直接采用，点确定才写回
+  it('单选对话框可过滤、可采用列表外值、确定才写', async () => {
+    const param = new SelectParam({ options: () => createOptionList(21), defaultValue: 'v0' });
+    const onChange = vi.fn();
+
+    render(<BlockParam {...createProps(param, 'v0', onChange)} />);
+    fireEvent.click(await screen.findByTestId('event-param-select-open-0-0'));
+
+    const filter = screen.getByTestId('event-select-filter');
+
+    // 按值过滤
+    fireEvent.change(filter, { target: { value: 'v5' } });
+
+    expect(screen.getByText('标签5')).not.toBeNull();
+
+    // 按显示文本过滤
+    fireEvent.change(filter, { target: { value: '标签7' } });
+
+    expect(screen.getByText('标签7')).not.toBeNull();
+
+    // 列表外内容可直接采用
+    fireEvent.change(filter, { target: { value: 'zzz' } });
+    fireEvent.click(screen.getByTestId('event-select-adopt'));
+    fireEvent.click(screen.getByTestId('event-select-confirm'));
+
+    expect(onChange).toHaveBeenCalledWith('zzz');
+  });
+
+  // 单选对话框取消不写
+  it('单选对话框取消不写', async () => {
+    const param = new SelectParam({ options: () => createOptionList(21), defaultValue: 'v0' });
+    const onChange = vi.fn();
+
+    render(<BlockParam {...createProps(param, 'v0', onChange)} />);
+    fireEvent.click(await screen.findByTestId('event-param-select-open-0-0'));
+    fireEvent.click(screen.getByTestId('event-select-cancel'));
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  // 多选块上只有一个按钮，对话框只过滤、不允许手动加值，确定提交字符串数组
+  it('多选只有一个按钮，对话框只过滤不加值，确定提交数组', async () => {
+    const param = new MultiSelectParam({ options: () => createOptionList(3), defaultValue: [] });
+    const onChange = vi.fn();
+
+    render(<BlockParam {...createProps(param, [], onChange)} />);
+
+    const open = await screen.findByTestId('event-param-multiselect-open-0-0');
+
+    expect(screen.queryByRole('combobox')).toBeNull();
+
+    fireEvent.click(open);
+
+    expect(screen.getByTestId('event-multiselect-dialog')).not.toBeNull();
+
+    // 输入框只过滤：过滤到空时既没有勾选项，也没有「采用」入口
+    fireEvent.change(screen.getByTestId('event-select-filter'), { target: { value: 'zzz' } });
+
+    expect(screen.queryByTestId('event-select-adopt')).toBeNull();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+
+    // 过滤到「标签1」后勾选并确定，提交值是字符串数组
+    fireEvent.change(screen.getByTestId('event-select-filter'), { target: { value: '标签1' } });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByTestId('event-multiselect-confirm'));
+
+    expect(onChange).toHaveBeenCalledWith(['v1']);
+  });
+
+  // 多选对话框取消不写
+  it('多选对话框取消不写', async () => {
+    const param = new MultiSelectParam({ options: () => createOptionList(3), defaultValue: [] });
+    const onChange = vi.fn();
+
+    render(<BlockParam {...createProps(param, [], onChange)} />);
+    fireEvent.click(await screen.findByTestId('event-param-multiselect-open-0-0'));
+    fireEvent.click(screen.getByTestId('event-multiselect-cancel'));
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  // 异步选项先显示加载态，返回后显示候选项
+  it('异步选项先加载再显示', async () => {
+    let resolveOptions: (value: readonly IEventBlockParamOption[]) => void = (): void => {};
+    const pending = new Promise<readonly IEventBlockParamOption[]>((resolve): void => {
+      resolveOptions = resolve;
+    });
+    const param = new SelectParam({ options: () => pending });
+    const { container } = render(<BlockParam {...createProps(param, undefined)} />);
+
+    expect(container.querySelector('.ant-select-disabled')).not.toBeNull();
+
+    await act(async (): Promise<void> => {
+      resolveOptions([{ value: 'a', label: '甲' }]);
+      await pending;
+    });
+    await waitFor((): void => {
+      expect(container.querySelector('.ant-select-disabled')).toBeNull();
+    });
+  });
+
+  // 选项函数失败时按无选项降级并禁用，不抛错
+  it('异步选项失败按无选项降级并禁用', async () => {
+    const param = new SelectParam({ options: () => Promise.reject(new Error('取选项失败')) });
+    const { container } = render(<BlockParam {...createProps(param, undefined)} />);
+
+    await act(async (): Promise<void> => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('.ant-select-disabled')).not.toBeNull();
+    expect(screen.queryByRole('option')).toBeNull();
+  });
+
+  // provider 缺席时用空返回占位：依赖 provider.load 的选项函数按无选项降级并禁用
+  it('provider 缺席时按无选项降级并禁用', async () => {
+    const param = new SelectParam({
+      options: async (request, provider) => provider.load(request),
+    });
+    const { container } = render(<BlockParam {...createProps(param, undefined)} />);
+
+    await act(async (): Promise<void> => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(container.querySelector('.ant-select-disabled')).not.toBeNull();
   });
 });

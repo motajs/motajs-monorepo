@@ -1754,6 +1754,67 @@ export interface IBlockParamProps {
   readonly optionsProvider?: IEventParamOptionsProvider;
 }
 
+export interface IEventOptionLabelProps {
+  /** 选项显示文本 */
+  readonly label: string;
+  /** 选项提交值 */
+  readonly value: string;
+}
+
+export interface IEventSelectDialogState {
+  /** 过滤输入框文本 */
+  readonly filter: string;
+  /** 当前草稿值；未选择时为 undefined */
+  readonly draftValue: string | undefined;
+}
+
+export interface IEventSelectDialogProps {
+  /** 弹窗是否打开 */
+  readonly open: boolean;
+  /** 弹窗标题 */
+  readonly title: string;
+  /** 已解析好的候选清单 */
+  readonly options: readonly IEventBlockParamOption[];
+  /** 当前值 */
+  readonly value: string | undefined;
+
+  /**
+   * 确认选择；只有点「确定」才调用
+   * @param value 选中的值；未选时为 undefined
+   */
+  onConfirm(value: string | undefined): void;
+
+  /** 取消选择；不写回 */
+  onCancel(): void;
+}
+
+export interface IEventMultiSelectDialogState {
+  /** 过滤输入框文本 */
+  readonly filter: string;
+  /** 当前草稿选择集合 */
+  readonly selected: ReadonlySet<string>;
+}
+
+export interface IEventMultiSelectDialogProps {
+  /** 弹窗是否打开 */
+  readonly open: boolean;
+  /** 弹窗标题 */
+  readonly title: string;
+  /** 已解析好的候选清单 */
+  readonly options: readonly IEventBlockParamOption[];
+  /** 当前值数组 */
+  readonly value: readonly string[];
+
+  /**
+   * 确认选择；只有点「确定」才调用
+   * @param value 选中的值数组，按候选清单顺序
+   */
+  onConfirm(value: readonly string[]): void;
+
+  /** 取消选择；不写回 */
+  onCancel(): void;
+}
+
 export interface IBlockSearchPopoverProps {
   /** 弹层是否打开 */
   readonly open: boolean;
