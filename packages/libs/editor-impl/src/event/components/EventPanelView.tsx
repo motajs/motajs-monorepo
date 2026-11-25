@@ -94,6 +94,7 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
           onCopyRealText={props.onCopyRealText}
           onRetryTranslate={props.onRetryTranslate}
           onSetViewMode={props.onSetViewMode}
+          onSetPaletteDisplay={props.onSetPaletteDisplay}
           onRetryLoad={props.onRetryLoad}
           paletteViewActive={sidebarView === EventSidebarView.Palette}
           getDeleteZoneBounds={resolveDeleteZoneBounds}
@@ -110,6 +111,8 @@ export function EventPanelView(props: IEventPanelViewProps): ReactElement {
               list={list}
               schemas={state.schemas}
               pendingType={extras.pendingType}
+              paletteDisplay={state.paletteDisplay}
+              onPaletteDisplayChange={props.onSetPaletteDisplay}
               onPick={extras.onPick}
               onDragItemPointerDown={extras.onDragItemPointerDown}
               width={sidebarWidth}

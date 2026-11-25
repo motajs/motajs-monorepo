@@ -1,17 +1,18 @@
-import { IEditorPanelContext } from '@motajs/editor-core';
+import { EditorEntryKind, IEditorPanelContext } from '@motajs/editor-core';
 import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, ReactElement, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EventToolbar } from '../components/EventToolbar';
 import { EventList } from '../components/EventList';
 import { EventSideBar } from '../components/EventSideBar';
-import { EVENT_NEUTRAL_VERSION } from '../constants';
+import { EVENT_NEUTRAL_VERSION, EVENT_PALETTE_PREFS_PATH } from '../constants';
 import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
 import { BlockRegistry } from '../registry';
 import { IAssetPickerOpener, IPointSelectOpener } from '../../react/capabilities';
 import { IAssetPickerOpenRequest, IPointSelectOpenRequest } from '../../react/types';
 import {
+  EventPaletteDisplayMode,
   EventPanelStatus,
   EventSidebarView,
   IEventBlockNode,
@@ -47,6 +48,77 @@ function createFakeContext(): IEditorPanelContext {
     moveResource: async (): Promise<void> => {},
     listDirectory: async () => [],
     flushResource: async (): Promise<void> => {},
+    discardPendingResource: (): void => {},
+    watchPendingChange: () => (): void => {},
+    focusResourceTab: (): boolean => false,
+    reportResourcePaths: (): void => {},
+    addUndoContext: (): void => {},
+  };
+}
+
+/** 内存资源上下文的写入日志 */
+interface IMemoryContextLog {
+  /** 每次写入的资源路径 */
+  readonly writes: string[];
+  /** 每次 flush 的资源路径 */
+  readonly flushes: string[];
+}
+
+/**
+ * 造一个带内存文件表的上下文：`.editor` 偏好读写走它，供持久化用例断言真实写盘与 flush
+ * @param files 路径到文本的内存文件表
+ * @param log 写入与 flush 记录
+ * @returns 可交给面板工厂的上下文
+ */
+function createMemoryContext(files: Map<string, string>, log: IMemoryContextLog): IEditorPanelContext {
+  /**
+   * 造一个资源句柄
+   * @param path 资源路径
+   * @returns 资源句柄
+   */
+  const createResourceHandle = (path: string) => ({
+    identifier: path,
+    request: async (): Promise<string | undefined> => files.get(path),
+    requestBinary: async (): Promise<Uint8Array | undefined> => {
+      const text = files.get(path);
+
+      return text === undefined ? undefined : new TextEncoder().encode(text);
+    },
+    write: async (data: string | Uint8Array): Promise<void> => {
+      files.set(path, typeof data === 'string' ? data : '');
+      log.writes.push(path);
+    },
+  });
+
+  return {
+    requestResource: async (path) => (files.has(path) ? createResourceHandle(path) : null),
+    createResource: async (path, content) => {
+      files.set(path, typeof content === 'string' ? content : '');
+      log.writes.push(path);
+
+      return createResourceHandle(path);
+    },
+    deleteResource: async (): Promise<void> => {},
+    moveResource: async (): Promise<void> => {},
+    listDirectory: async (directory) => {
+      const prefix = directory === '' ? '' : `${directory}/`;
+      const entries: { path: string; name: string; kind: EditorEntryKind }[] = [];
+
+      for (const path of files.keys()) {
+        if (!path.startsWith(prefix)) continue;
+
+        const name = path.slice(prefix.length);
+
+        if (name.includes('/')) continue;
+
+        entries.push({ path, name, kind: EditorEntryKind.File });
+      }
+
+      return entries;
+    },
+    flushResource: async (path): Promise<void> => {
+      log.flushes.push(path);
+    },
     discardPendingResource: (): void => {},
     watchPendingChange: () => (): void => {},
     focusResourceTab: (): boolean => false,
@@ -127,6 +199,8 @@ interface IHarnessOptions {
   readonly pointSelect?: IPointSelectOpener;
   /** 注入的素材选择能力；省略表示宿主未提供 */
   readonly assetPicker?: IAssetPickerOpener;
+  /** 注入的面板上下文；省略时用空上下文 */
+  readonly context?: IEditorPanelContext;
 }
 
 /**
@@ -165,7 +239,7 @@ function createHarness(options: IHarnessOptions): IEventPanelHarness {
   const type = createEventPanelType(capabilities);
   const targetEventId = options.targetEventId ?? options.records[0]?.id;
   const created = type.create({
-    context: createFakeContext(),
+    context: options.context ?? createFakeContext(),
     instanceId: 'panel-1',
     openParam: targetEventId === undefined ? {} : { target: { eventId: targetEventId } },
   });
@@ -1178,5 +1252,86 @@ describe('选点与素材能力', () => {
 
     expect(harness.panel['store'].state.rows[0]?.node.params[0]).toEqual(['a']);
     expect(harness.panel['store'].state.notice).toContain('素材选择返回的数据无效');
+  });
+});
+
+describe('调色板偏好持久化', () => {
+  // 缺少偏好文件：默认完整显示，且启动时不写盘
+  it('缺少偏好文件时默认完整显示', async () => {
+    const files = new Map<string, string>();
+    const log: IMemoryContextLog = { writes: [], flushes: [] };
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter')],
+      context: createMemoryContext(files, log),
+    });
+
+    await start(harness);
+
+    expect(harness.panel['store'].state.paletteDisplay).toBe(EventPaletteDisplayMode.Full);
+    expect(log.writes).toEqual([]);
+  });
+
+  // 文件损坏：静默回到完整显示，不发布错误态
+  it('坏文件静默回到完整显示', async () => {
+    const files = new Map<string, string>([[EVENT_PALETTE_PREFS_PATH, '{ 坏掉的']]);
+    const log: IMemoryContextLog = { writes: [], flushes: [] };
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter')],
+      context: createMemoryContext(files, log),
+    });
+
+    await start(harness);
+
+    expect(harness.panel['store'].state.paletteDisplay).toBe(EventPaletteDisplayMode.Full);
+    expect(harness.panel['store'].state.notice ?? '').not.toContain('调色板');
+  });
+
+  // 合法文件：按文件里的模式发布
+  it('读取已有偏好文件', async () => {
+    const files = new Map<string, string>([
+      [EVENT_PALETTE_PREFS_PATH, JSON.stringify({ display: EventPaletteDisplayMode.NameOnly })],
+    ]);
+    const log: IMemoryContextLog = { writes: [], flushes: [] };
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter')],
+      context: createMemoryContext(files, log),
+    });
+
+    await start(harness);
+
+    expect(harness.panel['store'].state.paletteDisplay).toBe(EventPaletteDisplayMode.NameOnly);
+  });
+
+  // 切换开关：写一次独立文件并 flush，面板切走时再写一次；不进脏状态
+  it('切换显示模式写回独立文件并 flush，切走再写一次', async () => {
+    const files = new Map<string, string>();
+    const log: IMemoryContextLog = { writes: [], flushes: [] };
+    const harness = createHarness({
+      records: [createRecord('custom-1', 'on-enter')],
+      context: createMemoryContext(files, log),
+    });
+
+    await start(harness);
+
+    await act(async (): Promise<void> => {
+      harness.panel.setPaletteDisplay(EventPaletteDisplayMode.NameOnly);
+      await new Promise((resolve): void => {
+        setTimeout(resolve, 0);
+      });
+    });
+
+    expect(harness.panel['store'].state.paletteDisplay).toBe(EventPaletteDisplayMode.NameOnly);
+    expect(harness.panel['store'].state.dirty).toBe(false);
+    expect(files.get(EVENT_PALETTE_PREFS_PATH)).toContain(`"display": ${EventPaletteDisplayMode.NameOnly}`);
+    expect(log.flushes).toContain(EVENT_PALETTE_PREFS_PATH);
+
+    const paletteWrites = (): number => log.writes.filter((path): boolean => path === EVENT_PALETTE_PREFS_PATH).length;
+    const writesAfterToggle = paletteWrites();
+
+    await act(async (): Promise<void> => {
+      await harness.panel.onSwitchOut();
+    });
+
+    expect(paletteWrites()).toBe(writesAfterToggle + 1);
   });
 });

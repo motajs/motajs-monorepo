@@ -9,7 +9,14 @@ import {
 import { Store } from '@tanstack/store';
 import { createElement, FC } from 'react';
 import { EventPanelView } from './components';
-import { EVENT_FOLD_STATE_PATH, EVENT_INTERNAL_ID_PREFIX, EVENT_NEUTRAL_VERSION, EVENT_PANEL_NAME } from './constants';
+import {
+  EVENT_FOLD_STATE_PATH,
+  EVENT_INTERNAL_ID_PREFIX,
+  EVENT_NEUTRAL_VERSION,
+  EVENT_PALETTE_DISPLAY_DEFAULT,
+  EVENT_PALETTE_PREFS_PATH,
+  EVENT_PANEL_NAME,
+} from './constants';
 import { createEventCatalog } from './eventSet';
 import {
   createBlockNode,
@@ -38,6 +45,7 @@ import { parseTableText } from '../shared/jsonc/tableText';
 import { resolveEventParamStorageIndex } from './params';
 import {
   EventBlockPath,
+  EventPaletteDisplayMode,
   EventPanelStatus,
   EventUndoType,
   EventViewMode,
@@ -48,6 +56,7 @@ import {
   IEventFlattenedRow,
   IEventFoldState,
   IEventMeta,
+  IEventPalettePreferences,
   IEventPanelTarget,
   IEventPanelViewState,
   IEventSearchAnchor,
@@ -103,6 +112,41 @@ function isSafeProjectPath(path: string): boolean {
   if (path.startsWith('/') || path.startsWith('\\')) return false;
 
   return !path.split(/[\\/]/).includes('..');
+}
+
+/**
+ * 判断一个值是否为普通对象（非 null、非数组）
+ * @param value 待判断的值
+ * @returns 是普通对象时为 true
+ */
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 把读到的调色板偏好按不可信输入归一化：只接受两个显示模式枚举值，其他一律回默认完整显示
+ * @param raw 任意原始输入（通常是 `parseTableText` 解析出来的对象）
+ * @returns 归一化后的调色板偏好
+ */
+function normalizeEventPalettePreferences(raw: unknown): IEventPalettePreferences {
+  const fallback: IEventPalettePreferences = { display: EVENT_PALETTE_DISPLAY_DEFAULT };
+
+  if (!isPlainRecord(raw)) return fallback;
+
+  const display = raw.display;
+
+  if (display === EventPaletteDisplayMode.Full || display === EventPaletteDisplayMode.NameOnly) return { display };
+
+  return fallback;
+}
+
+/**
+ * 把调色板偏好序列化为文件文本
+ * @param preferences 调色板偏好
+ * @returns 可直接写入 `.editor/event-palette.json` 的 JSON 文本
+ */
+function serializeEventPalettePreferences(preferences: IEventPalettePreferences): string {
+  return JSON.stringify({ display: preferences.display }, null, 2);
 }
 
 /**
@@ -270,6 +314,9 @@ export class EventPanel implements IEditorPanel {
   /** 全部事件的折叠状态快照；键是事件 id，值是该事件被折叠的行路径 */
   private foldState: IEventFoldState = {};
 
+  /** 调色板偏好；只影响调色板画面，不进事件数据、撤销与脏判定 */
+  private palettePreferences: IEventPalettePreferences = { display: EVENT_PALETTE_DISPLAY_DEFAULT };
+
   /** 关闭三态弹窗的结算函数；弹窗未打开时 undefined */
   private closeDialogResolve?: (choice: PanelCloseChoice) => void;
 
@@ -301,6 +348,7 @@ export class EventPanel implements IEditorPanel {
       selectedPaths: new Set<EventBlockPath>(),
       selectionAnchor: null,
       collapsedPaths: new Set<EventBlockPath>(),
+      paletteDisplay: EVENT_PALETTE_DISPLAY_DEFAULT,
       viewMode: EventViewMode.Blocks,
       search: { open: false, query: '', groups: [], anchor: null },
       closeDialog: { open: false, saving: false },
@@ -427,6 +475,9 @@ export class EventPanel implements IEditorPanel {
         },
         onSetViewMode: (mode: EventViewMode): void => {
           this.setViewMode(mode);
+        },
+        onSetPaletteDisplay: (mode: EventPaletteDisplayMode): void => {
+          this.setPaletteDisplay(mode);
         },
         onCopyRealText:
           this.capabilities.copy === undefined
@@ -991,6 +1042,78 @@ export class EventPanel implements IEditorPanel {
   }
 
   /**
+   * 打开面板时读取调色板偏好：路径先过安全校验，缺失 / 损坏 / 未知值一律回默认完整显示，不发布错误态
+   * @returns 当前生效的显示模式
+   */
+  async loadPalettePreferences(): Promise<EventPaletteDisplayMode> {
+    const path = EVENT_PALETTE_PREFS_PATH;
+    let preferences: IEventPalettePreferences = { display: EVENT_PALETTE_DISPLAY_DEFAULT };
+
+    try {
+      if (!isSafeProjectPath(path)) throw new Error('调色板偏好文件路径非法。');
+
+      if (await this.hasProjectFile(path)) {
+        const resource = await this.context.requestResource(path);
+
+        if (resource === null) throw new Error('调色板偏好文件不可用。');
+
+        const content = await resource.request();
+
+        if (typeof content !== 'string') throw new Error('调色板偏好文件不是文本。');
+
+        preferences = normalizeEventPalettePreferences(parseTableText(content).value);
+      }
+    } catch {
+      preferences = { display: EVENT_PALETTE_DISPLAY_DEFAULT };
+    }
+
+    this.palettePreferences = preferences;
+    this.publish({ paletteDisplay: preferences.display });
+
+    return preferences.display;
+  }
+
+  /**
+   * 把当前调色板偏好写回独立文件，并立刻 flush 保证切走即落盘
+   *
+   * 写入沿用「存在则 write、不存在则 createResource」的资源通道；任何失败都静默忽略，不影响事件保存。
+   * @returns 写入完成的 Promise
+   */
+  async savePalettePreferences(): Promise<void> {
+    const path = EVENT_PALETTE_PREFS_PATH;
+
+    if (!isSafeProjectPath(path)) return;
+
+    const text = serializeEventPalettePreferences(this.palettePreferences);
+
+    try {
+      if (await this.hasProjectFile(path)) {
+        const resource = await this.context.requestResource(path);
+
+        if (resource !== null) await resource.write(text);
+      } else {
+        await this.context.createResource(path, text);
+      }
+
+      await this.context.flushResource(path);
+    } catch {
+      return;
+    }
+  }
+
+  /**
+   * 切换调色板显示模式：只改视图状态与偏好文件，不进事件数据、撤销与脏判定
+   * @param mode 完整显示 / 只显示名称
+   */
+  setPaletteDisplay(mode: EventPaletteDisplayMode): void {
+    if (this.palettePreferences.display === mode) return;
+
+    this.palettePreferences = { display: mode };
+    this.publish({ paletteDisplay: mode });
+    void this.savePalettePreferences();
+  }
+
+  /**
    * 按节点对象身份把当前事件的折叠记录迁到新路径；节点已不存在的条目丢弃
    * @param beforeRows 变更前的压平行
    * @param afterRows 变更后的压平行
@@ -1063,6 +1186,7 @@ export class EventPanel implements IEditorPanel {
     this.setListStatus(EventPanelStatus.Loading);
     this.publishSchemas();
     this.publishTriggerCatalog();
+    await this.loadPalettePreferences();
 
     let events: readonly IEventMeta[];
 
@@ -2129,6 +2253,7 @@ export class EventPanel implements IEditorPanel {
    */
   async onSwitchOut(): Promise<void> {
     await this.save();
+    await this.savePalettePreferences();
   }
 
   /**
@@ -2249,6 +2374,7 @@ export class EventPanel implements IEditorPanel {
    */
   async dispose(): Promise<void> {
     await this.saveFoldState();
+    await this.savePalettePreferences();
 
     const closeResolve = this.closeDialogResolve;
     const switchResolve = this.switchDialogResolve;

@@ -112,8 +112,11 @@ export function EventSideBar(props: IEventSideBarProps): ReactElement {
           <BlockPalette
             schemas={props.schemas}
             pendingType={props.pendingType}
+            display={props.paletteDisplay}
+            width={width}
             onPick={props.onPick}
             onDragItemPointerDown={props.onDragItemPointerDown}
+            onDisplayChange={props.onPaletteDisplayChange}
           />
         )}
         <div

@@ -9,7 +9,13 @@ import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
 import { flattenEventTree } from '../model';
 import { BlockRegistry } from '../registry';
-import { EventPanelStatus, EventViewMode, IEventBlockNode, IEventPanelViewState } from '../types';
+import {
+  EventPaletteDisplayMode,
+  EventPanelStatus,
+  EventViewMode,
+  IEventBlockNode,
+  IEventPanelViewState,
+} from '../types';
 import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -222,6 +228,7 @@ function createEditorState(blocks: readonly IEventBlockNode[]): IEventPanelViewS
     selectedPaths: new Set<string>(),
     selectionAnchor: null,
     collapsedPaths: new Set<string>(),
+    paletteDisplay: EventPaletteDisplayMode.Full,
     viewMode: EventViewMode.Blocks,
     search: { open: false, query: '', groups: [], anchor: null },
     closeDialog: { open: false, saving: false },

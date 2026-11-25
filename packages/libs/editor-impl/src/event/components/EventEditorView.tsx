@@ -10,7 +10,7 @@ import { EventStatusBlock } from './EventStatusBlock';
 import { EventTextView } from './EventTextView';
 import { EventToolbar } from './EventToolbar';
 import { collectSlotRects } from './slotRects';
-import { EVENT_DELETE_ZONE_MARGIN } from '../constants';
+import { EVENT_DELETE_ZONE_MARGIN, EVENT_SIDEBAR_WIDTH } from '../constants';
 import {
   buildEventVisualTree,
   EventPointerGesture,
@@ -664,8 +664,11 @@ export function EventEditorView(props: IEventEditorViewProps): ReactElement {
         <BlockPalette
           schemas={schemas}
           pendingType={effectivePendingType}
+          display={state.paletteDisplay}
+          width={EVENT_SIDEBAR_WIDTH}
           onPick={handlePalettePick}
           onDragItemPointerDown={handlePaletteItemPointerDown}
+          onDisplayChange={props.onSetPaletteDisplay}
         />
       );
     }

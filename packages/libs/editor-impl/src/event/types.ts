@@ -91,6 +91,13 @@ export const enum EventSidebarView {
   Palette,
 }
 
+export const enum EventPaletteDisplayMode {
+  /** 完整显示：按块定义默认值只读预览积木与参数；默认值 */
+  Full,
+  /** 只显示名称：调色板项只显示块名 */
+  NameOnly,
+}
+
 export const enum EventUndoType {
   /** 插入积木的撤销记录 */
   Insert,
@@ -278,6 +285,11 @@ export interface IEventTreeModel {
  */
 export interface IEventFoldState {
   readonly [eventId: string]: readonly EventBlockPath[];
+}
+
+export interface IEventPalettePreferences {
+  /** 调色板显示模式 */
+  readonly display: EventPaletteDisplayMode;
 }
 
 export interface IEventExternalInsertState {
@@ -870,6 +882,8 @@ export interface IEventPanelViewState {
   readonly selectionAnchor: EventBlockPath | null;
   /** 当前事件被折叠的行路径集合；只影响画面，不进数据、撤销与脏判定 */
   readonly collapsedPaths: ReadonlySet<EventBlockPath>;
+  /** 积木调色板显示模式；只影响画面，不进事件数据、撤销与脏判定 */
+  readonly paletteDisplay: EventPaletteDisplayMode;
   /** 当前视图 */
   readonly viewMode: EventViewMode;
   /** 积木搜索弹层状态 */
@@ -1068,6 +1082,12 @@ export interface IEventPanelViewProps {
    */
   onSetViewMode?(mode: EventViewMode): void;
 
+  /**
+   * 切换积木调色板显示模式
+   * @param mode 完整显示 / 只显示名称
+   */
+  onSetPaletteDisplay?(mode: EventPaletteDisplayMode): void;
+
   /** 正文读取失败后重试 */
   onRetryLoad?(): void;
 
@@ -1232,6 +1252,12 @@ export interface IEventEditorViewProps {
    * @param mode 目标视图
    */
   onSetViewMode?(mode: EventViewMode): void;
+
+  /**
+   * 切换积木调色板显示模式
+   * @param mode 完整显示 / 只显示名称
+   */
+  onSetPaletteDisplay?(mode: EventPaletteDisplayMode): void;
 
   /** 正文读取失败后重试 */
   onRetryLoad?(): void;
@@ -1430,6 +1456,14 @@ export interface IEventSideBarProps {
   readonly schemas: readonly IEventBlockSchema[];
   /** 待插入的积木类型；非空时对应积木项高亮 */
   readonly pendingType: string | null;
+  /** 调色板显示模式；缺省时按完整显示 */
+  readonly paletteDisplay?: EventPaletteDisplayMode;
+
+  /**
+   * 切换调色板显示模式
+   * @param mode 完整显示 / 只显示名称
+   */
+  onPaletteDisplayChange?(mode: EventPaletteDisplayMode): void;
 
   /**
    * 切换侧栏视图
@@ -1716,6 +1750,10 @@ export interface IBlockPaletteProps {
   readonly schemas: readonly IEventBlockSchema[];
   /** 待插入的积木类型；非空时对应积木项高亮 */
   readonly pendingType: string | null;
+  /** 显示模式；缺省时按完整显示 */
+  readonly display?: EventPaletteDisplayMode;
+  /** 侧栏当前宽度（像素）；预览据此排版，缺省时用默认侧栏宽度 */
+  readonly width?: number;
 
   /**
    * 选中一个积木类型
@@ -1729,6 +1767,19 @@ export interface IBlockPaletteProps {
    * @param type 积木类型 id
    */
   onDragItemPointerDown?(event: PointerEvent<HTMLElement>, type: string): void;
+
+  /**
+   * 切换显示模式
+   * @param mode 完整显示 / 只显示名称
+   */
+  onDisplayChange?(mode: EventPaletteDisplayMode): void;
+}
+
+export interface IBlockPalettePreviewProps {
+  /** 要预览的块定义 */
+  readonly schema: IEventBlockSchema;
+  /** 侧栏当前宽度（像素）；显式传入，不用 ResizeObserver 测宽 */
+  readonly width: number;
 }
 
 export interface IBlockTreeProps {

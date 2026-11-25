@@ -1,7 +1,8 @@
+import { Segmented } from 'antd';
 import { KeyboardEvent, ReactElement, useState } from 'react';
-import { EVENT_PALETTE_GROUP_CLASS } from '../constants';
+import { EVENT_PALETTE_DISPLAY_DEFAULT, EVENT_PALETTE_GROUP_CLASS } from '../constants';
 import { groupEventSearchItems, highlightEventSearchLabel } from '../model/search';
-import { IBlockPaletteProps, IEventSearchGroup, IEventSearchItem } from '../types';
+import { EventPaletteDisplayMode, IBlockPaletteProps, IEventSearchGroup, IEventSearchItem } from '../types';
 
 // 积木调色板：顶部搜索框、按分类分组、分组可折叠且可同时展开多个。
 // 积木项既是拖拽源（按下指针交给编辑组件）也是「点一下进入待插入」的点击源；
@@ -45,6 +46,15 @@ function renderHighlightedLabel(label: string, query: string): readonly ReactEle
 }
 
 /**
+ * 把 Segmented 的数值 / 字符串值收窄回调色板显示模式
+ * @param value Segmented 回调值
+ * @returns 对应的显示模式；未知值回落到完整显示
+ */
+function toDisplayMode(value: string | number): EventPaletteDisplayMode {
+  return value === EventPaletteDisplayMode.NameOnly ? EventPaletteDisplayMode.NameOnly : EventPaletteDisplayMode.Full;
+}
+
+/**
  * 积木调色板
  * @param props schema 快照、待插入类型、点选与拖拽源回调
  * @returns 调色板列元素
@@ -52,7 +62,13 @@ function renderHighlightedLabel(label: string, query: string): readonly ReactEle
 export function BlockPalette(props: IBlockPaletteProps): ReactElement {
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>((): ReadonlySet<string> => new Set<string>());
+  const display = props.display ?? EVENT_PALETTE_DISPLAY_DEFAULT;
   const groups = groupEventSearchItems(props.schemas, query);
+
+  // 显示模式由面板受控：切换只上报意图，偏好落盘由面板负责，本组件不读文件
+  const handleDisplayChange = (mode: EventPaletteDisplayMode): void => {
+    props.onDisplayChange?.(mode);
+  };
 
   // 折叠只影响渲染：可同时收起多个分类，集合是会话态，不持久化、不进撤销
   const toggleGroup = (key: string): void => {
@@ -123,14 +139,28 @@ export function BlockPalette(props: IBlockPaletteProps): ReactElement {
 
   return (
     <div className="eevent-palette" data-test-id="event-palette">
-      <input
-        type="text"
-        className="eevent-palette-search"
-        data-test-id="event-palette-search"
-        placeholder="搜索积木名称…"
-        value={query}
-        onChange={(event): void => setQuery(event.target.value)}
-      />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 8 }}>
+        <input
+          type="text"
+          className="eevent-palette-search"
+          data-test-id="event-palette-search"
+          placeholder="搜索积木名称…"
+          value={query}
+          onChange={(event): void => setQuery(event.target.value)}
+          style={{ margin: 0, flex: '1 1 auto', minWidth: 0 }}
+        />
+        <Segmented
+          size="small"
+          className="eevent-palette-display-toggle"
+          data-test-id="event-palette-display-toggle"
+          value={display}
+          options={[
+            { label: '完整显示', value: EventPaletteDisplayMode.Full },
+            { label: '只显示名称', value: EventPaletteDisplayMode.NameOnly },
+          ]}
+          onChange={(value): void => handleDisplayChange(toDisplayMode(value))}
+        />
+      </div>
       <div className="eevent-palette-groups" data-test-id="event-palette-groups">
         {empty ? (
           <div className="eevent-palette-empty" data-test-id="event-palette-empty">

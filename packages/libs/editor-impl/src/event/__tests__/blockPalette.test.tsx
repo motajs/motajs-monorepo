@@ -1,7 +1,7 @@
 import { IEditorPanelContext } from '@motajs/editor-core';
 import { Store } from '@tanstack/store';
 import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, PointerEvent, ReactElement, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlockPalette } from '../components/BlockPalette';
 import { EventEditorView } from '../components/EventEditorView';
@@ -10,7 +10,14 @@ import { EventPanel } from '../eventPanel';
 import { createEventPanelType } from '../eventPanelType';
 import { flattenEventTree } from '../model';
 import { BlockRegistry } from '../registry';
-import { EventPanelStatus, EventViewMode, IEventBlockNode, IEventBlockSchema, IEventPanelViewState } from '../types';
+import {
+  EventPaletteDisplayMode,
+  EventPanelStatus,
+  EventViewMode,
+  IEventBlockNode,
+  IEventBlockSchema,
+  IEventPanelViewState,
+} from '../types';
 import { createFakeEventSetPort, createFakeTranslator, EVENT_TEST_SCHEMAS } from './fixtures';
 
 configure({ testIdAttribute: 'data-test-id' });
@@ -189,6 +196,7 @@ function createState(blocks: readonly IEventBlockNode[]): IEventPanelViewState {
     selectedPaths: new Set<string>(),
     selectionAnchor: null,
     collapsedPaths: new Set<string>(),
+    paletteDisplay: EventPaletteDisplayMode.Full,
     viewMode: EventViewMode.Blocks,
     search: { open: false, query: '', groups: [], anchor: null },
     closeDialog: { open: false, saving: false },
@@ -203,17 +211,66 @@ function createState(blocks: readonly IEventBlockNode[]): IEventPanelViewState {
   };
 }
 
+/** 调色板受控宿主的入参 */
+interface IPaletteHarnessProps {
+  /** schema 快照 */
+  readonly schemas: readonly IEventBlockSchema[];
+  /** 点选回调 */
+  readonly onPick: (type: string) => void;
+  /** 拖拽源回调 */
+  readonly onDragItemPointerDown?: (event: PointerEvent<HTMLElement>, type: string) => void;
+  /** 初始显示模式 */
+  readonly initialDisplay: EventPaletteDisplayMode;
+  /** 侧栏宽度 */
+  readonly width?: number;
+}
+
+/**
+ * 受控显示模式的调色板宿主：切换开关会真的重渲染，模拟面板把模式传回组件
+ * @param props schema 快照、点选 / 拖拽回调与初始显示模式
+ * @returns 调色板元素
+ */
+function PaletteHarness(props: IPaletteHarnessProps): ReactElement {
+  const [display, setDisplay] = useState<EventPaletteDisplayMode>(props.initialDisplay);
+
+  return (
+    <BlockPalette
+      schemas={props.schemas}
+      pendingType={null}
+      display={display}
+      width={props.width}
+      onPick={props.onPick}
+      onDragItemPointerDown={props.onDragItemPointerDown}
+      onDisplayChange={setDisplay}
+    />
+  );
+}
+
 /**
  * 渲染只挂调色板的元素
  * @param schemas 调色板 schema 快照
  * @param onPick 点选回调；缺省为空实现
+ * @param initialDisplay 初始显示模式；缺省为完整显示
+ * @param onDragItemPointerDown 拖拽源回调；缺省不传
+ * @param width 侧栏宽度；缺省用常量
  * @returns 渲染结果
  */
 function renderPalette(
   schemas: readonly IEventBlockSchema[] = PALETTE_SCHEMAS,
   onPick: (type: string) => void = (): void => {},
+  initialDisplay: EventPaletteDisplayMode = EventPaletteDisplayMode.Full,
+  onDragItemPointerDown?: (event: PointerEvent<HTMLElement>, type: string) => void,
+  width?: number,
 ): ReturnType<typeof render> {
-  return render(<BlockPalette schemas={schemas} pendingType={null} onPick={onPick} />);
+  return render(
+    <PaletteHarness
+      schemas={schemas}
+      onPick={onPick}
+      onDragItemPointerDown={onDragItemPointerDown}
+      initialDisplay={initialDisplay}
+      width={width}
+    />,
+  );
 }
 
 /**
@@ -399,6 +456,54 @@ describe('调色板分组与搜索', () => {
 
     expect(onPick).toHaveBeenCalledWith('data.text');
     expect(onPick).toHaveBeenCalledWith('control.if');
+  });
+
+  // 显示模式开关在搜索框旁，默认完整显示
+  it('显示模式开关默认完整显示', () => {
+    renderPalette();
+
+    const toggle = screen.getByTestId('event-palette-display-toggle');
+
+    expect(toggle.querySelector('.ant-segmented-item-selected')?.textContent).toBe('完整显示');
+  });
+
+  // 切到只显示名称后再切回来；两种模式下点选行为一致
+  it('切换显示模式不改变点选行为', () => {
+    const onPick = vi.fn();
+
+    renderPalette(PALETTE_SCHEMAS, onPick);
+
+    fireEvent.click(screen.getByText('只显示名称'));
+
+    expect(
+      screen.getByTestId('event-palette-display-toggle').querySelector('.ant-segmented-item-selected')?.textContent,
+    ).toBe('只显示名称');
+
+    fireEvent.click(screen.getByTestId('event-palette-item-data.text'));
+
+    expect(onPick).toHaveBeenCalledWith('data.text');
+
+    fireEvent.click(screen.getByText('完整显示'));
+
+    expect(
+      screen.getByTestId('event-palette-display-toggle').querySelector('.ant-segmented-item-selected')?.textContent,
+    ).toBe('完整显示');
+  });
+
+  // 两种模式下拖拽源都仍然从积木项上按下指针
+  it('切换显示模式不改变拖拽行为', () => {
+    const onDragItemPointerDown = vi.fn();
+
+    renderPalette(PALETTE_SCHEMAS, (): void => {}, EventPaletteDisplayMode.NameOnly, onDragItemPointerDown);
+
+    fireEvent.pointerDown(screen.getByTestId('event-palette-item-data.text'), {
+      clientY: 20,
+      clientX: 0,
+      button: 0,
+      pointerId: 1,
+    });
+
+    expect(onDragItemPointerDown).toHaveBeenCalledWith(expect.anything(), 'data.text');
   });
 });
 

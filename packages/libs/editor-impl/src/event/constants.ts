@@ -1,4 +1,4 @@
-import { BlockParamKind } from './types';
+import { BlockParamKind, EventPaletteDisplayMode } from './types';
 
 /** 面板类型标识，外壳注册与打开都按它找类型 */
 export const EVENT_PANEL_TYPE_ID = 'event-editor';
@@ -8,6 +8,9 @@ export const EVENT_FOLD_STATE_PATH = '.editor/event-fold.json';
 
 /** 调色板偏好文件：Plan 10 使用，路径同样是代码常量 */
 export const EVENT_PALETTE_PREFS_PATH = '.editor/event-palette.json';
+
+/** 调色板显示模式默认值：完整显示；偏好文件缺失 / 损坏时回到它 */
+export const EVENT_PALETTE_DISPLAY_DEFAULT = EventPaletteDisplayMode.Full;
 
 /** 折叠文件里最多记录多少个事件；超出丢弃后续条目 */
 export const EVENT_FOLD_MAX_EVENTS = 2000;
