@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 18
+open_count: 19
 waived_count: 0
 fixed_count: 5
-total_count: 23
-last_updated: 2026-11-19T00:00:00.000Z
+total_count: 24
+last_updated: 2026-11-25T13:17:02.546Z
 ---
 
 # Broken Windows Ledger
@@ -38,6 +38,7 @@ last_updated: 2026-11-19T00:00:00.000Z
 | 21 | quick | lint-warning | packages/libs/editor-impl/src/map/__tests__/mapView.rail.test.tsx | 3 | Pre-existing unused EditorCore import warning (out of scope for 261105-sqg; lint warning only) | open |  | 2026-11-05T12:58:21.960Z |  |
 | 22 | 06.1 | deviation | packages/libs/editor-impl/src/event/components/BlockTree.tsx |  | 嵌套行的让位位移未新增：resolveShift 只用根块 shiftOffset，扩展需改 BlockNode.tsx（不在本计划文件范围） | fixed | Plan 15（2026-11-18）已删除让位动画整套机制，嵌套行位移不再存在，本条目失去意义 | 2026-11-18T02:08:35.395Z | 2026-11-19T00:00:00.000Z |
 | 23 | 06.1 | deviation | packages/libs/editor-impl/src/event/components/BlockPalette.tsx |  | Palette items omit the UI-SPEC section 9 tone colour swatch: the EventBlockTone to .eevent-tone-* mapping is private to BlockNode.tsx (outside plan 09 file list), so the swatch is deferred | open |  | 2026-11-18T07:30:00.489Z |  |
+| 24 | 06.2 | deviation | packages/libs/editor-impl/src/event/eventPanel.ts | 1916 | Plan 11 placed the map point dialog in BlockParam; EventPanel.pickMapPoint/pickMapPointList were not added and pickPoint is now a no-op | open |  | 2026-11-25T13:17:02.546Z |  |
 
 ````json
 [
@@ -315,6 +316,18 @@ last_updated: 2026-11-19T00:00:00.000Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-11-18T07:30:00.489Z",
+    "resolved_at": null
+  },
+  {
+    "id": 24,
+    "kind": "deviation",
+    "phase": "06.2",
+    "file": "packages/libs/editor-impl/src/event/eventPanel.ts",
+    "line": 1916,
+    "description": "Plan 11 placed the map point dialog in BlockParam; EventPanel.pickMapPoint/pickMapPointList were not added and pickPoint is now a no-op",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-11-25T13:17:02.546Z",
     "resolved_at": null
   }
 ]
