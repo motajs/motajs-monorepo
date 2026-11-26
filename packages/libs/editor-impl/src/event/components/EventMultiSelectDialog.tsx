@@ -1,11 +1,7 @@
 import { Button, Checkbox, Input, Modal } from 'antd';
 import { ReactElement, useState } from 'react';
 import { EventOptionLabel } from './EventSelectDialog';
-import {
-  IEventBlockParamOption,
-  IEventMultiSelectDialogProps,
-  IEventMultiSelectDialogState,
-} from '../types';
+import { IEventBlockParamOption, IEventMultiSelectDialogProps, IEventMultiSelectDialogState } from '../types';
 
 // 多选对话框：块上只有一个入口按钮，点击弹出本对话框。输入框只负责过滤，绝不允许手动新增值；
 // 提交值是字符串数组，按候选清单顺序输出；取消不写。
@@ -90,15 +86,8 @@ export function EventMultiSelectDialog(props: IEventMultiSelectDialogProps): Rea
         />
         <div className="eevent-select-options">
           {visibleOptions.map((option, index): ReactElement => (
-            <label
-              key={option.value}
-              className="eevent-select-option"
-              data-test-id={`event-select-option-${index}`}
-            >
-              <Checkbox
-                checked={state.selected.has(option.value)}
-                onChange={(): void => handleToggle(option.value)}
-              />
+            <label key={option.value} className="eevent-select-option" data-test-id={`event-select-option-${index}`}>
+              <Checkbox checked={state.selected.has(option.value)} onChange={(): void => handleToggle(option.value)} />
               <EventOptionLabel label={option.label} value={option.value} />
             </label>
           ))}
