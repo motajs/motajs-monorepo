@@ -34,3 +34,6 @@ test-results
 
 # GSD runtime dispatch sentinel (run-scoped machine state, rewritten on every dispatch)
 .gsd/
+
+# Reusable long-event debug artifact (local scratch, never committed)
+output.json

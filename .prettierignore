@@ -6,6 +6,9 @@ coverage
 playwright-report
 test-results
 
+# 本地长事件调试产物（UTF-16，非源码）：不参与格式检查
+output.json
+
 # 第三方 vendored 代码与 GSD 规划证据：绝不改写
 packages/external
 .planning
